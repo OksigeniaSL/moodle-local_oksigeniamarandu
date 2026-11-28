@@ -57,6 +57,10 @@ use local_oksigeniamarandu\local\mail\settings;
     'site-cap' => null,
     'way-for' => '',
     'send-test' => '',
+    'site-from' => null,
+    'test-file' => '',
+    'test-subject' => '',
+    'test-reason' => '',
 ], ['h' => 'help']);
 
 if ($unrecognised) {
@@ -69,7 +73,8 @@ $nothing = $options['keys-file'] === '' && $options['from'] === null && $options
     && $options['routine'] === null && $options['sandbox'] === null && !$options['check'] && $options['way'] === null
     && $options['test'] === '' && !$options['events'] && !$options['release'] && $options['forget'] === ''
     && $options['ms-way'] === null && $options['ms-domains'] === null && $options['ms-warm'] === null
-    && $options['site-cap'] === null && $options['way-for'] === '' && $options['send-test'] === '';
+    && $options['site-cap'] === null && $options['way-for'] === '' && $options['send-test'] === ''
+    && $options['site-from'] === null;
 if ($options['help'] || ($nothing && !$options['status'])) {
     echo "The way of the mails of the tools: the addresses of home by the mail of the site; the rest by the mail of the
 site or by Mailjet, from the authenticated domain of the organization.
@@ -98,6 +103,13 @@ Options:
 --site-cap=N         With --ms-way=site, the most mails a day to Microsoft by the mail of the site (1500); then Mailjet.
 --way-for=EMAIL      Says the way a mail to EMAIL would go now, without sending it nor counting it.
 --send-test=EMAIL    Sends a test by the way a mail to EMAIL goes now, and says which.
+--test-file=PATH     With --test or --send-test, a letter of your own instead of the short test (- for the standard
+                     input): paragraphs between blank lines; an address of the site alone becomes a button.
+--test-subject=TEXT  Its subject (needed with --test-file).
+--test-reason=TEXT   The line at its foot that says why it arrives; empty for none.
+--site-from=EMAIL    The address the mails by the mail of the site go from, one that exists and answers (the answers
+                     go to it too); empty for the no-reply address of the site. With an SMTP that signs in, an
+                     address that account may send as.
 --status             Shows how it is.
 -h, --help           This help.
 
@@ -172,6 +184,22 @@ if ($options['ms-warm'] !== null) {
 if ($options['site-cap'] !== null) {
     set_config('mailsitecap', max(0, (int)$options['site-cap']), $c);
 }
+if ($options['site-from'] !== null) {
+    $value = trim((string)$options['site-from']);
+    if ($value !== '' && !validate_email($value)) {
+        cli_error('Not an address: ' . $value);
+    }
+    set_config('mailsitefrom', $value, $c);
+}
+$own = null;
+if ($options['test-file'] !== '') {
+    $text = $options['test-file'] === '-' ? stream_get_contents(STDIN) : @file_get_contents($options['test-file']);
+    if (trim((string)$text) === '' || trim((string)$options['test-subject']) === '') {
+        cli_error('--test-file needs a text and --test-subject a subject.');
+    }
+    $own = ['subject' => trim((string)$options['test-subject']), 'text' => (string)$text,
+        'reason' => trim((string)$options['test-reason'])];
+}
 if ($options['way-for'] !== '') {
     $email = trim((string)$options['way-for']);
     $way = mailer::route(
@@ -184,12 +212,12 @@ if ($options['way-for'] !== '') {
     echo 'Way for ' . $email . ': ' . ($way === 'site' ? 'the mail of the site' : $way) . ($why ? ' (' . $why . ')' : '') . "\n";
 }
 if ($options['send-test'] !== '') {
-    $result = check::test(trim((string)$options['send-test']), null, true);
+    $result = check::test(trim((string)$options['send-test']), null, true, $own);
     echo 'Test: ' . ($result['ok'] ? 'sent by ' . ($result['way'] === 'site' ? 'the mail of the site' : 'Mailjet')
         : 'not sent (' . $result['error'] . ')') . "\n";
 }
 if ($options['test'] !== '') {
-    $result = check::test(trim((string)$options['test']));
+    $result = check::test(trim((string)$options['test']), null, false, $own);
     echo 'Test: ' . ($result['ok'] ? 'sent by Mailjet' : 'not sent (' . $result['error'] . ')') . "\n";
 }
 if ($options['events']) {
@@ -215,6 +243,7 @@ if ($options['status'] || !$nothing) {
         echo 'Checked: ' . implode(', ', array_map(fn($part) => $part . ' ' . $checked[$part], check::PARTS)) . ' at '
             . userdate((int)$checked['time']) . "\n";
     }
+    echo 'By the mail of the site, from: ' . (settings::site_from() ?: 'the no-reply address of the site') . "\n";
     echo 'Microsoft: ' . (settings::microsoft_way() === 'site' ? 'by the mail of the site, ' . settings::warm()
         . ' a day by Mailjet first, up to ' . settings::site_cap() . ' a day' : 'by Mailjet, as the rest') . ' ('
         . implode(', ', settings::microsoft_domains()) . ")\n";

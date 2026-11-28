@@ -149,6 +149,18 @@ class settings {
     }
 
     /**
+     * The address the mails by the mail of the site go from, if the site gives one that exists and answers; empty for
+     * the no-reply address of the site. With an SMTP that signs in (Google, Microsoft), it has to be an address that
+     * account may send as, or the SMTP puts its own.
+     *
+     * @return string
+     */
+    public static function site_from(): string {
+        $email = trim((string)get_config(self::C, 'mailsitefrom'));
+        return validate_email($email) ? $email : '';
+    }
+
+    /**
      * The address of the organization that the answers go to, if the site has one.
      *
      * @return string

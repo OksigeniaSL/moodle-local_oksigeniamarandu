@@ -320,6 +320,8 @@ class page {
             'action' => $action,
             'site' => $site,
             'domains' => get_string('mail:ms:domains', self::C, implode(', ', settings::microsoft_domains())),
+            'sitefrom' => settings::site_from() ? get_string('mail:ms:from', self::C, settings::site_from())
+                : get_string('mail:ms:fromnoreply', self::C),
             'warmstepper' => gestures::stepper('mailmswarm', settings::warm(), 500, get_string('mail:ms:warmunit', self::C), 5),
             'capstepper' => gestures::stepper(
                 'mailsitecap',

@@ -37,7 +37,7 @@
       other, none, canset, unknown), eventserror.
     * month - saved, action, used, hasquota, fill, mark, over, near, caption, counted, quotastepper, sharestepper
       (local_oksigeniamarandu/channel_stepper), waiting.
-    * microsoft - With Mailjet chosen: saved, action, site (by the mail of the site), domains, warmstepper, capstepper,
+    * microsoft - With Mailjet chosen: saved, action, site (by the mail of the site), domains, sitefrom, warmstepper, capstepper,
       lanes (label, count: the month by way).
     * today, recent (when, plugin, email, way, failed, note, code), hasrecent, bad (email, why, reason, when, plugin),
       hasbad, badsaved, badaction.
@@ -202,7 +202,7 @@
 <section class="mrd-part mrd-ms" id="mrd-microsoft" aria-labelledby="mrd-microsoft-t">
     <div class="mrd-cab"><h2 id="mrd-microsoft-t">{{#str}} mail:ms, local_oksigeniamarandu {{/str}}</h2>{{#saved}}<span class="mrd-sello" role="status">{{#str}} channel:stamp, local_oksigeniamarandu {{/str}}</span>{{/saved}}</div>
     <p class="mrd-explica">{{#str}} mail:ms:lead, local_oksigeniamarandu {{/str}}</p>
-    <p class="mrd-pie">{{domains}}</p>
+    <p class="mrd-pie">{{domains}} {{sitefrom}}</p>
     <form method="post" action="{{action}}" novalidate>
         <input type="hidden" name="sesskey" value="{{sesskey}}">
         <input type="hidden" name="action" value="mail">

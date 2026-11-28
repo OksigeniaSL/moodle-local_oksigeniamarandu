@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.75.1 (2026-11-28)
+
+- By the mail of the site, the mails can go from an address that exists and answers (`mailsitefrom`;
+  `cli/mail.php --site-from`), with the answers there too: a no-reply weighs against them at Microsoft. With an SMTP
+  that signs in, it has to be an address that account may send as.
+- The headers that ask Mailjet not to track go only when the site sends by the SMTP of Mailjet.
+- `--test-file`, `--test-subject` and `--test-reason`: a test with a letter of the organization's own, by Mailjet
+  (`--test`) or by the way of the address (`--send-test`), to measure where a real letter lands.
+
 ## 0.75.0 (2026-11-28)
 
 - The mails to Microsoft (Hotmail, Outlook, Live, MSN; the domains, a setting) can go by the mail of the site while the

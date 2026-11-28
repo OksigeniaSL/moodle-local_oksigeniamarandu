@@ -107,17 +107,24 @@ class check {
      * @param string $email
      * @param int|null $now
      * @param bool $routed By the way that address takes now, not always by Mailjet.
+     * @param array|null $own A letter of the organization's own to measure with, instead of the short test: subject,
+     *     text (paragraphs between blank lines; an address of the site alone becomes a button) and reason.
      * @return array ok, way and error.
      */
-    public static function test(string $email, ?int $now = null, bool $routed = false): array {
+    public static function test(string $email, ?int $now = null, bool $routed = false, ?array $own = null): array {
         $now = $now ?? time();
         $a = (object)['site' => settings::from()[1], 'time' => userdate($now, get_string('strftimedatetimeshort', 'langconfig'))];
-        $subject = get_string('mail:test:subject', self::C, $a);
-        $built = compose::build(compose::from_text(
-            $subject,
-            get_string($routed ? 'mail:test:bodyroute' : 'mail:test:body', self::C, $a),
-            get_string('mail:letter:reason:test', self::C)
-        ));
+        if ($own) {
+            $subject = (string)$own['subject'];
+            $built = compose::build(compose::from_text($subject, (string)$own['text'], (string)($own['reason'] ?? '')));
+        } else {
+            $subject = get_string('mail:test:subject', self::C, $a);
+            $built = compose::build(compose::from_text(
+                $subject,
+                get_string($routed ? 'mail:test:bodyroute' : 'mail:test:body', self::C, $a),
+                get_string('mail:letter:reason:test', self::C)
+            ));
+        }
         $letter = [
             'email' => $email,
             'subject' => $subject,

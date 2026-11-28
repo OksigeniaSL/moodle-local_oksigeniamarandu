@@ -490,6 +490,35 @@ final class mail_test extends \advanced_testcase {
     }
 
     /**
+     * By the mail of the site, from the address the site gives (and its answers there), without the headers of Mailjet
+     * when the site does not send by Mailjet; and a test with a letter of the organization's own.
+     */
+    public function test_site_from(): void {
+        global $CFG;
+        $sink = $this->redirectEmails();
+        $CFG->smtphosts = 'smtp.example.net:587';
+        set_config('mailsitefrom', 'secretaria@example.org', self::C);
+        $this->assertSame('site', api::mail('pepe@example.org', 'Hola', '<p>Hola</p>'));
+        $messages = $sink->get_messages();
+        $mail = end($messages);
+        $this->assertSame('secretaria@example.org', $mail->from);
+        $this->assertStringContainsString('Reply-To: secretaria@example.org', $mail->header);
+        $this->assertStringNotContainsString('X-Mailjet', $mail->header);
+        $CFG->smtphosts = 'in-v3.mailjet.com:587';
+        api::mail('pepe@example.org', 'Hola', '<p>Hola</p>');
+        $messages = $sink->get_messages();
+        $this->assertStringContainsString('X-Mailjet-TrackOpen: 0', end($messages)->header);
+        $result = check::test('pepe@example.org', null, true, ['subject' => 'Jornada de puertas abiertas',
+            'text' => "El sábado les esperamos.\n\nTraigan sus preguntas.", 'reason' => '']);
+        $this->assertSame('site', $result['way']);
+        $messages = $sink->get_messages();
+        $mail = end($messages);
+        $this->assertSame('Jornada de puertas abiertas', $mail->subject);
+        $this->assertStringContainsString('Traigan sus preguntas.', quoted_printable_decode($mail->body));
+        $this->assertStringNotContainsString('prueba', \core_text::strtolower(quoted_printable_decode($mail->body)));
+    }
+
+    /**
      * The common look: the brand of the site, the pieces in order, the pictures inside by what they are, the words that
      * are always the same in the language of the reader, and the way out for a send to many.
      */

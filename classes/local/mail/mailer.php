@@ -646,12 +646,14 @@ class mailer {
         }
         $mail = get_mailer();
         $noreply = !empty($CFG->noreplyaddress) ? $CFG->noreplyaddress : 'noreply@' . get_host_from_url($CFG->wwwroot);
-        $mail->Sender = $noreply;
-        $mail->From = $noreply;
+        // From an address that exists and answers, when the site gives one: a no-reply weighs against it at Microsoft.
+        $from = settings::site_from() ?: $noreply;
+        $mail->Sender = $from;
+        $mail->From = $from;
         $mail->FromName = settings::from()[1];
         $mail->Subject = $subject;
         $mail->addAddress($email, $letter['name']);
-        $replyto = $letter['replyto'] ?: settings::replyto();
+        $replyto = $letter['replyto'] ?: (settings::site_from() ?: settings::replyto());
         if ($replyto !== '' && validate_email($replyto)) {
             $mail->addReplyTo($replyto);
         }
@@ -660,9 +662,11 @@ class mailer {
         foreach (self::headers($letter, $answers) as $name => $value) {
             $mail->addCustomHeader($name, $value);
         }
-        // No tracking, said also to the SMTP of a provider that would add it (Mailjet reads these; any other leaves them).
-        $mail->addCustomHeader('X-Mailjet-TrackOpen', '0');
-        $mail->addCustomHeader('X-Mailjet-TrackClick', '0');
+        if (stripos((string)($CFG->smtphosts ?? ''), 'mailjet') !== false) {
+            // No tracking, said to the SMTP of Mailjet when the site sends by it; to any other they would only be noise.
+            $mail->addCustomHeader('X-Mailjet-TrackOpen', '0');
+            $mail->addCustomHeader('X-Mailjet-TrackClick', '0');
+        }
         $mail->MessageID = generate_email_messageid();
         if (!empty($CFG->emaildkimselector)) {
             // Signed as Moodle signs its own, when the site has the key.

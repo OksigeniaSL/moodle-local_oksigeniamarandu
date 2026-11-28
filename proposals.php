@@ -40,16 +40,15 @@ $baseurl = new moodle_url('/local/oksigeniamarandu/proposals.php', $tab === 'new
 
 // The doubts of a piece answered, passed to Oksigenia, or notes without a place taken away: a whole form, then the tab.
 $action = optional_param('action', '', PARAM_ALPHA);
-if (in_array($action, ['answer', 'forwarddoubts', 'removenotes'], true) && confirm_sesskey()) {
+if (in_array($action, ['answer', 'undoanswer', 'forwarddoubts', 'removenotes'], true) && confirm_sesskey()) {
     $ids = optional_param_array('ids', [], PARAM_INT);
     if ($action === 'answer') {
-        notes::answer(
-            $ids,
-            optional_param('text', '', PARAM_TEXT),
-            optional_param('public', 0, PARAM_BOOL),
-            optional_param('adopt', 0, PARAM_BOOL),
-            (int)$USER->id
-        );
+        // Only to whoever asked, pinned on the piece for everyone (the usual), or that and its help.
+        $reach = optional_param('reach', 'pinned', PARAM_ALPHA);
+        $noteid = notes::answer($ids, optional_param('text', '', PARAM_TEXT), $reach !== 'only', $reach === 'help', (int)$USER->id);
+        redirect(new moodle_url('/local/oksigeniamarandu/proposals.php', ['tab' => 'doubts', 'answered' => $noteid], 'sello'));
+    } else if ($action === 'undoanswer') {
+        notes::undo_answer(required_param('noteid', PARAM_INT));
     } else if ($action === 'forwarddoubts') {
         foreach ($ids as $id) {
             proposals::forward((int)$id, (int)$USER->id);
@@ -137,10 +136,24 @@ $PAGE->requires->js(new moodle_url('/local/oksigeniamarandu/proposal/recibe.js',
 echo $OUTPUT->header();
 $doubts = [];
 $lost = [];
+$sealed = false;
 if ($tab === 'doubts') {
+    // The answer just given: its seal, with «Deshacer» while nobody who asked has heard it.
+    $answered = optional_param('answered', 0, PARAM_INT);
+    $seal = $answered ? notes::sealed($answered) : null;
+    if ($seal) {
+        $sealed = $seal + ['noteid' => $answered, 'sesskey' => sesskey(), 'formurl' => $baseurl->out(false)];
+    }
     foreach (notes::groups($now) as $group) {
         $count = count($group['doubts']);
         $help = $group['help'];
+        $askers = [];
+        foreach ($group['doubts'] as $doubt) {
+            $asker = core_user::get_user((int)$doubt->userid);
+            if ($asker) {
+                $askers[(int)$doubt->userid] = (string)$asker->firstname;
+            }
+        }
         $doubts[] = [
             'first' => (int)$group['doubts'][0]->id,
             'label' => $group['label'],
@@ -156,6 +169,8 @@ if ($tab === 'doubts') {
             'missed' => $help && $group['missed'] ? get_string('notes:missed', $component, $group['missed']) : '',
             'nohelp' => !$help,
             'canadopt' => !$help || $help['own'],
+            'only' => get_string('notes:reach:only', $component, notes::names(array_values($askers))),
+            'pinned' => get_string('notes:reach:pinned', $component, $group['label']),
             'sesskey' => sesskey(),
             'formurl' => $baseurl->out(false),
         ];
@@ -167,6 +182,8 @@ if ($tab === 'doubts') {
             'where' => proposals::tool_name($group['component']),
             'notes' => array_map(fn($note) => notes::export($note, (int)$USER->id, true), $group['notes']),
             'ids' => array_map(fn($id) => ['id' => $id], $ids),
+            'move' => get_string(count($ids) > 1 ? 'notes:move' : 'notes:move:one', $component),
+            'remove' => get_string(count($ids) > 1 ? 'notes:remove' : 'notes:remove:one', $component),
             'moveurl' => (new moodle_url($group['path'], [], 'oks-mover-' . implode('-', $ids)))->out(false),
             'sesskey' => sesskey(),
             'formurl' => $baseurl->out(false),
@@ -179,6 +196,7 @@ echo $OUTPUT->render_from_template('local_oksigeniamarandu/proposals', [
     'groups' => $groups,
     'doubts' => $doubts,
     'lost' => $lost,
-    'none' => $groups || $doubts || $lost ? '' : get_string('proposals:none:' . $tab, $component),
+    'sealed' => $sealed,
+    'none' => $groups || $doubts || $lost || $sealed ? '' : get_string('proposals:none:' . $tab, $component),
 ]);
 echo $OUTPUT->footer();

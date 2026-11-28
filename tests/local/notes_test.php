@@ -86,7 +86,40 @@ final class notes_test extends \advanced_testcase {
         $seen = notes::for_page('local_oksigeniamarandu', '/local/oksigeniamarandu/other.php', (int)$other->id, false);
         $this->assertCount(1, $seen);
         $this->assertSame(['¿Renovar cambia la fecha?', '¿Cuántas veces se puede renovar?'], $seen[0]['questions']);
+        // Whoever did not ask does not see who did.
         $this->assertStringContainsString('Carmen', $seen[0]['line']);
+        $this->assertStringNotContainsString('Rubén', $seen[0]['line']);
+        $mine = notes::for_page('local_oksigeniamarandu', '/x.php', (int)$ruben->id, false);
+        $this->assertStringContainsString('Marcos', $mine[0]['line']);
+    }
+
+    /**
+     * An answer undone before anybody heard it: the doubts wait again, the note goes and the help is as it was.
+     */
+    public function test_undo_answer(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $ruben = $this->getDataGenerator()->create_user(['firstname' => 'Rubén']);
+        $carmen = $this->getDataGenerator()->create_user();
+        $first = $this->doubt((int)$ruben->id, '¿Renovar cambia la fecha?');
+        notes::answer([$first], 'Primera ayuda.', true, true, (int)$carmen->id);
+        $this->assertSame('Primera ayuda.', notes::help('local_oksigeniamarandu', 'loan.renew')['text']);
+        $DB->set_field(proposals::TABLE, 'timetold', time(), ['id' => $first]);
+        $second = $this->doubt((int)$ruben->id, '¿Y dos veces?');
+        $noteid = notes::answer([$second], 'Solo una vez.', true, true, (int)$carmen->id);
+        $seal = notes::sealed($noteid);
+        $this->assertTrue($seal['undo']);
+        $this->assertStringContainsString('Rubén', $seal['text']);
+        $this->assertSame('Solo una vez.', notes::help('local_oksigeniamarandu', 'loan.renew')['text']);
+        $this->assertTrue(notes::undo_answer($noteid));
+        $this->assertSame('new', $DB->get_field(proposals::TABLE, 'status', ['id' => $second]));
+        $this->assertFalse($DB->record_exists(notes::TABLE, ['id' => $noteid]));
+        $this->assertSame('Primera ayuda.', notes::help('local_oksigeniamarandu', 'loan.renew')['text']);
+        // Once heard, it stays.
+        $noteid = notes::answer([$second], 'Solo una vez.', false, false, (int)$carmen->id);
+        $DB->set_field(proposals::TABLE, 'timetold', time(), ['id' => $second]);
+        $this->assertFalse(notes::undo_answer($noteid));
+        $this->assertFalse(notes::sealed($noteid)['undo']);
     }
 
     /**

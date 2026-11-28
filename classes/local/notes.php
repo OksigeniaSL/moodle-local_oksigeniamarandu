@@ -243,6 +243,8 @@ class notes {
         ]);
         if ($adopt && !self::tool_has_help((string)$first->component, $key)) {
             $row = $DB->get_record(self::HELP, ['component' => $first->component, 'piece' => $key]);
+            // What it was before, so that «Deshacer» gives it back.
+            $DB->update_record(self::TABLE, (object)['id' => $noteid, 'adopted' => 1, 'prevhelp' => $row ? (string)$row->body : '']);
             if ($row) {
                 $DB->update_record(self::HELP, (object)['id' => $row->id, 'body' => $body, 'userid' => $userid, 'timemodified' => $now]);
             } else {
@@ -254,11 +256,86 @@ class notes {
             $DB->update_record(proposals::TABLE, (object)['id' => $doubt->id, 'status' => 'done', 'outcome' => 'answered',
                 'note' => $body, 'noteid' => $noteid, 'doneby' => $userid, 'timedone' => $now, 'timetold' => null,
                 'timemodified' => $now]);
+            // Heard a few seconds later: the time to undo it.
             $task = new \local_oksigeniamarandu\task\proposal_tell();
             $task->set_custom_data(['id' => (int)$doubt->id, 'time' => $now]);
+            $task->set_next_run_time($now + proposals::UNDO);
             \core\task\manager::queue_adhoc_task($task);
         }
         return $noteid;
+    }
+
+    /**
+     * Undoes an answer while nobody who asked has heard it: the doubts wait again, the note goes, and the help of the
+     * piece is as it was.
+     *
+     * @param int $noteid
+     * @return bool Whether it was undone.
+     */
+    public static function undo_answer(int $noteid): bool {
+        global $DB;
+        $note = $DB->get_record(self::TABLE, ['id' => $noteid, 'kind' => 'answer']);
+        $doubts = $note ? $DB->get_records(proposals::TABLE, ['noteid' => $noteid, 'kind' => 'doubt']) : [];
+        if (!$doubts) {
+            return false;
+        }
+        foreach ($doubts as $doubt) {
+            if ($doubt->timetold) {
+                return false;
+            }
+        }
+        foreach ($doubts as $doubt) {
+            $DB->update_record(proposals::TABLE, (object)['id' => $doubt->id, 'status' => 'new', 'outcome' => null, 'note' => null,
+                'noteid' => null, 'doneby' => null, 'timedone' => null, 'timemodified' => time()]);
+        }
+        if ($note->adopted) {
+            $row = $DB->get_record(self::HELP, ['component' => $note->component, 'piece' => $note->piece]);
+            if ($row) {
+                $DB->set_field(self::HELP, 'body', (string)$note->prevhelp !== '' ? (string)$note->prevhelp : null, ['id' => $row->id]);
+            }
+        }
+        $DB->delete_records(self::TABLE, ['id' => $noteid]);
+        return true;
+    }
+
+    /**
+     * How an answer just given ended, for its seal on the page: to whom, where it stays and whether it can be undone.
+     *
+     * @param int $noteid
+     * @return array|null text and undo; null if there is no such answer.
+     */
+    public static function sealed(int $noteid): ?array {
+        global $DB;
+        $note = $DB->get_record(self::TABLE, ['id' => $noteid, 'kind' => 'answer']);
+        $doubts = $note ? $DB->get_records(proposals::TABLE, ['noteid' => $noteid, 'kind' => 'doubt']) : [];
+        if (!$doubts) {
+            return null;
+        }
+        $told = true;
+        $names = [];
+        foreach ($doubts as $doubt) {
+            $told = $told && (bool)$doubt->timetold;
+            $who = \core_user::get_user((int)$doubt->userid);
+            if ($who) {
+                $names[(int)$doubt->userid] = (string)$who->firstname;
+            }
+        }
+        $c = self::COMPONENT;
+        $kind = $note->adopted ? 'help' : ($note->public ? 'pinned' : 'only');
+        $text = get_string('notes:sealed:' . $kind, $c, (object)['who' => self::names(array_values($names)),
+            'label' => (string)$note->label]);
+        return ['text' => $text . ($told ? ' ' . get_string('notes:sealed:told', $c) : ''), 'undo' => !$told];
+    }
+
+    /**
+     * Some first names in a line: «Rubén», «Rubén y Marcos», «Ana, Rubén y Marcos».
+     *
+     * @param string[] $names
+     * @return string
+     */
+    public static function names(array $names): string {
+        return count($names) > 1 ? get_string('notes:and', self::COMPONENT, (object)[
+            'first' => implode(', ', array_slice($names, 0, -1)), 'last' => end($names)]) : (string)($names[0] ?? '');
     }
 
     /**
@@ -406,7 +483,10 @@ class notes {
             }
             $names = array_values($names);
             $by = $by !== '' ? $by : self::org();
-            if ($you && !$names) {
+            if (!$you && !$keeper) {
+                // Whoever did not ask does not see who did: nobody likes their doubt on show.
+                $line = get_string('notes:line:public', $c, $by);
+            } else if ($you && !$names) {
                 // «Lo preguntaste tú», not «Preguntó tú».
                 $line = get_string('notes:line:answeryou', $c, $by);
             } else {

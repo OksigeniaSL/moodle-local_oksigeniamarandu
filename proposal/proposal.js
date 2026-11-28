@@ -1156,9 +1156,11 @@
                 return;
             }
             var r = node.getBoundingClientRect();
-            var p = el('button', 'sg-posit', String(list.length));
+            // One note, no number (a number looks like the count of notices); two or more, how many.
+            var p = el('button', 'sg-posit', list.length > 1 ? String(list.length) : '');
             p.type = 'button';
             p.setAttribute('aria-label', fill(str('notehere'), { label: list[0].label || label(node) }));
+            p.title = String(list[0].text || '').split('\n')[0].slice(0, 120);
             p.style.left = Math.min(r.right + sx - 11, width - 26) + 'px';
             p.style.top = Math.max(0, r.top + sy - 11) + 'px';
             p.addEventListener('click', function (e) {
@@ -1224,6 +1226,22 @@
             NOTES.balloon.remove();
             NOTES.balloon = null;
         }
+        if (NOTES.ring) {
+            NOTES.ring.remove();
+            NOTES.ring = null;
+        }
+    }
+    // What was rounded, ringed on the page while its balloon is open.
+    function ringOn(node) {
+        var r = node.getBoundingClientRect();
+        var sx = root.scrollX || root.pageXOffset || 0;
+        var sy = root.scrollY || root.pageYOffset || 0;
+        NOTES.ring = el('div', 'sg-anillo');
+        NOTES.ring.style.left = (r.left + sx - 5) + 'px';
+        NOTES.ring.style.top = (r.top + sy - 5) + 'px';
+        NOTES.ring.style.width = (r.width + 10) + 'px';
+        NOTES.ring.style.height = (r.height + 10) + 'px';
+        notesBox().appendChild(NOTES.ring);
     }
     function noteHtml(n, removable) {
         var h = '<div class="sg-posit-nota">';
@@ -1258,11 +1276,20 @@
         var h = b.offsetHeight;
         var x = Math.max(10, Math.min(r.left, document.documentElement.clientWidth - w - 10));
         var y = r.bottom + 12;
+        var above = false;
         if (y + h > root.innerHeight && r.top - h - 12 > 0) {
             y = r.top - h - 12;
+            above = true;
         }
         b.style.left = (x + sx) + 'px';
         b.style.top = (y + sy) + 'px';
+        // Its point, towards the piece.
+        b.classList.toggle('sg-punta-arriba', !!node && !above);
+        b.classList.toggle('sg-punta-abajo', !!node && above);
+        if (node) {
+            var mid = r.left + Math.min(r.width, 120) / 2 - x;
+            b.style.setProperty('--sg-punta', Math.max(16, Math.min(w - 28, mid)) + 'px');
+        }
     }
     function balloon(node, opts, mode, extra) {
         closeBalloon();
@@ -1288,6 +1315,7 @@
             place(b, null);
             return;
         }
+        ringOn(node);
         b.innerHTML = head + '<h3>' + fill(esc(str('rounded')), { label: '<em>' + esc(words) + '</em>' }) + '</h3>' +
             mine.map(function (n) {
                 return noteHtml(n, keeper);
@@ -1406,8 +1434,10 @@
         var box = notesBox();
         var glass = el('canvas', 'sg-lazo');
         var bar = el('div', 'sg-rodea');
-        bar.innerHTML = '<b>' + esc(hint || str(mode === 'pin' ? 'roundpin' : 'roundhint')) + '</b><button type="button">' +
-            esc(str('exit')) + '</button>';
+        var note = mode === 'pin' || mode === 'move';
+        bar.innerHTML = '<span class="sg-modo ' + (note ? 'sg-modo-nota"><i></i>' : 'sg-modo-duda">' + icon('duda')) + '</span><b>' +
+            esc((hint || str(mode === 'pin' ? 'roundpin' : 'roundhint')) + (touch() ? '' : ' ' + str('escexit'))) +
+            '</b><button type="button">' + esc(str('exit')) + '</button>';
         box.appendChild(glass);
         box.appendChild(bar);
         var ratio = root.devicePixelRatio || 1;
@@ -1500,6 +1530,18 @@
             return;
         }
         Promise.all(loads).then(function () {
+            return fromHash();
+        }).catch(function () {
+            return null;
+        });
+    }
+    // A note or a move asked for in the address: on load, and when only the address changes (a notice of this same page).
+    function fromHash() {
+        var wanted = /^#oks-(nota|mover)-([\d-]+)$/.exec(root.location.hash || '');
+        if (!wanted) {
+            return false;
+        }
+        var go = function () {
             var ids = wanted[2].split('-').map(Number);
             var note = NOTES.list.filter(function (n) {
                 return n.id === ids[0];
@@ -1522,10 +1564,21 @@
                 balloon(null, NOTES.opts[note.component], 'gone', note);
             }
             return true;
-        }).catch(function () {
-            return null;
+        };
+        var known = NOTES.list.some(function (n) {
+            return n.id === Number(wanted[2].split('-')[0]);
         });
+        if (known || !Object.keys(NOTES.opts).length) {
+            return go();
+        }
+        return Promise.all(Object.keys(NOTES.opts).map(function (c) {
+            return loadNotes(NOTES.opts[c]);
+        })).then(go);
     }
+    root.addEventListener('hashchange', function () {
+        closeBalloon();
+        fromHash();
+    });
     var redraw = null;
     root.addEventListener('resize', function () {
         clearTimeout(redraw);

@@ -619,6 +619,8 @@
         <FIELD NAME="body" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="questions" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="An answer: the doubts it answers, in JSON (text, userid)"/>
         <FIELD NAME="public" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="For everyone, or only for whoever asked"/>
+        <FIELD NAME="adopted" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="An answer that became the help of its piece"/>
+        <FIELD NAME="prevhelp" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The help the piece had before, to undo it"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Who pinned or answered it"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>

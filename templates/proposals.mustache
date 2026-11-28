@@ -25,9 +25,10 @@
     * lead - What the page is.
     * tabs - Each: label, count, url, current.
     * groups - Each: kind (idea or fallo), isissue, label, count, cards (as proposal_card takes them).
-    * doubts - Each: first, label, where, url, many, questions (text, who, id), help, missed, nohelp, canadopt, sesskey,
-      formurl.
-    * lost - Each: label, where, notes (text, line), ids (id), moveurl, sesskey, formurl.
+    * doubts - Each: first, label, where, url, many, questions (text, who, id), help, missed, nohelp, canadopt, only,
+      pinned, sesskey, formurl.
+    * lost - Each: label, where, notes (text, line), ids (id), moveurl, move, remove, sesskey, formurl.
+    * sealed - The answer just given: text, undo, noteid, sesskey, formurl; false for none.
     * none - Nothing in this tab, in words; empty if there is something.
 
     Example context (json):
@@ -44,9 +45,13 @@
         "doubts": [{"first": 9, "label": "Renovar", "where": "Oksigenia Ayvurenda, «Ficha del préstamo»", "url": "#",
             "many": "Lo preguntan 2", "questions": [{"text": "¿Renovar cambia la fecha?", "who": "Rubén Díaz, hoy a las 9:10",
             "id": 9}], "help": "Amplía la fecha de devolución 15 días.", "missed": "No le aclaró a 2", "nohelp": false,
-            "canadopt": false, "sesskey": "abc", "formurl": "#"}],
+            "canadopt": false, "only": "Solo a Rubén", "pinned": "También pegada en «Renovar», para todos",
+            "sesskey": "abc", "formurl": "#"}],
         "lost": [{"label": "Multa", "where": "Oksigenia Ayvurenda", "notes": [{"text": "Aquí no se cobran multas.",
-            "line": "Nota del centro, de Carmen"}], "ids": [{"id": 4}], "moveurl": "#", "sesskey": "abc", "formurl": "#"}],
+            "line": "Nota del centro, de Carmen"}], "ids": [{"id": 4}], "moveurl": "#", "move": "Ponerla en otro sitio",
+            "remove": "Quitarla", "sesskey": "abc", "formurl": "#"}],
+        "sealed": {"text": "Respondida. A Rubén le llega aquí y por correo.", "undo": true, "noteid": 5, "sesskey": "abc",
+            "formurl": "#"},
         "none": ""
     }
 }}
@@ -64,6 +69,12 @@
     {{/groups}}
     {{#doubts.0}}<h2 class="sg-grupo"><span class="sg-tag sg-t-duda"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.8v.2"/></svg>{{#str}} notes:doubts, local_oksigeniamarandu {{/str}}</span></h2>{{/doubts.0}}
     <div class="sg-lista">
+    {{#sealed}}
+    <div class="sg-sello-fin sg-f-hecho sg-sello-duda" id="sello" role="status">
+        <p>{{text}}</p>
+        {{#undo}}<form method="post" action="{{formurl}}"><input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="noteid" value="{{noteid}}"><button type="submit" class="sg-enlace" name="action" value="undoanswer">{{#str}} notes:undo, local_oksigeniamarandu {{/str}}</button></form>{{/undo}}
+    </div>
+    {{/sealed}}
     {{#doubts}}
     <article class="sg-tarjeta sg-duda" id="duda-{{first}}">
         <div class="sg-cuerpo">
@@ -77,8 +88,12 @@
                 {{#questions}}<input type="hidden" name="ids[]" value="{{id}}">{{/questions}}
                 <label class="sg-oculto" for="sg-r-{{first}}">{{#str}} notes:youranswer, local_oksigeniamarandu {{/str}}</label>
                 <textarea id="sg-r-{{first}}" name="text" rows="3" placeholder="{{#str}} notes:youranswer, local_oksigeniamarandu {{/str}}"></textarea>
-                <label class="sg-casilla"><input type="checkbox" name="public" value="1" checked> {{#str}} notes:public, local_oksigeniamarandu {{/str}}</label>
-                {{#canadopt}}<label class="sg-casilla"><input type="checkbox" name="adopt" value="1"> {{#str}} notes:adopt, local_oksigeniamarandu {{/str}}</label>{{/canadopt}}
+                <fieldset class="sg-alcance">
+                    <legend class="sg-oculto">{{#str}} notes:reach, local_oksigeniamarandu {{/str}}</legend>
+                    <label class="sg-casilla"><input type="radio" name="reach" value="only"> {{only}}</label>
+                    <label class="sg-casilla"><input type="radio" name="reach" value="pinned" checked> {{pinned}}</label>
+                    {{#canadopt}}<label class="sg-casilla"><input type="radio" name="reach" value="help"> {{#str}} notes:reach:help, local_oksigeniamarandu {{/str}}</label>{{/canadopt}}
+                </fieldset>
                 <div class="sg-botones">
                     <button type="submit" class="sg-btn sg-pri" name="action" value="answer">{{#str}} notes:answer, local_oksigeniamarandu {{/str}}</button>
                     <button type="submit" class="sg-btn" name="action" value="forwarddoubts">{{#str}} notes:tooksigenia, local_oksigeniamarandu {{/str}}</button>
@@ -99,8 +114,8 @@
             <form method="post" action="{{formurl}}" class="sg-botones">
                 <input type="hidden" name="sesskey" value="{{sesskey}}">
                 {{#ids}}<input type="hidden" name="ids[]" value="{{id}}">{{/ids}}
-                <a class="sg-btn sg-pri" href="{{moveurl}}">{{#str}} notes:move, local_oksigeniamarandu {{/str}}</a>
-                <button type="submit" class="sg-btn" name="action" value="removenotes">{{#str}} notes:remove, local_oksigeniamarandu {{/str}}</button>
+                <a class="sg-btn sg-pri" href="{{moveurl}}">{{move}}</a>
+                <button type="submit" class="sg-btn" name="action" value="removenotes">{{remove}}</button>
             </form>
         </div>
     </article>

@@ -743,6 +743,20 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123016, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123018) {
+        // An answer that became the help of its piece, and the help it had before: «Deshacer».
+        $table = new xmldb_table('local_oksigeniamarandu_note');
+        foreach (
+            [new xmldb_field('adopted', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'public'),
+                new xmldb_field('prevhelp', XMLDB_TYPE_TEXT, null, null, null, null, null, 'adopted')] as $field
+        ) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026123018, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

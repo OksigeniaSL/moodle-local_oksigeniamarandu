@@ -499,3 +499,40 @@
     .sg-vernotas { bottom: 70px; }
 }
 .sg-recibe .sg-pestanas a, .sg-recibe .sg-pestanas a:hover, .sg-recibe .sg-pestanas a:focus { text-decoration: none; }
+
+/* After the review of 28-11: the mode of the rounding, the ring on what was rounded, the point of the balloon, the folded
+   corner of a note, and the pill on the right, beside the help of the page. */
+.sg-recibe .sg-alcance { display: grid; gap: 6px; margin: 2px 0 0; padding: 0; border: 0; }
+.sg-sello-duda { margin-top: 0; }
+.sg-sello-duda p { flex: 1 1 260px; margin: 0; color: var(--sg-ink); }
+.sg-sello-duda form { margin: 0; }
+[data-bs-theme="dark"] .sg-recibe .sg-btn:not(.sg-pri) { border-color: var(--sg-oks-ink); color: var(--sg-oks-ink); }
+.sg-rodea { min-height: 60px; }
+.sg-rodea button { border: 1.5px solid currentColor; background: transparent; color: inherit; font-weight: 600; }
+.sg-modo { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 8px; }
+.sg-modo svg { width: 20px; height: 20px; }
+.sg-modo-duda { background: #e6eefb; color: #23497f; }
+.sg-modo-nota { background: transparent; }
+.sg-modo-nota i { width: 20px; height: 20px; border-radius: 3px 3px 3px 9px; background: #ffe27a; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.sg-lazo { background: rgba(15, 108, 191, 0.05); }
+.sg-anillo { position: absolute; border: 3px solid #2f6f8f; border-radius: 10px; box-shadow: 0 0 0 4px rgba(47, 111, 143, 0.18); pointer-events: none; }
+[data-bs-theme="dark"] .sg-anillo { border-color: #5fa8c9; box-shadow: 0 0 0 4px rgba(95, 168, 201, 0.22); }
+.sg-globo::before {
+    content: ""; position: absolute; left: var(--sg-punta, 24px); width: 14px; height: 14px; background: inherit;
+    border: 1px solid #e9d68a; transform: rotate(45deg); display: none;
+}
+.sg-globo.sg-punta-arriba::before { display: block; top: -8px; border-right: 0; border-bottom: 0; }
+.sg-globo.sg-punta-abajo::before { display: block; bottom: -8px; border-left: 0; border-top: 0; }
+[data-bs-theme="dark"] .sg-globo::before { border-color: #6b6031; }
+.sg-globo textarea:focus { outline: none; border-color: #2f6f8f; box-shadow: 0 0 0 3px rgba(47, 111, 143, 0.3); }
+.sg-posit { border-radius: 2px 0 2px 8px; }
+.sg-posit::before {
+    content: ""; position: absolute; top: 0; right: 0; width: 7px; height: 7px;
+    background: linear-gradient(225deg, transparent 50%, #d9b941 50%);
+}
+.sg-posit::after { content: ""; position: absolute; inset: -11px; }
+.sg-vernotas { left: auto; right: 76px; bottom: 30px; }
+@media (max-width: 699px) {
+    .sg-globo::before { display: none !important; }
+    .sg-vernotas { bottom: 20px; right: 64px; }
+}

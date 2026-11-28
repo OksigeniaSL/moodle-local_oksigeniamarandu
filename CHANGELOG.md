@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.77.2 (2026-11-28)
+
+- «No entiendo algo» after its review: the sheet says that doubts go without a picture; whoever did not ask does not
+  see who did («Nota del centro · respondió…»); the answer is one choice of three (only to whoever asked, pinned for
+  everyone, and as its help), with its seal and «Deshacer» while nobody has heard it; the bar of the rounding says its
+  mode, with «Salir» as an outline and without «Esc» on touch screens, over the whole header; what was rounded is
+  ringed on the page and the balloon points at it; a single note has no number, the notes have a folded corner, a
+  touch zone of 44 px and their first line on hover; «Ocultar notas» on the right, beside the help of the page; a note
+  opened from a notice of the same page; plain words in the texts.
+
 ## 0.77.1 (2026-11-28)
 
 - The card of the doubts of a piece and its first question had the same id on the page «Dudas».

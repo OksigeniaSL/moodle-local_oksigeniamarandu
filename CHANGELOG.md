@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.76.0 (2026-11-28)
+
+- «Sugerencias» keeps what each mark rounds on the page, besides the picture: the piece with the common name
+  (`data-oks-anchor="<screen>.<piece>"`, or what `anchorattr` says) if there is one, its words (its `aria-label` if it
+  says them apart), its path and its tag; among the pieces that can be named, the one whose box falls most inside the mark, with a quarter at
+  least. The card says it in a line («Marcó «Renovar»»), so that a suggestion about a piece is read without opening
+  the picture and those about the same piece can be put together. It goes to the receiver of Oksigenia as `anclas`,
+  from Moodle and from a page outside it.
+
 ## 0.75.2 (2026-11-28)
 
 - «Sugerencias» in Portuguese of Portugal and of Brazil.

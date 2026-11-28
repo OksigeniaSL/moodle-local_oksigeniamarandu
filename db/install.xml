@@ -595,6 +595,7 @@
         <FIELD NAME="timeremote" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="When it was passed to Oksigenia"/>
         <FIELD NAME="timeasked" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="When the receiver of Oksigenia was last asked how it goes"/>
         <FIELD NAME="marks" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="How many marks the picture carries"/>
+        <FIELD NAME="anchors" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="What each mark rounds on the page, in JSON: name, text, css and tag"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

@@ -367,6 +367,47 @@ final class proposals_test extends \advanced_testcase {
     }
 
     /**
+     * What the marks rounded is kept clean (five pieces at most, only words) and said in a line on the card.
+     */
+    public function test_anchors(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $anchors = json_encode([
+            ['name' => 'prestamo.renovar', 'text' => 'Renovar', 'css' => '#prestamos > button:nth-of-type(2)', 'tag' => 'button'],
+            ['name' => '', 'text' => '<b>Multa</b>', 'css' => 'label.dato', 'tag' => 'label'],
+            'nothing',
+            ['name' => '', 'text' => '', 'css' => '', 'tag' => 'div'],
+        ]);
+        $id = proposals::save(
+            (int)$user->id,
+            'core',
+            'Préstamos',
+            '',
+            'Que se pueda renovar dos veces.',
+            '',
+            'idea',
+            '',
+            2,
+            $anchors
+        );
+        $record = $DB->get_record(proposals::TABLE, ['id' => $id]);
+        $kept = json_decode($record->anchors, true);
+        $this->assertCount(2, $kept);
+        $this->assertSame('prestamo.renovar', $kept[0]['name']);
+        $this->assertSame('Multa', $kept[1]['text']);
+        $this->assertSame(
+            get_string('proposals:marked', 'local_oksigeniamarandu', '«Renovar» · «Multa»'),
+            proposals::marked($record)
+        );
+        $this->assertSame(['nombre' => 'prestamo.renovar', 'texto' => 'Renovar', 'css' => '#prestamos > button:nth-of-type(2)',
+            'etiqueta' => 'button'], proposals::remote_anchors($record)[0]);
+        $this->assertNull(proposals::clean_anchors('[]'));
+        $this->assertNull(proposals::clean_anchors('not json'));
+        $this->assertCount(5, json_decode(proposals::clean_anchors(json_encode(array_fill(0, 9, ['text' => 'Uno']))), true));
+    }
+
+    /**
      * The line and the tool, whatever the language the AI labelled them in.
      */
     public function test_read_summary(): void {

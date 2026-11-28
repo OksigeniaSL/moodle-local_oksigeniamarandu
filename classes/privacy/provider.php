@@ -170,6 +170,7 @@ class provider implements
             'pageurl' => 'privacy:metadata:proposal:pageurl',
             'doneby' => 'privacy:metadata:proposal:doneby',
             'browser' => 'privacy:metadata:proposal:browser',
+            'anchors' => 'privacy:metadata:proposal:anchors',
             'timecreated' => 'privacy:metadata:proposal:timecreated',
         ], 'privacy:metadata:proposal');
         $collection->add_external_location_link('proposalreceiver', [

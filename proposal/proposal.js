@@ -378,7 +378,10 @@
                     producto: d.producto || args.component, version: d.version || '', tipo: args.kind === 'issue' ? 'incidencia' : 'idea',
                     texto: args.text, pantalla: args.screen, pagina: args.url, navegador: args.browser,
                     sitio: d.sitio || root.location.hostname, idioma: document.documentElement.lang || '',
-                    imagen: args.image || undefined
+                    imagen: args.image || undefined,
+                    anclas: JSON.parse(args.anchors || '[]').map(function (one) {
+                        return { nombre: one.name, texto: one.text, css: one.css, etiqueta: one.tag };
+                    })
                 })
             }).then(function (r) {
                 if (!r.ok) {
@@ -832,6 +835,106 @@
         }
     }
 
+    // What each mark rounds on the page: the piece with the common name (data-oks-anchor) if there is one, its text and its
+    // path, so that the same piece can be found again and the suggestions about it put together. Among the pieces that
+    // can be named, the one whose box falls most inside the box of the mark wins, with a quarter at least.
+    var PIECES = 'button, label, a[href], input, select, textarea, summary, th, h1, h2, h3, h4, [role="button"], [role="tab"]';
+    function anchors() {
+        if (!state || !state.shot || !state.strokes.length) {
+            return [];
+        }
+        var name = data().anchorattr || 'data-oks-anchor';
+        var fx = state.page.w / state.shot.width;
+        var fy = state.page.h / state.shot.height;
+        var dx = (root.scrollX || root.pageXOffset || 0) - state.page.x;
+        var dy = (root.scrollY || root.pageYOffset || 0) - state.page.y;
+        var pieces = Array.prototype.filter.call(document.querySelectorAll(PIECES + ', [' + name + ']'), function (node) {
+            return !(layer && layer.contains(node)) && !node.closest('[' + SKIP + ']');
+        }).map(function (node) {
+            return { node: node, box: node.getBoundingClientRect() };
+        }).filter(function (one) {
+            return one.box.width > 0 && one.box.height > 0;
+        });
+        var out = [];
+        var seen = {};
+        state.strokes.slice(0, 5).forEach(function (stroke) {
+            var xs = stroke.map(function (p) {
+                return p.x;
+            });
+            var ys = stroke.map(function (p) {
+                return p.y;
+            });
+            // In the coordinates of the page as it is now; a touch alone counts as a little box around it.
+            var left = Math.min.apply(null, xs) * fx - dx - 8;
+            var right = Math.max.apply(null, xs) * fx - dx + 8;
+            var top = Math.min.apply(null, ys) * fy - dy - 8;
+            var bottom = Math.max.apply(null, ys) * fy - dy + 8;
+            var best = null;
+            var most = 0;
+            pieces.forEach(function (one) {
+                var w = Math.min(right, one.box.right) - Math.max(left, one.box.left);
+                var h = Math.min(bottom, one.box.bottom) - Math.max(top, one.box.top);
+                var part = w > 0 && h > 0 ? (w * h) / (one.box.width * one.box.height) : 0;
+                // On a tie, the piece inside the other: it says more.
+                if (part >= 0.25 && (part > most || (part === most && best && best.contains(one.node)))) {
+                    most = part;
+                    best = one.node;
+                }
+            });
+            if (!best) {
+                return;
+            }
+            var piece = best.closest('[' + name + ']') || best;
+            var css = path(piece);
+            if (seen[css]) {
+                return;
+            }
+            seen[css] = true;
+            out.push({ name: (piece.getAttribute(name) || '').slice(0, 100), text: label(piece), css: css,
+                tag: piece.nodeName.toLowerCase() });
+        });
+        return out;
+    }
+
+    // The words a piece shows: its aria-label if it says them apart (a label with its amount), else its first line.
+    function label(node) {
+        var text = node.getAttribute('aria-label') ||
+            (node.innerText || node.textContent || '').trim().split(/\n/)[0] || node.getAttribute('placeholder') ||
+            node.getAttribute('title') || node.value || '';
+        return String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
+    }
+
+    // A path that finds it again: up to an id or five steps, with its first classes and its place among its kind.
+    function path(node) {
+        var steps = [];
+        while (node && node.nodeType === 1 && node !== document.body && steps.length < 5) {
+            // An id made up on each load (yui_3_18…, a number) would not find it again.
+            if (node.id && /^[A-Za-z][\w-]*$/.test(node.id) && !/\d{3,}|^yui_/.test(node.id)) {
+                steps.unshift('#' + node.id);
+                break;
+            }
+            var step = node.nodeName.toLowerCase();
+            var classes = Array.prototype.filter.call(node.classList, function (c) {
+                return /^[A-Za-z][\w-]*$/.test(c) && !/\d{3,}/.test(c);
+            }).slice(0, 2);
+            if (classes.length) {
+                step += '.' + classes.join('.');
+            }
+            var parent = node.parentElement;
+            if (parent) {
+                var same = Array.prototype.filter.call(parent.children, function (c) {
+                    return c.nodeName === node.nodeName;
+                });
+                if (same.length > 1) {
+                    step += ':nth-of-type(' + (same.indexOf(node) + 1) + ')';
+                }
+            }
+            steps.unshift(step);
+            node = parent;
+        }
+        return steps.join(' > ').slice(0, 255);
+    }
+
     function send(button) {
         var area = layer.querySelector('#sg-texto');
         var status = layer.querySelector('.sg-estado');
@@ -853,7 +956,8 @@
             image: state.shot ? compose().replace(/^data:image\/jpeg;base64,/, '') : '',
             kind: state.kind,
             browser: browserFull(),
-            marks: state.shot ? state.strokes.length : 0
+            marks: state.shot ? state.strokes.length : 0,
+            anchors: JSON.stringify(anchors())
         }).then(function () {
             if (layer) {
                 layer.classList.remove('sg-enviando');
@@ -885,7 +989,8 @@
         document.body.appendChild(layer);
         document.addEventListener('keydown', onKey, true);
         layer.addEventListener('click', act);
-        var page = { w: document.documentElement.clientWidth, h: root.innerHeight };
+        var page = { w: document.documentElement.clientWidth, h: root.innerHeight,
+            x: root.scrollX || root.pageXOffset || 0, y: root.scrollY || root.pageYOffset || 0 };
         picture().then(function (shot) {
             if (!layer) {
                 return;

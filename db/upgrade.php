@@ -714,6 +714,16 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123011, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123014) {
+        // What each mark of a suggestion rounds on the page.
+        $table = new xmldb_table('local_oksigeniamarandu_proposal');
+        $field = new xmldb_field('anchors', XMLDB_TYPE_TEXT, null, null, null, null, null, 'marks');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026123014, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

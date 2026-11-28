@@ -53,6 +53,66 @@ class proposals {
     private const MARANDU = '\\local_oksigenia' . 'marandu';
 
     /**
+     * What each mark rounds, as the page sent it, kept clean: at most five pieces, each with its common name, its words,
+     * its path and its tag.
+     *
+     * @param string $json
+     * @return string|null
+     */
+    public static function clean_anchors(string $json): ?string {
+        $list = json_decode($json, true);
+        if (!is_array($list)) {
+            return null;
+        }
+        $out = [];
+        foreach (array_slice(array_values($list), 0, 5) as $one) {
+            if (!is_array($one)) {
+                continue;
+            }
+            $piece = [];
+            foreach (['name' => 100, 'text' => 80, 'css' => 255, 'tag' => 20] as $key => $most) {
+                $piece[$key] = \core_text::substr(trim(clean_param((string)($one[$key] ?? ''), PARAM_TEXT)), 0, $most);
+            }
+            if ($piece['name'] !== '' || $piece['text'] !== '' || $piece['css'] !== '') {
+                $out[] = $piece;
+            }
+        }
+        return $out ? json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+    }
+
+    /**
+     * What the marks rounded, in the words of the receiver of Oksigenia: nombre, texto, css and etiqueta.
+     *
+     * @param \stdClass $record
+     * @return array
+     */
+    public static function remote_anchors(\stdClass $record): array {
+        $out = [];
+        foreach ((array)json_decode((string)($record->anchors ?? ''), true) as $one) {
+            $out[] = ['nombre' => (string)($one['name'] ?? ''), 'texto' => (string)($one['text'] ?? ''),
+                'css' => (string)($one['css'] ?? ''), 'etiqueta' => (string)($one['tag'] ?? '')];
+        }
+        return $out;
+    }
+
+    /**
+     * What the marks rounded, in a line for whoever reads them: «Renovar» · «Multa».
+     *
+     * @param \stdClass $record
+     * @return string
+     */
+    public static function marked(\stdClass $record): string {
+        $words = [];
+        foreach ((array)json_decode((string)($record->anchors ?? ''), true) as $one) {
+            $word = (string)($one['text'] ?? '') ?: (string)($one['name'] ?? '') ?: (string)($one['tag'] ?? '');
+            if ($word !== '') {
+                $words[] = '«' . $word . '»';
+            }
+        }
+        return $words ? get_string('proposals:marked', self::COMPONENT, implode(' · ', array_unique($words))) : '';
+    }
+
+    /**
      * Keeps a proposal and leaves to a task its line and the notice to the people who receive them.
      *
      * @param int $userid Who proposes it.
@@ -65,6 +125,7 @@ class proposals {
      * @param string $kind idea, or issue: something does not work (the people who receive them hear it at once).
      * @param string $browser The browser, its system, the size of its window and its colours, in words.
      * @param int $marks How many marks the picture carries.
+     * @param string $anchors What each mark rounds on the page, in JSON: name, text, css and tag of each piece.
      * @return int Its id.
      * @throws \invalid_parameter_exception If it says nothing, or the picture is not a picture.
      */
@@ -77,7 +138,8 @@ class proposals {
         string $image,
         string $kind = 'idea',
         string $browser = '',
-        int $marks = 0
+        int $marks = 0,
+        string $anchors = ''
     ): int {
         global $DB;
         $component = clean_param($component, PARAM_COMPONENT);
@@ -101,6 +163,7 @@ class proposals {
             'kind' => $kind === 'issue' ? 'issue' : 'idea',
             'browser' => \core_text::substr(trim(clean_param($browser, PARAM_TEXT)), 0, 255) ?: null,
             'marks' => max(0, min(999, $marks)),
+            'anchors' => self::clean_anchors($anchors),
             'timecreated' => $now,
             'timemodified' => $now,
         ]);
@@ -612,6 +675,10 @@ class proposals {
         if ($picture !== '') {
             $body['imagen'] = base64_encode($picture);
         }
+        $anchors = self::remote_anchors($record);
+        if ($anchors) {
+            $body['anclas'] = $anchors;
+        }
         [$status, $answer] = proposal_receiver::send($body);
         if (in_array($status, [200, 201], true) && !empty($answer['id']) && !empty($answer['clave'])) {
             $DB->update_record(self::TABLE, (object)['id' => $id, 'remotestate' => 'received',
@@ -1037,6 +1104,7 @@ class proposals {
             'where' => $where,
             'url' => (string)$record->pageurl,
             'extra' => $extra,
+            'marked' => self::marked($record),
             'image' => $image ? $image->out(false) : '',
             'portrait' => $portrait,
             'formurl' => (new \moodle_url('/local/oksigeniamarandu/proposals.php'))->out(false),

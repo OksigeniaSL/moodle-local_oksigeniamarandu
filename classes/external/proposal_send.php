@@ -46,6 +46,7 @@ class proposal_send extends external_api {
             'kind' => new external_value(PARAM_ALPHA, 'idea, or issue: something does not work', VALUE_DEFAULT, 'idea'),
             'browser' => new external_value(PARAM_TEXT, 'The browser, its system, its window and its colours', VALUE_DEFAULT, ''),
             'marks' => new external_value(PARAM_INT, 'How many marks the picture carries', VALUE_DEFAULT, 0),
+            'anchors' => new external_value(PARAM_RAW, 'What each mark rounds, in JSON: name, text, css and tag', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -60,6 +61,7 @@ class proposal_send extends external_api {
      * @param string $kind idea or issue.
      * @param string $browser The browser, in words.
      * @param int $marks How many marks the picture carries.
+     * @param string $anchors What each mark rounds, in JSON.
      * @return array Its id.
      */
     public static function execute(
@@ -70,11 +72,13 @@ class proposal_send extends external_api {
         string $image = '',
         string $kind = 'idea',
         string $browser = '',
-        int $marks = 0
+        int $marks = 0,
+        string $anchors = ''
     ): array {
         global $USER;
         $params = self::validate_parameters(self::execute_parameters(), ['component' => $component, 'screen' => $screen,
-            'url' => $url, 'text' => $text, 'image' => $image, 'kind' => $kind, 'browser' => $browser, 'marks' => $marks]);
+            'url' => $url, 'text' => $text, 'image' => $image, 'kind' => $kind, 'browser' => $browser, 'marks' => $marks,
+            'anchors' => $anchors]);
         $context = \context_system::instance();
         self::validate_context($context);
         if (isguestuser()) {
@@ -90,7 +94,8 @@ class proposal_send extends external_api {
             $params['image'],
             $params['kind'],
             $params['browser'],
-            $params['marks']
+            $params['marks'],
+            $params['anchors']
         )];
     }
 

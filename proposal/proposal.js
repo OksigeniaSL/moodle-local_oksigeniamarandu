@@ -245,6 +245,49 @@
         node.style.setProperty(property, value, 'important');
     }
 
+    // The drawings a page keeps in a file of its own site (<use href="/…/guide.svg?v=2#face">): html2canvas draws the copy
+    // without fetching them, and they came out blank. Each file is read once, before the picture, for drawable().
+    var SPRITES = {};
+    var SPRITE_FILES = {};
+    function spriteFile(ref) {
+        var hash = ref.indexOf('#');
+        if (hash <= 0 || !root.URL) {
+            return '';
+        }
+        try {
+            var url = new URL(ref.slice(0, hash), document.baseURI);
+            return url.origin === root.location.origin ? url.href : '';
+        } catch (e) {
+            return '';
+        }
+    }
+    function fetchSprite(file) {
+        return fetch(file, { credentials: 'same-origin' }).then(function (response) {
+            return response.ok ? response.text() : '';
+        }).then(function (text) {
+            SPRITES[file] = text ? new DOMParser().parseFromString(text, 'image/svg+xml') : null;
+            return SPRITES[file];
+        }).catch(function () {
+            SPRITES[file] = null;
+            return null;
+        });
+    }
+    function sprites() {
+        if (!root.fetch || !root.DOMParser) {
+            return Promise.resolve();
+        }
+        var uses = document.querySelectorAll('svg use');
+        var waits = [];
+        for (var k = 0; k < uses.length; k++) {
+            var file = spriteFile(uses[k].getAttribute('href') || uses[k].getAttribute('xlink:href') || '');
+            if (file) {
+                SPRITE_FILES[file] = SPRITE_FILES[file] || fetchSprite(file);
+                waits.push(SPRITE_FILES[file]);
+            }
+        }
+        return Promise.all(waits);
+    }
+
     // The copy of the page html2canvas is about to draw, with what it cannot draw changed: those colours, as rgba(); the
     // shadows, which it paints inside the boxes too and go away; what a closed <details> hides, which it draws; the icons
     // made with a mask and the SVG images with no size. Only in the copy, and through the styles of each element (no style
@@ -268,23 +311,33 @@
         for (k = 0; k < quiet.length; k++) {
             quiet[k].parentNode.removeChild(quiet[k]);
         }
-        // An SVG drawn with <use href="#id"> from a sprite elsewhere on the page: html2canvas draws each outer <svg> as an
-        // image of its own, where that id is not, and it came out empty (a face in a bare circle). What it uses goes into a
-        // <defs> of that svg, once.
+        // An SVG drawn with <use href="#id"> from a sprite elsewhere on the page, or in a file of the site (read before, by
+        // sprites()): html2canvas draws each outer <svg> as an image of its own, where that id is not, and it came out
+        // empty (a face in a bare circle). What it uses goes into a <defs> of that svg, once, and the use points to it.
         var uses = copy.querySelectorAll('svg use');
         for (k = 0; k < uses.length; k++) {
             var ref = uses[k].getAttribute('href') || uses[k].getAttribute('xlink:href') || '';
+            var hash = ref.indexOf('#');
+            var id = ref.slice(hash + 1);
+            var file = hash > 0 ? SPRITES[spriteFile(ref)] : null;
+            var used = hash === 0 ? copy.getElementById(id) : (file ? file.getElementById(id) : null);
+            if (!used) {
+                continue;
+            }
+            if (hash > 0) {
+                uses[k].removeAttribute('xlink:href');
+                uses[k].setAttribute('href', '#' + id);
+            }
             var outer = uses[k].ownerSVGElement;
             while (outer && outer.ownerSVGElement) {
                 outer = outer.ownerSVGElement;
             }
-            var used = ref.charAt(0) === '#' ? copy.getElementById(ref.slice(1)) : null;
-            if (!outer || !used || outer.contains(used) || outer.querySelector('[data-sg-use="' + ref.slice(1) + '"]')) {
+            if (!outer || outer.contains(used) || outer.querySelector('[data-sg-use="' + id + '"]')) {
                 continue;
             }
             var defs = copy.createElementNS('http://www.w3.org/2000/svg', 'defs');
-            defs.setAttribute('data-sg-use', ref.slice(1));
-            defs.appendChild(used.cloneNode(true));
+            defs.setAttribute('data-sg-use', id);
+            defs.appendChild(copy.importNode(used, true));
             outer.insertBefore(defs, outer.firstChild);
         }
         // What enters with an animation starts it again in the copy and would be drawn in its first frame, faded: every
@@ -362,6 +415,10 @@
     function picture() {
         var doc = document.documentElement;
         return loadDrawer().then(function (draw) {
+            return sprites().then(function () {
+                return draw;
+            });
+        }).then(function (draw) {
             return draw(document.body, {
                 x: root.scrollX || root.pageXOffset || 0,
                 y: root.scrollY || root.pageYOffset || 0,

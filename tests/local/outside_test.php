@@ -240,6 +240,8 @@ final class outside_test extends \advanced_testcase {
         [$method, $params] = $bot->calls[0];
         $this->assertSame(['editMessageText', '555', 50], [$method, $params['chat_id'], $params['message_id']]);
         $this->assertSame('oke:gracias', $params['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+        // With several lines the first goes in bold, as in the notices: nothing to escape.
+        $this->assertSame([['type' => 'bold', 'offset' => 0, 'length' => 6]], $params['entities']);
         // A message too old to change: a new one.
         $bot = $this->bot(true);
         $this->assertSame(['sent' => true, 'edited' => false], outside::reply($id, 'Otra vez', null, false, $bot));

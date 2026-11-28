@@ -96,6 +96,17 @@ class proposals {
     }
 
     /**
+     * The words of the first piece a suggestion or a doubt rounded.
+     *
+     * @param \stdClass $record
+     * @return string
+     */
+    public static function piece_label(\stdClass $record): string {
+        $first = (array)(json_decode((string)($record->anchors ?? ''), true)[0] ?? []);
+        return (string)($first['text'] ?? '') ?: (string)($first['name'] ?? '');
+    }
+
+    /**
      * What the marks rounded, in a line for whoever reads them: «Renovar» · «Multa».
      *
      * @param \stdClass $record
@@ -150,7 +161,18 @@ class proposals {
         if ($body === '') {
             throw new \invalid_parameter_exception('A proposal says what to change');
         }
-        [$bytes, $extension] = self::image($image);
+        $doubt = $kind === 'doubt';
+        // A doubt goes without a picture: the piece, the question and the version are enough.
+        [$bytes, $extension] = $doubt ? ['', ''] : self::image($image);
+        $anchors = self::clean_anchors($anchors);
+        $piece = null;
+        if ($doubt) {
+            $first = (array)(json_decode((string)$anchors, true)[0] ?? []);
+            $piece = notes::key((string)($first['name'] ?? ''), (string)($first['text'] ?? ''));
+            if ($piece === 'text:') {
+                throw new \invalid_parameter_exception('A doubt says what it is about');
+            }
+        }
         $now = time();
         $id = (int)$DB->insert_record(self::TABLE, (object)[
             'userid' => $userid,
@@ -160,10 +182,11 @@ class proposals {
             'pageurl' => \core_text::substr(clean_param($url, PARAM_URL), 0, 1333),
             'body' => $body,
             'status' => 'new',
-            'kind' => $kind === 'issue' ? 'issue' : 'idea',
+            'kind' => in_array($kind, ['issue', 'doubt'], true) ? $kind : 'idea',
+            'piece' => $piece,
             'browser' => \core_text::substr(trim(clean_param($browser, PARAM_TEXT)), 0, 255) ?: null,
             'marks' => max(0, min(999, $marks)),
-            'anchors' => self::clean_anchors($anchors),
+            'anchors' => $anchors,
             'timecreated' => $now,
             'timemodified' => $now,
         ]);
@@ -411,13 +434,17 @@ class proposals {
         $tool = self::tool_name((string)($record->tool ?: $record->component));
         $line = $record->summary ?: \core_text::substr(preg_replace('/\s+/u', ' ', $record->body), 0, 150);
         $image = self::image_url((int)$record->id);
-        $rich = ['title' => get_string($record->kind === 'issue' ? 'proposal:cardissue' : 'proposal:card', self::COMPONENT, $tool),
+        $cardkey = ['issue' => 'proposal:cardissue', 'doubt' => 'notes:doubt:card'][$record->kind] ?? 'proposal:card';
+        $rich = ['title' => get_string($cardkey, self::COMPONENT, $tool),
             'text' => [$record->body, get_string('proposal:from', self::COMPONENT, $author ? fullname($author) : '') .
                 ((string)$record->screen !== '' ? ' · ' . $record->screen : '')]];
         if ($image) {
             $rich['image'] = $image->out(false);
         }
         $count = 0;
+        if ($record->kind === 'doubt') {
+            $line = '«' . self::piece_label($record) . '»: ' . $line;
+        }
         if (!self::marandu()) {
             $DB->set_field(self::TABLE, 'timenotified', time(), ['id' => $record->id]);
             return 0;
@@ -425,7 +452,11 @@ class proposals {
         foreach (self::people() as $person) {
             $count += self::telegram(
                 [$tool . ': ' . $line],
-                new \moodle_url('/local/oksigeniamarandu/proposals.php', [], 'p' . $record->id),
+                new \moodle_url(
+                    '/local/oksigeniamarandu/proposals.php',
+                    $record->kind === 'doubt' ? ['tab' => 'doubts'] : [],
+                    'p' . $record->id
+                ),
                 (int)$person->id,
                 3 * DAYSECS,
                 $rich
@@ -514,10 +545,11 @@ class proposals {
         if (!$record || $record->timenotified) {
             return 0;
         }
-        if (self::summarise($record)) {
+        if ($record->kind !== 'doubt' && self::summarise($record)) {
             $record = $DB->get_record(self::TABLE, ['id' => $id]);
         }
-        if ($record->kind !== 'issue') {
+        // Something that does not work, or someone who does not understand something: now. An idea waits for the day.
+        if ($record->kind === 'idea') {
             return 0;
         }
         self::bell($record);
@@ -662,7 +694,7 @@ class proposals {
         $body = [
             'producto' => (string)$record->component,
             'version' => (string)$record->toolrelease,
-            'tipo' => $record->kind === 'issue' ? 'incidencia' : 'idea',
+            'tipo' => ['issue' => 'incidencia', 'doubt' => 'duda'][$record->kind] ?? 'idea',
             'texto' => (string)$record->body,
             'pantalla' => (string)$record->screen,
             'pagina' => (string)$record->pageurl,
@@ -795,7 +827,7 @@ class proposals {
             $DB->set_field(self::TABLE, 'timetold', time(), ['id' => $id]);
             return false;
         }
-        [$subject, $text, $url, $see, $pieces] = self::letter($record, $to);
+        [$subject, $text, $url, $see, $pieces] = $record->kind === 'doubt' ? notes::letter($record, $to) : self::letter($record, $to);
         $message = self::message('proposalanswer', $to, $subject, $text, $url, $see, $pieces);
         $DB->set_field(self::TABLE, 'timetold', time(), ['id' => $id]);
         return $message;
@@ -922,7 +954,10 @@ class proposals {
             'markissuetouch', 'sideidea', 'sideissue', 'marks0', 'marks1', 'marksn', 'again', 'next', 'whatidea', 'whatissue',
             'alsogoes', 'sendidea', 'sendissue', 'whoidea', 'whoissue', 'thanksidea', 'thanksideatext', 'thanksissue',
             'thanksissuetext', 'doneidea', 'doneissue', 'today', 'nextidea', 'nextideahint', 'nextissue', 'nextissuehint',
-            'backtopage', 'captured', 'sentwithidea', 'sentwithissue', 'browserin', 'dark', 'light'];
+            'backtopage', 'captured', 'sentwithidea', 'sentwithissue', 'browserin', 'dark', 'light', 'dunno', 'dunnodesc',
+            'pinhere', 'pinheredesc', 'roundhint', 'roundpin', 'roundmove', 'exit', 'notwhat', 'notwhattext', 'rounded', 'nohelp',
+            'helpok', 'helpno', 'whatdunno', 'goesdoubt', 'senddoubt', 'doubtsent', 'doubtsenttext', 'pinlead', 'pinplaceholder',
+            'pin', 'removenote', 'shownotes', 'hidenotes', 'notehere', 'gone', 'seeguide', 'seesteps'];
         foreach ($keys as $key) {
             $strings[$key] = get_string('proposal:js:' . $key, self::COMPONENT);
         }
@@ -949,6 +984,7 @@ class proposals {
      * @return string Its HTML; empty for an account that may not propose.
      */
     public static function button(string $component, string $screen = '', string $class = ''): string {
+        global $USER;
         if (!self::js()) {
             return '';
         }
@@ -965,6 +1001,11 @@ class proposals {
             'data-screen' => clean_param($screen, PARAM_TEXT),
             'data-tool' => self::tool_name($component),
             'data-release' => self::release($component),
+            // Its own services, so that with several tools on a page each one keeps what is its own.
+            'data-service' => self::COMPONENT . '_proposal_send',
+            'data-notes-service' => self::COMPONENT . '_notes',
+            'data-notes' => notes::count($component),
+            'data-keeper' => self::can_read((int)$USER->id) ? '1' : '0',
         ]);
     }
 
@@ -1148,12 +1189,14 @@ class proposals {
     private static function bell(\stdClass $record): void {
         $tool = self::tool_name((string)($record->tool ?: $record->component));
         $line = $record->summary ?: \core_text::substr(preg_replace('/\s+/u', ' ', $record->body), 0, 150);
-        $url = new \moodle_url('/local/oksigeniamarandu/proposals.php', [], 'p' . $record->id);
+        $doubt = $record->kind === 'doubt';
+        $url = new \moodle_url('/local/oksigeniamarandu/proposals.php', $doubt ? ['tab' => 'doubts'] : [], 'p' . $record->id);
         foreach (self::people() as $person) {
             self::message(
                 'proposal',
                 $person,
-                get_string('proposal:issue:subject', self::COMPONENT, (object)['tool' => $tool, 'line' => $line]),
+                get_string($doubt ? 'notes:doubt:subject' : 'proposal:issue:subject', self::COMPONENT, (object)['tool' => $tool,
+                    'line' => $line, 'label' => self::piece_label($record)]),
                 $record->body,
                 $url,
                 get_string('proposal:open', self::COMPONENT)

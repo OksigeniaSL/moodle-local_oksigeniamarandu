@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.77.0 (2026-11-28)
+
+- «No entiendo algo», the third way of «Sugerencias»: the person rounds on the page itself what they do not understand
+  and gets first the help that piece has (the tool's, declared in `<plugin>_oks_ayudas()`, or an answer that became
+  it), with «Me vale» and «No me aclara, pregunto»; if they ask, the doubt goes without a picture (the piece, the
+  question, the version). Whoever looks after the tools reads the doubts together by piece in the tab «Dudas», answers
+  them and chooses whether the answer stays on the piece for everyone and whether it becomes its help; the person who
+  asked hears it, and the notice opens it on its piece. With the sheet, they pin notes of the centre too. The notes show
+  as small yellow squares at a corner of their pieces, which can be hidden; those whose piece left its screen go to
+  «Notas sin sitio», to be put somewhere else or removed. Tables `note` and `help`, fields `piece` and `noteid` of the
+  suggestions, service `local_oksigeniamarandu_notes`. In Spanish, English and Portuguese.
+- A box rounded inside its label says the words of the label, not «on».
+- `api::outside()` and `cli/outside.php`: notices by Telegram from the organization's own programs, to the chats joined
+  to one of their items (an area and a number), as the notice «outside» (only Telegram, its text with its lines), once
+  per reference; the code and the link to join, how many joined, and letting them go. Answers always in JSON.
+- A notice only for Telegram keeps the lines of its values.
+
 ## 0.76.1 (2026-11-28)
 
 - The mould of the common mail copied again: a line break inside a paragraph, a small note or a note stays in the

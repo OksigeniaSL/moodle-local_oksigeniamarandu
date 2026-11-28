@@ -1451,6 +1451,52 @@ class api {
     }
 
     /**
+     * A notice by Telegram from the organization's own programs, outside the platform (cli/outside.php): its text as it
+     * comes, to the chats joined to one of their items (an area, such as keys, and its number), as Marandu's notice
+     * «outside». With a reference, it goes once to that item: a program that tries again after a failure halfway does not
+     * send it twice.
+     *
+     * @param string $area The kind of item, such as llaves.
+     * @param int $itemid Its number.
+     * @param string $text The notice; its first line goes in bold.
+     * @param \moodle_url|null $url Where its button goes.
+     * @param bool $urgent Whether it goes in the quiet hours too.
+     * @param int $validfor Seconds after which it is no longer worth sending.
+     * @param string $ref The reference of this notice, if the program gives one.
+     * @return array queued (how many chats) and repeated (it had gone with that reference).
+     */
+    public static function outside(
+        string $area,
+        int $itemid,
+        string $text,
+        ?\moodle_url $url = null,
+        bool $urgent = false,
+        int $validfor = 2 * DAYSECS,
+        string $ref = ''
+    ): array {
+        global $DB;
+        $component = 'local_oksigeniamarandu';
+        $area = self::area($area);
+        $key = $ref !== '' ? substr('out:' . sha1($area . '|' . $itemid . '|' . $ref), 0, 64) : '';
+        if (
+            $key !== '' && $DB->record_exists('local_oksigeniamarandu_queue', ['component' => $component, 'notice' => 'outside',
+                'area' => $area, 'itemid' => $itemid, 'ref' => $key])
+        ) {
+            return ['queued' => 0, 'repeated' => true];
+        }
+        $start = time();
+        $queued = self::notify($component, 'outside', [$text], $url, $itemid, null, $urgent, $validfor, [], $area, '', 'telegram');
+        if ($key !== '' && $queued) {
+            $DB->execute(
+                "UPDATE {local_oksigeniamarandu_queue} SET ref = :ref WHERE component = :component
+                AND notice = 'outside' AND area = :area AND itemid = :item AND ref IS NULL AND timequeued >= :start",
+                ['ref' => $key, 'component' => $component, 'area' => $area, 'item' => $itemid, 'start' => $start]
+            );
+        }
+        return ['queued' => $queued, 'repeated' => false];
+    }
+
+    /**
      * Stops numbers standing for an item of a plugin or for a user, when the plugin no longer has them (a family that
      * left, a user who is gone). The numbers keep their consent; they just stop getting these notices.
      *
@@ -1904,9 +1950,15 @@ class api {
                 "The notice {$declared->component}/{$declared->notice} takes " . count($declared->examples) . ' values'
             );
         }
-        // WhatsApp refuses values with new lines, tabs or long runs of spaces.
-        return array_map(function ($value) use ($declared) {
-            return \core_text::substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$value))), 0, $declared->valuelimit);
+        // WhatsApp refuses values with new lines, tabs or long runs of spaces; a notice only for Telegram keeps its lines.
+        $lines = (array)($declared->channels ?? []) === ['telegram'];
+        return array_map(function ($value) use ($declared, $lines) {
+            $value = strip_tags((string)$value);
+            $value = $lines ? implode("\n", array_map(
+                fn($line) => trim(preg_replace('/[^\S\n]+/u', ' ', $line)),
+                explode("\n", str_replace(["\r\n", "\r"], "\n", $value))
+            )) : preg_replace('/\s+/u', ' ', $value);
+            return \core_text::substr(trim(preg_replace('/\n{3,}/', "\n\n", $value)), 0, $declared->valuelimit);
         }, array_values($params));
     }
 

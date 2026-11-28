@@ -373,6 +373,26 @@ final class api_test extends \advanced_testcase {
     }
 
     /**
+     * A notice from outside the platform: only to the chats of Telegram joined to the item, and once for its reference.
+     */
+    public function test_outside(): void {
+        global $DB;
+        $this->resetAfterTest();
+        local\notices::set('local_oksigeniamarandu/outside', 'telegram', true);
+        consent::optin_from_message('tg:555', api::invite('local_oksigeniamarandu', 1234, null, 'llaves'), 'join');
+        consent::optin_from_message('34600000001', api::invite('local_oksigeniamarandu', 1234, null, 'llaves'), 'join');
+        consent::optin_from_message('tg:556', api::invite('local_oksigeniamarandu', 99, null, 'llaves'), 'join');
+        $text = "Tu tarjeta caduca el viernes.\nPásate por secretaría.";
+        $this->assertSame(['queued' => 1, 'repeated' => false], api::outside('llaves', 1234, $text, null, false, DAYSECS, 'caduca'));
+        $this->assertSame(['queued' => 0, 'repeated' => true], api::outside('llaves', 1234, $text, null, false, DAYSECS, 'caduca'));
+        $this->assertSame(['queued' => 1, 'repeated' => false], api::outside('llaves', 1234, $text, null, false, DAYSECS, 'navidad'));
+        $this->assertSame(['queued' => 1, 'repeated' => false], api::outside('llaves', 99, $text, null, false, DAYSECS, 'caduca'));
+        $rows = $DB->get_records(local\queue::TABLE, ['notice' => 'outside']);
+        $this->assertCount(3, $rows);
+        $this->assertSame([$text], json_decode(reset($rows)->params, true));
+    }
+
+    /**
      * The notices of a plugin, summed by notice, channel and day.
      */
     public function test_notice_stats(): void {

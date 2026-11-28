@@ -724,6 +724,25 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123014, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123016) {
+        // «No entiendo algo»: the piece of a doubt and its answer, the notes pinned on pieces and their help.
+        $table = new xmldb_table('local_oksigeniamarandu_proposal');
+        foreach (
+            [new xmldb_field('piece', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'anchors'),
+                new xmldb_field('noteid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'piece')] as $field
+        ) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        foreach (['local_oksigeniamarandu_note', 'local_oksigeniamarandu_help'] as $name) {
+            if (!$dbman->table_exists($name)) {
+                $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', $name);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026123016, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

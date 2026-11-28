@@ -26,6 +26,7 @@
 
 require(__DIR__ . '/../../config.php');
 
+use local_oksigeniamarandu\local\notes;
 use local_oksigeniamarandu\local\proposals;
 
 require_login();
@@ -34,11 +35,32 @@ if (!proposals::can_read((int)$USER->id)) {
     throw new required_capability_exception(context_system::instance(), 'local/oksigeniamarandu:proposals', 'nopermissions', '');
 }
 $tab = optional_param('tab', 'new', PARAM_ALPHA);
-$tab = in_array($tab, ['new', 'away', 'done'], true) ? $tab : 'new';
+$tab = in_array($tab, ['new', 'doubts', 'away', 'done'], true) ? $tab : 'new';
 $baseurl = new moodle_url('/local/oksigeniamarandu/proposals.php', $tab === 'new' ? [] : ['tab' => $tab]);
 
-// A gesture on a card: saved at once; by the page's script, the card comes back as it is now.
+// The doubts of a piece answered, passed to Oksigenia, or notes without a place taken away: a whole form, then the tab.
 $action = optional_param('action', '', PARAM_ALPHA);
+if (in_array($action, ['answer', 'forwarddoubts', 'removenotes'], true) && confirm_sesskey()) {
+    $ids = optional_param_array('ids', [], PARAM_INT);
+    if ($action === 'answer') {
+        notes::answer(
+            $ids,
+            optional_param('text', '', PARAM_TEXT),
+            optional_param('public', 0, PARAM_BOOL),
+            optional_param('adopt', 0, PARAM_BOOL),
+            (int)$USER->id
+        );
+    } else if ($action === 'forwarddoubts') {
+        foreach ($ids as $id) {
+            proposals::forward((int)$id, (int)$USER->id);
+        }
+    } else {
+        notes::remove($ids);
+    }
+    redirect(new moodle_url('/local/oksigeniamarandu/proposals.php', ['tab' => 'doubts']));
+}
+
+// A gesture on a card: saved at once; by the page's script, the card comes back as it is now.
 if ($action !== '' && confirm_sesskey()) {
     $id = required_param('id', PARAM_INT);
     $ok = false;
@@ -70,18 +92,24 @@ $PAGE->set_title(get_string('proposals:title', $component));
 $PAGE->set_heading(get_string('proposals:title', $component));
 
 $now = time();
-$counts = [];
-foreach (['new', 'away', 'done'] as $status) {
-    $counts[$status] = $DB->count_records(proposals::TABLE, ['status' => $status]);
-}
+// The doubts have their own tab, together by piece; answered, they are notes, not closed suggestions.
+$counts = [
+    'new' => $DB->count_records_select(proposals::TABLE, "status = 'new' AND kind <> 'doubt'"),
+    'doubts' => $DB->count_records(proposals::TABLE, ['status' => 'new', 'kind' => 'doubt']),
+    'away' => $DB->count_records(proposals::TABLE, ['status' => 'away']),
+    'done' => $DB->count_records_select(proposals::TABLE, "status = 'done' AND kind <> 'doubt'"),
+];
+$placeless = notes::placeless($now);
+$counts['doubts'] += count($placeless);
 $tabs = [];
-foreach (['new', 'away', 'done'] as $status) {
+foreach (['new', 'doubts', 'away', 'done'] as $status) {
     $tabs[] = ['label' => get_string('proposals:tab:' . $status, $component), 'count' => $counts[$status],
         'url' => (new moodle_url('/local/oksigeniamarandu/proposals.php', $status === 'new' ? [] : ['tab' => $status]))->out(false),
         'current' => $status === $tab];
 }
-$records = $DB->get_records(
+$records = $tab === 'doubts' ? [] : $DB->get_records_select(
     proposals::TABLE,
+    'status = :status' . ($tab === 'away' ? '' : " AND kind <> 'doubt'"),
     ['status' => $tab],
     $tab === 'done' ? 'timedone DESC, id DESC' : 'timecreated DESC, id DESC',
     '*',
@@ -107,10 +135,50 @@ foreach (['issue' => 'fallo', 'idea' => 'idea'] as $kind => $class) {
 $PAGE->add_header_action(proposals::button($component, get_string('proposals:title', $component)));
 $PAGE->requires->js(new moodle_url('/local/oksigeniamarandu/proposal/recibe.js', ['v' => get_config($component, 'version')]));
 echo $OUTPUT->header();
+$doubts = [];
+$lost = [];
+if ($tab === 'doubts') {
+    foreach (notes::groups($now) as $group) {
+        $count = count($group['doubts']);
+        $help = $group['help'];
+        $doubts[] = [
+            'first' => (int)$group['doubts'][0]->id,
+            'label' => $group['label'],
+            'where' => proposals::tool_name($group['component']) . ($group['screen'] !== '' ? ', «' . $group['screen'] . '»' : ''),
+            'url' => $group['url'] !== '' ? (new moodle_url($group['url'], [], 'oks-pieza'))->out(false) : '',
+            'many' => $count > 1 ? get_string('notes:asked:many', $component, $count) : get_string('notes:asked:one', $component),
+            'questions' => array_map(function ($doubt) use ($now) {
+                $who = core_user::get_user((int)$doubt->userid);
+                return ['text' => (string)$doubt->body, 'id' => (int)$doubt->id,
+                    'who' => ($who ? fullname($who) : '') . ', ' . proposals::when((int)$doubt->timecreated, $now)];
+            }, $group['doubts']),
+            'help' => $help ? trim(($help['title'] !== '' ? $help['title'] . '. ' : '') . $help['text']) : '',
+            'missed' => $help && $group['missed'] ? get_string('notes:missed', $component, $group['missed']) : '',
+            'nohelp' => !$help,
+            'canadopt' => !$help || $help['own'],
+            'sesskey' => sesskey(),
+            'formurl' => $baseurl->out(false),
+        ];
+    }
+    foreach ($placeless as $group) {
+        $ids = array_map(fn($note) => (int)$note->id, $group['notes']);
+        $lost[] = [
+            'label' => $group['label'],
+            'where' => proposals::tool_name($group['component']),
+            'notes' => array_map(fn($note) => notes::export($note, (int)$USER->id, true), $group['notes']),
+            'ids' => array_map(fn($id) => ['id' => $id], $ids),
+            'moveurl' => (new moodle_url($group['path'], [], 'oks-mover-' . implode('-', $ids)))->out(false),
+            'sesskey' => sesskey(),
+            'formurl' => $baseurl->out(false),
+        ];
+    }
+}
 echo $OUTPUT->render_from_template('local_oksigeniamarandu/proposals', [
     'lead' => get_string('proposals:lead', $component),
     'tabs' => $tabs,
     'groups' => $groups,
-    'none' => $groups ? '' : get_string('proposals:none:' . $tab, $component),
+    'doubts' => $doubts,
+    'lost' => $lost,
+    'none' => $groups || $doubts || $lost ? '' : get_string('proposals:none:' . $tab, $component),
 ]);
 echo $OUTPUT->footer();

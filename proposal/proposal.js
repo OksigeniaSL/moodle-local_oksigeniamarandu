@@ -364,7 +364,7 @@
         });
     }
 
-    function call(args) {
+    function call(args, service) {
         var d = data();
         if (typeof d.send === 'function') {
             return Promise.resolve(d.send(args));
@@ -375,7 +375,8 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    producto: d.producto || args.component, version: d.version || '', tipo: args.kind === 'issue' ? 'incidencia' : 'idea',
+                    producto: d.producto || args.component, version: d.version || '',
+                    tipo: { issue: 'incidencia', doubt: 'duda' }[args.kind] || 'idea',
                     texto: args.text, pantalla: args.screen, pagina: args.url, navegador: args.browser,
                     sitio: d.sitio || root.location.hostname, idioma: document.documentElement.lang || '',
                     imagen: args.image || undefined,
@@ -390,8 +391,12 @@
                 return r.json();
             });
         }
+        return ajax(service || d.service || 'local_oksigeniamarandu_proposal_send', args);
+    }
+
+    // A service of Moodle, as the pages of the site call them.
+    function ajax(service, args) {
         var c = cfg();
-        var service = d.service || 'local_oksigeniamarandu_proposal_send';
         return fetch(c.wwwroot + '/lib/ajax/service.php?sesskey=' + encodeURIComponent(c.sesskey) +
             '&info=' + encodeURIComponent(service), {
             method: 'POST',
@@ -421,6 +426,7 @@
         goma: '<path d="M9.5 19.5h10"/><path d="M4.6 14.6l8.8-8.8a2 2 0 0 1 2.8 0l2.5 2.5a2 2 0 0 1 0 2.8l-8.7 8.7h-3.4l-2-2a2.2 2.2 0 0 1 0-3.2z"/>' +
             '<path d="M8.5 10.7l5.3 5.3"/>',
         flecha: '<path d="M9 5.5l6.5 6.5-6.5 6.5"/>',
+        duda: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.8v.2"/>',
         atras: '<path d="M15 5.5l-6.5 6.5 6.5 6.5"/>'
     };
     function icon(name) {
@@ -670,6 +676,11 @@
                 'data-kind="' + k + '"><span class="sg-sello">' + icon(k) + '</span><span><b>' + esc(str(k)) + '</b><small>' +
                 esc(str(k + 'desc')) + '</small></span>' + icon('flecha') + '</button>';
         });
+        // The third: round what is not understood (or, for whoever looks after the tool, pin a note of the centre).
+        var keeper = !!state.opts.keeper;
+        h += '<button type="button" class="sg-camino sg-t-duda" data-sg="round"><span class="sg-sello">' + icon('duda') +
+            '</span><span><b>' + esc(str(keeper ? 'pinhere' : 'dunno')) + '</b><small>' + esc(str(keeper ? 'pinheredesc' : 'dunnodesc')) +
+            '</small></span>' + icon('flecha') + '</button>';
         return h + '</div><p class="sg-nota">' + esc(str('goes')) + '</p>';
     }
     function kindsHtml() {
@@ -817,6 +828,10 @@
         } else if (what === 'switch' || what === 'toggle') {
             state.kind = what === 'toggle' ? (state.kind === 'idea' ? 'issue' : 'idea') : t.getAttribute('data-kind');
             show(state.step);
+        } else if (what === 'round') {
+            var opts = state.opts;
+            close();
+            round(opts, opts.keeper ? 'pin' : 'ask');
         } else if (what === 'back') {
             show('choose');
         } else if (what === 'clear') {
@@ -898,6 +913,12 @@
 
     // The words a piece shows: its aria-label if it says them apart (a label with its amount), else its first line.
     function label(node) {
+        // A field says the words of its label, never its value («on» of a box).
+        if (/^(INPUT|SELECT|TEXTAREA)$/.test(node.nodeName) && !/^(button|submit|reset)$/i.test(node.type || '')) {
+            var own = node.getAttribute('aria-label') || (node.labels && node.labels[0] ? node.labels[0].innerText : '') ||
+                node.getAttribute('placeholder') || node.getAttribute('title') || '';
+            return String(own).replace(/\s+/g, ' ').trim().slice(0, 80);
+        }
         var text = node.getAttribute('aria-label') ||
             (node.innerText || node.textContent || '').trim().split(/\n/)[0] || node.getAttribute('placeholder') ||
             node.getAttribute('title') || node.value || '';
@@ -958,7 +979,7 @@
             browser: browserFull(),
             marks: state.shot ? state.strokes.length : 0,
             anchors: JSON.stringify(anchors())
-        }).then(function () {
+        }, state.opts.service).then(function () {
             if (layer) {
                 layer.classList.remove('sg-enviando');
                 show('sent');
@@ -1006,6 +1027,521 @@
         });
     }
 
+    // The options of a button of the piece: its tool, its screen, its version and its own services.
+    function optsOf(t) {
+        var component = t.getAttribute('data-marandu-proposal') || t.getAttribute('data-proponer') || '';
+        return {
+            component: component,
+            screen: t.getAttribute('data-screen') || '',
+            tool: t.getAttribute('data-tool') || '',
+            release: t.getAttribute('data-release') || '',
+            service: t.getAttribute('data-service') || '',
+            // Outside Moodle there are no notes: the help comes from ProponerConfig.ayudas and the doubt goes to the receiver.
+            notes: t.getAttribute('data-notes-service') || (component && root.M && root.M.cfg ? component + '_notes' : ''),
+            keeper: t.getAttribute('data-keeper') === '1'
+        };
+    }
+
+    // «No entiendo algo». On the page itself (not on a picture): the person rounds a piece; first comes the help it
+    // already has (the tool's, or an answer that became it) and the notes on it; if that does not make it clear, they ask,
+    // without a picture. Whoever looks after the tool pins notes of the centre the same way. The notes stay on their
+    // pieces as small yellow squares at a corner that cover nothing, for everyone, and can be hidden.
+    var NOTES = { list: [], byComponent: {}, keeper: {}, opts: {}, hidden: false, box: null, balloon: null, rounding: null };
+    function notesApi(opts, action, payload) {
+        if (!opts.notes) {
+            return Promise.reject(new Error('no notes'));
+        }
+        return ajax(opts.notes, { component: opts.component, action: action, data: JSON.stringify(payload || {}) })
+            .then(function (out) {
+                return JSON.parse(out.json || '{}');
+            });
+    }
+    function notesBox() {
+        if (!NOTES.box) {
+            NOTES.box = el('div', 'sg-notas');
+            NOTES.box.setAttribute(SKIP, '');
+            document.body.appendChild(NOTES.box);
+        }
+        return NOTES.box;
+    }
+    function anchorName() {
+        return data().anchorattr || 'data-oks-anchor';
+    }
+    function keyOf(node) {
+        var name = node.getAttribute(anchorName()) || '';
+        return name ? name.slice(0, 100) : 'text:' + label(node);
+    }
+    function inLayer(node) {
+        return !!(node.closest && node.closest('.sg-notas, .sg-capa, [' + SKIP + ']'));
+    }
+    function shown(node) {
+        var r = node.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+    }
+    // The piece of a note on this page: by its common name; without one, by its words among the pieces that have them.
+    function findPiece(key) {
+        var nodes;
+        var i;
+        if (key.indexOf('text:') !== 0) {
+            nodes = document.querySelectorAll('[' + anchorName() + ']');
+            for (i = 0; i < nodes.length; i++) {
+                if (nodes[i].getAttribute(anchorName()) === key && !inLayer(nodes[i]) && shown(nodes[i])) {
+                    return nodes[i];
+                }
+            }
+            return null;
+        }
+        var words = key.slice(5);
+        nodes = document.querySelectorAll(PIECES);
+        for (i = 0; i < nodes.length; i++) {
+            if (!inLayer(nodes[i]) && shown(nodes[i]) && label(nodes[i]) === words) {
+                return nodes[i];
+            }
+        }
+        return null;
+    }
+    // Among the pieces that can be named, the one whose box falls most inside a box of the page (a quarter at least),
+    // then up to the nearest common name.
+    function pickPiece(left, top, right, bottom) {
+        var best = null;
+        var most = 0;
+        var nodes = document.querySelectorAll(PIECES + ', [' + anchorName() + ']');
+        for (var i = 0; i < nodes.length; i++) {
+            if (inLayer(nodes[i])) {
+                continue;
+            }
+            var b = nodes[i].getBoundingClientRect();
+            if (!b.width || !b.height) {
+                continue;
+            }
+            var w = Math.min(right, b.right) - Math.max(left, b.left);
+            var h = Math.min(bottom, b.bottom) - Math.max(top, b.top);
+            var part = w > 0 && h > 0 ? (w * h) / (b.width * b.height) : 0;
+            if (part >= 0.25 && (part > most || (part === most && best && best.contains(nodes[i])))) {
+                most = part;
+                best = nodes[i];
+            }
+        }
+        if (best && /^(INPUT|SELECT|TEXTAREA)$/.test(best.nodeName) && best.closest('label')) {
+            // A box inside its label: the label is the piece the person sees.
+            best = best.closest('label');
+        }
+        return best ? best.closest('[' + anchorName() + ']') || best : null;
+    }
+    function pagePath() {
+        var root2 = (cfg().wwwroot || '').replace(/^https?:\/\/[^/]+/, '');
+        var p = root.location.pathname;
+        return root2 && p.indexOf(root2) === 0 ? p.slice(root2.length) || '/' : p;
+    }
+
+    // The yellow squares, at the top right corner of their pieces, half outside so that they cover no word.
+    function drawNotes() {
+        var box = notesBox();
+        Array.prototype.forEach.call(box.querySelectorAll('.sg-posit, .sg-vernotas'), function (n) {
+            n.remove();
+        });
+        var groups = {};
+        NOTES.list.forEach(function (n) {
+            var k = n.component + '|' + n.piece;
+            (groups[k] = groups[k] || []).push(n);
+        });
+        var placed = 0;
+        var sx = root.scrollX || root.pageXOffset || 0;
+        var sy = root.scrollY || root.pageYOffset || 0;
+        var width = document.documentElement.scrollWidth;
+        Object.keys(groups).forEach(function (k) {
+            var list = groups[k];
+            var node = findPiece(list[0].piece);
+            if (!node) {
+                return;
+            }
+            var r = node.getBoundingClientRect();
+            var p = el('button', 'sg-posit', String(list.length));
+            p.type = 'button';
+            p.setAttribute('aria-label', fill(str('notehere'), { label: list[0].label || label(node) }));
+            p.style.left = Math.min(r.right + sx - 11, width - 26) + 'px';
+            p.style.top = Math.max(0, r.top + sy - 11) + 'px';
+            p.addEventListener('click', function (e) {
+                e.stopPropagation();
+                balloon(node, NOTES.opts[list[0].component], 'see');
+            });
+            box.appendChild(p);
+            placed += list.length;
+        });
+        box.classList.toggle('sg-ocultas', NOTES.hidden);
+        if (placed) {
+            var t = el('button', 'sg-vernotas');
+            t.type = 'button';
+            t.innerHTML = '<i></i>' + esc(fill(str(NOTES.hidden ? 'shownotes' : 'hidenotes'), { n: placed }));
+            t.addEventListener('click', function () {
+                NOTES.hidden = !NOTES.hidden;
+                try {
+                    root.localStorage.setItem('sg-notas-ocultas', NOTES.hidden ? '1' : '0');
+                } catch (e) {
+                    // Without storage, it is remembered while the page is open.
+                }
+                drawNotes();
+            });
+            box.appendChild(t);
+        }
+    }
+
+    // What this page saw of the notes pinned on it, so that those whose piece is gone go to «Notas sin sitio».
+    function reportSeen(opts, list) {
+        var path = pagePath();
+        var found = [];
+        var missing = [];
+        list.forEach(function (n) {
+            if (n.path === path) {
+                (findPiece(n.piece) ? found : missing).push(n.id);
+            }
+        });
+        if (found.length || missing.length) {
+            notesApi(opts, 'seen', { url: root.location.href, found: found, missing: missing }).catch(function () {
+                return null;
+            });
+        }
+    }
+
+    function loadNotes(opts) {
+        return notesApi(opts, 'get', { url: root.location.href }).then(function (out) {
+            NOTES.keeper[opts.component] = !!out.keeper;
+            NOTES.list = NOTES.list.filter(function (n) {
+                return n.component !== opts.component;
+            }).concat((out.notes || []).map(function (n) {
+                n.component = opts.component;
+                return n;
+            }));
+            drawNotes();
+            reportSeen(opts, (out.notes || []));
+            return out;
+        });
+    }
+
+    // The balloon next to a piece: its notes, its help and, as the person needs, asking or pinning.
+    function closeBalloon() {
+        if (NOTES.balloon) {
+            NOTES.balloon.remove();
+            NOTES.balloon = null;
+        }
+    }
+    function noteHtml(n, removable) {
+        var h = '<div class="sg-posit-nota">';
+        if (n.kind === 'answer') {
+            h += n.questions.map(function (q) {
+                return '<b>' + esc(q) + '</b><br>';
+            }).join('');
+        }
+        h += esc(n.text).replace(/\n/g, '<br>') + '<small>' + esc(n.line) +
+            (removable ? ' <button type="button" data-sgn="remove" data-id="' + n.id + '">' + esc(str('removenote')) + '</button>' : '') +
+            '</small></div>';
+        return h;
+    }
+    function helpHtml(help) {
+        if (!help) {
+            return '';
+        }
+        var h = '<div class="sg-ayuda">' + (help.title ? '<b>' + esc(help.title) + '</b>' : '') + esc(help.text || '');
+        if (help.url) {
+            h += ' <a href="' + esc(help.url) + '" target="_blank" rel="noopener">' + esc(str('seeguide')) + '</a>';
+        }
+        if (help.steps) {
+            h += ' <a href="' + esc(help.steps) + '">' + esc(str('seesteps')) + '</a>';
+        }
+        return h + '</div>';
+    }
+    function place(b, node) {
+        var sx = root.scrollX || root.pageXOffset || 0;
+        var sy = root.scrollY || root.pageYOffset || 0;
+        var r = node ? node.getBoundingClientRect() : { left: 20, top: 80, bottom: 80, height: 0 };
+        var w = b.offsetWidth;
+        var h = b.offsetHeight;
+        var x = Math.max(10, Math.min(r.left, document.documentElement.clientWidth - w - 10));
+        var y = r.bottom + 12;
+        if (y + h > root.innerHeight && r.top - h - 12 > 0) {
+            y = r.top - h - 12;
+        }
+        b.style.left = (x + sx) + 'px';
+        b.style.top = (y + sy) + 'px';
+    }
+    function balloon(node, opts, mode, extra) {
+        closeBalloon();
+        opts = opts || {};
+        var b = el('div', 'sg-globo');
+        b.setAttribute('role', 'dialog');
+        notesBox().appendChild(b);
+        NOTES.balloon = b;
+        var key = node ? keyOf(node) : '';
+        var words = node ? label(node) : '';
+        var keeper = !!NOTES.keeper[opts.component] || !!opts.keeper;
+        var mine = NOTES.list.filter(function (n) {
+            return n.component === opts.component && n.piece === key;
+        });
+        var head = '<button type="button" class="sg-cerrar" data-sgn="close" aria-label="' + esc(str('close')) + '">×</button>';
+        if (mode === 'none') {
+            b.innerHTML = head + '<h3>' + esc(str('notwhat')) + '</h3><p>' + esc(str('notwhattext')) + '</p>';
+            place(b, null);
+            return;
+        }
+        if (mode === 'gone') {
+            b.innerHTML = head + '<h3>' + esc(str('gone')) + '</h3>' + noteHtml(extra, false);
+            place(b, null);
+            return;
+        }
+        b.innerHTML = head + '<h3>' + fill(esc(str('rounded')), { label: '<em>' + esc(words) + '</em>' }) + '</h3>' +
+            mine.map(function (n) {
+                return noteHtml(n, keeper);
+            }).join('') + '<div data-sgn-slot></div>';
+        place(b, node);
+        var slot = b.querySelector('[data-sgn-slot]');
+        helpFor(opts, node, words).then(function (out) {
+            var help = out.help;
+            // The help that came from an answer already shows as its note.
+            var twice = help && help.own && mine.some(function (n) {
+                return n.text === help.text;
+            });
+            var ask = '<textarea id="sg-duda" placeholder="' + esc(str('whatdunno')) + '"></textarea><p class="sg-manda">' +
+                esc(fill(str('goesdoubt'), { label: words })) + '</p><div class="sg-botones"><button type="button" class="sg-btn sg-pri" ' +
+                'data-sgn="ask">' + esc(str('senddoubt')) + '</button></div>';
+            if (keeper) {
+                slot.innerHTML = (twice ? '' : helpHtml(help)) + '<p class="sg-manda">' + esc(str('pinlead')) + '</p><textarea id="sg-duda" placeholder="' +
+                    esc(str('pinplaceholder')) + '"></textarea><div class="sg-botones"><button type="button" class="sg-btn sg-pri" ' +
+                    'data-sgn="pin">' + esc(str('pin')) + '</button></div>';
+            } else if (help) {
+                slot.innerHTML = (twice ? '' : helpHtml(help)) + '<div class="sg-botones" data-sgn-two><button type="button" class="sg-btn sg-pri" ' +
+                    'data-sgn="clear">' + esc(str('helpok')) + '</button><button type="button" class="sg-btn" data-sgn="unclear">' +
+                    esc(str('helpno')) + '</button></div><div data-sgn-more hidden>' + ask + '</div>';
+            } else {
+                slot.innerHTML = (mine.length ? '' : '<p>' + esc(str('nohelp')) + '</p>') + ask;
+            }
+            place(b, node);
+            var area = b.querySelector('textarea');
+            if (area && (keeper || !help) && mode !== 'see') {
+                area.focus();
+            }
+            return out;
+        }).catch(function () {
+            slot.innerHTML = '<p>' + esc(str('failed')) + '</p>';
+        });
+        b.addEventListener('click', function (e) {
+            var t = e.target.closest ? e.target.closest('[data-sgn]') : null;
+            if (!t) {
+                return;
+            }
+            var what = t.getAttribute('data-sgn');
+            var area = b.querySelector('#sg-duda');
+            if (what === 'close') {
+                closeBalloon();
+            } else if (what === 'clear') {
+                notesApi(opts, 'vote', { name: node.getAttribute(anchorName()) || '', label: words, clear: true }).catch(function () {
+                    return null;
+                });
+                closeBalloon();
+            } else if (what === 'unclear') {
+                notesApi(opts, 'vote', { name: node.getAttribute(anchorName()) || '', label: words, clear: false }).catch(function () {
+                    return null;
+                });
+                b.querySelector('[data-sgn-two]').hidden = true;
+                b.querySelector('[data-sgn-more]').hidden = false;
+                b.querySelector('#sg-duda').focus();
+                place(b, node);
+            } else if (what === 'ask' && area && area.value.trim()) {
+                t.disabled = true;
+                call({
+                    component: opts.component || 'core', screen: opts.screen || '', url: root.location.href,
+                    text: area.value.trim(), image: '', kind: 'doubt', browser: browserFull(), marks: 0,
+                    anchors: JSON.stringify([{ name: node.getAttribute(anchorName()) || '', text: words, css: path(node),
+                        tag: node.nodeName.toLowerCase() }])
+                }, opts.service).then(function () {
+                    b.innerHTML = head + '<h3>' + esc(str('doubtsent')) + '</h3><p>' + esc(str('doubtsenttext')) + '</p>';
+                    return setTimeout(closeBalloon, 2600);
+                }).catch(function () {
+                    t.disabled = false;
+                    b.querySelector('.sg-manda').textContent = str('failed');
+                });
+            } else if (what === 'pin' && area && area.value.trim()) {
+                t.disabled = true;
+                notesApi(opts, 'pin', { name: node.getAttribute(anchorName()) || '', label: words, url: root.location.href,
+                    text: area.value.trim() }).then(function () {
+                    closeBalloon();
+                    return loadNotes(opts);
+                }).catch(function () {
+                    t.disabled = false;
+                });
+            } else if (what === 'remove') {
+                notesApi(opts, 'remove', { ids: [Number(t.getAttribute('data-id'))] }).then(function () {
+                    closeBalloon();
+                    return loadNotes(opts);
+                }).catch(function () {
+                    return null;
+                });
+            }
+        });
+    }
+
+    // The help of a piece: from the site; outside Moodle, from the map the page gives (ProponerConfig.ayudas: name =>
+    // {titulo, texto, enlace, pasos}, as the tools declare it in <plugin>_oks_ayudas()).
+    function helpFor(opts, node, words) {
+        var name = node.getAttribute(anchorName()) || '';
+        if (opts.notes) {
+            return notesApi(opts, 'help', { name: name, label: words });
+        }
+        var one = (data().ayudas || {})[name];
+        return Promise.resolve({ help: one && (one.texto || one.enlace || one.pasos) ? { title: one.titulo || '',
+            text: one.texto || '', url: one.enlace || '', steps: one.pasos || '', own: false } : null });
+    }
+
+    // Rounding on the page: a sheet of glass over it, a line that says what to do, and Esc to leave.
+    function endRound() {
+        if (NOTES.rounding) {
+            NOTES.rounding.glass.remove();
+            NOTES.rounding.bar.remove();
+            document.removeEventListener('keydown', NOTES.rounding.key, true);
+            NOTES.rounding = null;
+        }
+    }
+    function round(opts, mode, ids, hint) {
+        endRound();
+        closeBalloon();
+        var box = notesBox();
+        var glass = el('canvas', 'sg-lazo');
+        var bar = el('div', 'sg-rodea');
+        bar.innerHTML = '<b>' + esc(hint || str(mode === 'pin' ? 'roundpin' : 'roundhint')) + '</b><button type="button">' +
+            esc(str('exit')) + '</button>';
+        box.appendChild(glass);
+        box.appendChild(bar);
+        var ratio = root.devicePixelRatio || 1;
+        glass.width = root.innerWidth * ratio;
+        glass.height = root.innerHeight * ratio;
+        var ctx = glass.getContext('2d');
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.strokeStyle = 'rgba(242, 196, 32, 0.9)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        var key = function (e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                endRound();
+            }
+        };
+        NOTES.rounding = { glass: glass, bar: bar, key: key };
+        document.addEventListener('keydown', key, true);
+        bar.querySelector('button').addEventListener('click', endRound);
+        var pts = null;
+        glass.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            pts = [[e.clientX, e.clientY]];
+            glass.setPointerCapture(e.pointerId);
+        });
+        glass.addEventListener('pointermove', function (e) {
+            if (!pts) {
+                return;
+            }
+            var q = pts[pts.length - 1];
+            pts.push([e.clientX, e.clientY]);
+            ctx.beginPath();
+            ctx.moveTo(q[0], q[1]);
+            ctx.lineTo(e.clientX, e.clientY);
+            ctx.stroke();
+        });
+        glass.addEventListener('pointerup', function () {
+            if (!pts) {
+                return;
+            }
+            var xs = pts.map(function (p) {
+                return p[0];
+            });
+            var ys = pts.map(function (p) {
+                return p[1];
+            });
+            pts = null;
+            endRound();
+            var node = pickPiece(Math.min.apply(null, xs) - 8, Math.min.apply(null, ys) - 8, Math.max.apply(null, xs) + 8,
+                Math.max.apply(null, ys) + 8);
+            if (!node) {
+                balloon(null, opts, 'none');
+            } else if (mode === 'move') {
+                notesApi(opts, 'move', { ids: ids, name: node.getAttribute(anchorName()) || '', label: label(node),
+                    url: root.location.href }).then(function () {
+                    return loadNotes(opts);
+                }).catch(function () {
+                    return null;
+                });
+            } else {
+                balloon(node, opts, mode);
+            }
+        });
+    }
+
+    // On load: the notes of the tools of this page, where they have any; and a note or a move asked for in the address.
+    function startNotes() {
+        try {
+            NOTES.hidden = root.localStorage.getItem('sg-notas-ocultas') === '1';
+        } catch (e) {
+            NOTES.hidden = false;
+        }
+        var hash = root.location.hash || '';
+        var wanted = /^#oks-(nota|mover)-([\d-]+)$/.exec(hash);
+        var loads = [];
+        Array.prototype.forEach.call(document.querySelectorAll('[data-marandu-proposal], [data-proponer]'), function (t) {
+            var opts = optsOf(t);
+            if (!opts.component || NOTES.opts[opts.component]) {
+                return;
+            }
+            NOTES.opts[opts.component] = opts;
+            NOTES.keeper[opts.component] = opts.keeper;
+            if (Number(t.getAttribute('data-notes') || 0) > 0 || wanted) {
+                loads.push(loadNotes(opts).catch(function () {
+                    return null;
+                }));
+            }
+        });
+        if (!wanted || !loads.length) {
+            return;
+        }
+        Promise.all(loads).then(function () {
+            var ids = wanted[2].split('-').map(Number);
+            var note = NOTES.list.filter(function (n) {
+                return n.id === ids[0];
+            })[0];
+            if (wanted[1] === 'mover') {
+                var opts = note ? NOTES.opts[note.component] : NOTES.opts[Object.keys(NOTES.opts)[0]];
+                round(opts, 'move', ids, fill(str('roundmove'), { label: note ? note.label : '' }));
+                return true;
+            }
+            if (!note) {
+                return false;
+            }
+            var node = findPiece(note.piece);
+            if (node) {
+                node.scrollIntoView({ block: 'center' });
+                setTimeout(function () {
+                    balloon(node, NOTES.opts[note.component], 'see');
+                }, 300);
+            } else {
+                balloon(null, NOTES.opts[note.component], 'gone', note);
+            }
+            return true;
+        }).catch(function () {
+            return null;
+        });
+    }
+    var redraw = null;
+    root.addEventListener('resize', function () {
+        clearTimeout(redraw);
+        redraw = setTimeout(function () {
+            closeBalloon();
+            if (NOTES.list.length) {
+                drawNotes();
+            }
+        }, 150);
+    });
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startNotes);
+    } else {
+        startNotes();
+    }
+
     // The sheet of the piece, loaded once with the script: the button of the header is drawn with it too.
     (function styles() {
         var url = asset('css');
@@ -1025,15 +1561,12 @@
         var t = e.target && e.target.closest ? e.target.closest('[data-marandu-proposal], [data-proponer]') : null;
         if (t) {
             e.preventDefault();
-            open({
-                component: t.getAttribute('data-marandu-proposal') || t.getAttribute('data-proponer'),
-                screen: t.getAttribute('data-screen') || '',
-                tool: t.getAttribute('data-tool') || '',
-                release: t.getAttribute('data-release') || ''
-            });
+            open(optsOf(t));
         }
     });
 
-    root.MaranduProposal = { open: open, close: close };
+    root.MaranduProposal = { open: open, close: close, round: function (opts) {
+        round(opts || {}, opts && opts.keeper ? 'pin' : 'ask');
+    } };
     root.Proponer = root.MaranduProposal;
 })(window);

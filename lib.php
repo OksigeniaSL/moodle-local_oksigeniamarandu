@@ -48,6 +48,15 @@ function local_oksigeniamarandu_oksigeniamarandu_notices(): array {
             // the families.
             'uncapped' => true,
         ],
+        // What the organization sends from its own programs, outside the platform (cli/outside.php), such as the notices
+        // of the keys of its doors to its staff: only by Telegram, its text as it comes.
+        'outside' => [
+            'examples' => ['Tu tarjeta de la puerta caduca el viernes 12. Pásate por secretaría a renovarla.'],
+            'perweek' => 0,
+            'channels' => ['telegram'],
+            'uncapped' => true,
+            'valuelimit' => 800,
+        ],
         'board' => [
             'examples' => ['Héctor Ruiz: El lunes 23 no hay comedor: arreglan la cocina.'],
             'perweek' => 0,

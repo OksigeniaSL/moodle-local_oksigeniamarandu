@@ -4,7 +4,7 @@
    the red of a repair tag for what does not work, each with its soft background and its ink. Class prefix sg-. The
    design of 28-11-2026. No mixing of colours in the sheet: the button goes into the picture, and
    html2canvas and older browsers do not know it. */
-.sg-boton, .sg-capa, .sg-recibe, .sg-avisos, .sg-captura {
+.sg-boton, .sg-capa, .sg-recibe, .sg-avisos, .sg-captura, .sg-notas {
     --sg-paper: var(--bs-body-bg, #ffffff);
     --sg-ink: var(--bs-body-color, #1d2125);
     --sg-ink2: var(--bs-secondary-color, #5f6b76);
@@ -28,7 +28,7 @@
     --sg-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 18px 48px rgba(15, 22, 30, 0.22);
 }
 [data-bs-theme="dark"] .sg-boton, [data-bs-theme="dark"] .sg-capa, [data-bs-theme="dark"] .sg-recibe,
-[data-bs-theme="dark"] .sg-avisos, [data-bs-theme="dark"] .sg-captura {
+[data-bs-theme="dark"] .sg-avisos, [data-bs-theme="dark"] .sg-captura, [data-bs-theme="dark"] .sg-notas {
     --sg-desk: #0d0f11;
     --sg-dot: rgba(255, 255, 255, 0.05);
     --sg-idea: #ffc933;
@@ -46,7 +46,7 @@
 }
 @media (prefers-color-scheme: dark) {
     :root:not([data-bs-theme]) .sg-boton, :root:not([data-bs-theme]) .sg-capa, :root:not([data-bs-theme]) .sg-recibe,
-    :root:not([data-bs-theme]) .sg-avisos, :root:not([data-bs-theme]) .sg-captura {
+    :root:not([data-bs-theme]) .sg-avisos, :root:not([data-bs-theme]) .sg-captura, :root:not([data-bs-theme]) .sg-notas {
         --sg-desk: #0d0f11;
         --sg-dot: rgba(255, 255, 255, 0.05);
         --sg-idea: #ffc933;
@@ -408,3 +408,94 @@
     .sg-tarjeta > .sg-salidas { display: grid; grid-template-columns: 1fr; }
 }
 .sg-cab .sg-marca { box-shadow: inset 0 0 0 1px var(--sg-line); }
+
+/* «No entiendo algo»: the doubts together by piece, and the notes that lost their place, on the page of whoever answers. */
+.sg-t-duda { --sg-tipo: var(--sg-accent); --sg-tipo-soft: var(--sg-oks-soft); --sg-tipo-ink: var(--sg-oks-ink); }
+.sg-t-nota { --sg-tipo: #c9a400; --sg-tipo-soft: #fff3c7; --sg-tipo-ink: #5a4500; }
+.sg-tarjeta.sg-duda, .sg-tarjeta.sg-sinsitio { grid-template-columns: minmax(0, 1fr); }
+.sg-tarjeta.sg-duda { box-shadow: inset 4px 0 0 var(--sg-accent); }
+.sg-pieza { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 0 0 4px; font-size: 18px; font-weight: 700; }
+.sg-pieza mark { padding: 1px 8px; border-radius: 6px; background: #ffe27a; color: #3a2f00; }
+.sg-cuantos { font-size: 14px; font-weight: 600; color: var(--sg-ink2); }
+.sg-preguntas { margin: 12px 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sg-preguntas q { font-size: 16.5px; line-height: 1.45; }
+.sg-preguntas q::before { content: "«"; }
+.sg-preguntas q::after { content: "»"; }
+.sg-preguntas small { color: var(--sg-ink2); font-size: 13.5px; }
+.sg-ayuda { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--sg-accent); background: var(--sg-soft); border-radius: 0 8px 8px 0; font-size: 15px; line-height: 1.5; }
+.sg-ayuda small { display: block; color: var(--sg-ink2); }
+.sg-responder { display: grid; gap: 8px; margin-top: 12px; }
+.sg-responder textarea, .sg-globo textarea {
+    width: 100%; min-height: 76px; padding: 10px 12px; border: 1.5px solid var(--sg-line); border-radius: 10px;
+    background: var(--sg-paper); color: var(--sg-ink); font: inherit; font-size: 15.5px; line-height: 1.5; resize: vertical;
+}
+.sg-casilla { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.sg-casilla input { width: 18px; height: 18px; }
+.sg-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sg-btn {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px;
+    border: 1.5px solid var(--sg-accent); border-radius: 10px; background: transparent; color: var(--sg-accent);
+    font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.sg-btn.sg-pri { background: var(--sg-accent); color: var(--sg-accent-ink); }
+.sg-btn:hover { text-decoration: none; }
+.sg-posit-nota { margin: 8px 0; padding: 8px 10px; border-radius: 6px; background: #ffe27a; color: #3a2f00; font-size: 15px; line-height: 1.45; }
+.sg-posit-nota small { display: block; margin-top: 2px; opacity: 0.78; font-size: 13px; }
+
+/* On any page: the yellow notes on their pieces, the circle drawn on the page, and the balloon next to what was rounded. */
+.sg-notas { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 1035; font-size: 15px; line-height: 1.45; color: var(--sg-ink); }
+.sg-notas * { box-sizing: border-box; }
+.sg-posit {
+    position: absolute; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 3px 3px 3px 9px;
+    background: #ffe27a; color: #3a2f00; font: 800 12px/22px system-ui, sans-serif; text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); transform: rotate(-6deg); cursor: pointer;
+}
+.sg-posit:hover, .sg-posit:focus-visible { transform: rotate(0) scale(1.15); outline: 2px solid var(--sg-ink); outline-offset: 2px; }
+.sg-notas.sg-ocultas .sg-posit { display: none; }
+.sg-vernotas {
+    position: fixed; left: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px;
+    border: 1px solid var(--sg-line); border-radius: 18px; background: var(--sg-paper); color: var(--sg-ink2);
+    font: inherit; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); cursor: pointer;
+}
+.sg-vernotas i { width: 12px; height: 12px; border-radius: 2px 2px 2px 5px; background: #ffe27a; }
+.sg-lazo { position: fixed; inset: 0; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; background: rgba(242, 196, 32, 0.06); }
+.sg-rodea {
+    position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: 10px 16px;
+    background: var(--sg-ink); color: var(--sg-paper); font-size: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+.sg-rodea b { flex: 1; font-weight: 600; }
+.sg-rodea button { border: 0; border-radius: 8px; padding: 6px 12px; background: #ffe27a; color: #3a2f00; font: inherit; font-weight: 700; cursor: pointer; }
+.sg-globo {
+    position: absolute; width: 380px; max-width: calc(100vw - 20px); padding: 14px 16px; border: 1px solid #e9d68a; border-radius: 12px;
+    background: #fffdf4; color: #1f2630; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+.sg-globo h3 { margin: 0 26px 8px 0; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+.sg-globo h3 em { font-style: normal; padding: 0 6px; border-radius: 4px; background: #ffe27a; color: #3a2f00; }
+.sg-globo p { margin: 6px 0; }
+.sg-globo .sg-ayuda { background: rgba(0, 0, 0, 0.03); }
+.sg-globo .sg-ayuda b { display: block; }
+.sg-globo .sg-ayuda a { font-weight: 600; }
+.sg-globo .sg-posit-nota button { margin-left: 6px; padding: 0; border: 0; background: none; color: #3a2f00; text-decoration: underline; font: inherit; font-size: 13px; cursor: pointer; }
+.sg-globo .sg-manda { margin: 6px 0 0; font-size: 13px; color: #5b6573; }
+.sg-globo textarea { margin-top: 6px; background: #ffffff; color: #1f2630; border-color: #d9dde3; }
+.sg-globo .sg-cerrar { position: absolute; top: 6px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: 15px; background: none; color: #5b6573; font-size: 20px; line-height: 1; cursor: pointer; }
+.sg-globo .sg-btn { border-color: #2f6f8f; color: #2f6f8f; }
+.sg-globo .sg-btn.sg-pri { background: #2f6f8f; color: #ffffff; }
+[data-bs-theme="dark"] .sg-globo { background: #262b22; border-color: #6b6031; color: #e6e9ee; }
+[data-bs-theme="dark"] .sg-globo .sg-manda, [data-bs-theme="dark"] .sg-globo .sg-cerrar { color: #a3acb8; }
+[data-bs-theme="dark"] .sg-globo textarea { background: #1d232a; color: #e6e9ee; border-color: #323a44; }
+[data-bs-theme="dark"] .sg-globo .sg-ayuda { background: rgba(255, 255, 255, 0.04); }
+[data-bs-theme="dark"] .sg-globo .sg-btn { border-color: #5fa8c9; color: #5fa8c9; }
+[data-bs-theme="dark"] .sg-globo .sg-btn.sg-pri { background: #5fa8c9; color: #0d1a21; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-bs-theme]) .sg-globo { background: #262b22; border-color: #6b6031; color: #e6e9ee; }
+    :root:not([data-bs-theme]) .sg-globo .sg-manda, :root:not([data-bs-theme]) .sg-globo .sg-cerrar { color: #a3acb8; }
+    :root:not([data-bs-theme]) .sg-globo textarea { background: #1d232a; color: #e6e9ee; border-color: #323a44; }
+    :root:not([data-bs-theme]) .sg-globo .sg-btn { border-color: #5fa8c9; color: #5fa8c9; }
+    :root:not([data-bs-theme]) .sg-globo .sg-btn.sg-pri { background: #5fa8c9; color: #0d1a21; }
+}
+@media (max-width: 699px) {
+    .sg-globo { position: fixed; left: 8px !important; right: 8px; bottom: 8px; top: auto !important; width: auto; max-height: 70vh; overflow: auto; }
+    .sg-vernotas { bottom: 70px; }
+}
+.sg-recibe .sg-pestanas a, .sg-recibe .sg-pestanas a:hover, .sg-recibe .sg-pestanas a:focus { text-decoration: none; }

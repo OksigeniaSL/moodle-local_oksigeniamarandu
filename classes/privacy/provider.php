@@ -49,6 +49,7 @@ use local_oksigeniamarandu\local\history;
 use local_oksigeniamarandu\local\joinask;
 use local_oksigeniamarandu\local\mail\mailer;
 use local_oksigeniamarandu\local\mail\optout;
+use local_oksigeniamarandu\local\notes;
 use local_oksigeniamarandu\local\proposals;
 use local_oksigeniamarandu\local\telegram;
 use local_oksigeniamarandu\local\wachannel;
@@ -173,6 +174,15 @@ class provider implements
             'anchors' => 'privacy:metadata:proposal:anchors',
             'timecreated' => 'privacy:metadata:proposal:timecreated',
         ], 'privacy:metadata:proposal');
+        $collection->add_database_table(notes::TABLE, [
+            'userid' => 'privacy:metadata:note:userid',
+            'body' => 'privacy:metadata:note:body',
+            'questions' => 'privacy:metadata:note:questions',
+        ], 'privacy:metadata:note');
+        $collection->add_database_table(notes::HELP, [
+            'userid' => 'privacy:metadata:help:userid',
+            'body' => 'privacy:metadata:help:body',
+        ], 'privacy:metadata:help');
         $collection->add_external_location_link('proposalreceiver', [
             'body' => 'privacy:metadata:proposalreceiver:body',
             'pageurl' => 'privacy:metadata:proposalreceiver:pageurl',
@@ -275,6 +285,8 @@ class provider implements
             || $DB->record_exists(team::READS, ['userid' => $userid])
             || $DB->record_exists_select(team::CONVS, 'usera = ? OR userb = ?', [$userid, $userid])
             || $DB->record_exists_select(proposals::TABLE, 'userid = ? OR doneby = ?', [$userid, $userid])
+            || $DB->record_exists(notes::TABLE, ['userid' => $userid])
+            || $DB->record_exists(notes::HELP, ['userid' => $userid])
             || $DB->record_exists(mailer::TABLE, ['userid' => $userid])
         ) {
             $contextlist->add_system_context();
@@ -309,6 +321,8 @@ class provider implements
         $userlist->add_from_sql('userb', 'SELECT userb FROM {' . team::CONVS . '} WHERE userb > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . proposals::TABLE . '}', []);
         $userlist->add_from_sql('doneby', 'SELECT doneby FROM {' . proposals::TABLE . '} WHERE doneby > 0', []);
+        $userlist->add_from_sql('userid', 'SELECT userid FROM {' . notes::TABLE . '} WHERE userid > 0', []);
+        $userlist->add_from_sql('userid', 'SELECT userid FROM {' . notes::HELP . '} WHERE userid > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . mailer::TABLE . '} WHERE userid > 0', []);
     }
 
@@ -401,6 +415,10 @@ class provider implements
                 return ['tool' => $one->component, 'screen' => (string)$one->screen, 'url' => (string)$one->pageurl,
                     'text' => $one->body, 'status' => $one->status, 'time' => transform::datetime($one->timecreated)];
             }, $DB->get_records(proposals::TABLE, ['userid' => $userid], 'id'))),
+            'notes' => array_values(array_map(function ($one) {
+                return ['tool' => $one->component, 'piece' => (string)$one->label, 'text' => $one->body,
+                    'time' => transform::datetime($one->timecreated)];
+            }, $DB->get_records(notes::TABLE, ['userid' => $userid], 'id'))),
             'mails' => array_values(array_map(function ($one) {
                 return ['subject' => (string)$one->subject, 'email' => $one->email, 'way' => (string)$one->way,
                     'status' => $one->status, 'time' => transform::datetime((int)($one->timesent ?: $one->timequeued))];
@@ -482,6 +500,8 @@ class provider implements
         $DB->delete_records(team::CONVS);
         get_file_storage()->delete_area_files($context->id, 'local_oksigeniamarandu', proposals::AREA);
         $DB->delete_records(proposals::TABLE);
+        $DB->delete_records(notes::TABLE);
+        $DB->delete_records(notes::HELP);
         $DB->delete_records(mailer::TABLE);
         $DB->delete_records(mailer::BAD);
         $DB->delete_records(optout::TABLE);
@@ -552,6 +572,16 @@ class provider implements
             );
         }
         $DB->delete_records(proposals::TABLE, ['userid' => $userid]);
+        // The notes they pinned or answered stay for the centre, without who; their questions leave the notes.
+        $DB->set_field(notes::TABLE, 'userid', null, ['userid' => $userid]);
+        $DB->set_field(notes::HELP, 'userid', null, ['userid' => $userid]);
+        foreach ($DB->get_records_select(notes::TABLE, 'questions IS NOT NULL') as $note) {
+            $questions = (array)json_decode((string)$note->questions, true);
+            $kept = array_values(array_filter($questions, fn($q) => (int)($q['userid'] ?? 0) !== $userid));
+            if (count($kept) !== count($questions)) {
+                $DB->set_field(notes::TABLE, 'questions', json_encode($kept, JSON_UNESCAPED_UNICODE), ['id' => $note->id]);
+            }
+        }
         // Their mails, and what was noted of their address.
         $email = $DB->get_field('user', 'email', ['id' => $userid]);
         if ($email) {

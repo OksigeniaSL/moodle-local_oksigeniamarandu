@@ -516,6 +516,15 @@ final class mail_test extends \advanced_testcase {
         $this->assertSame('Jornada de puertas abiertas', $mail->subject);
         $this->assertStringContainsString('Traigan sus preguntas.', quoted_printable_decode($mail->body));
         $this->assertStringNotContainsString('prueba', \core_text::strtolower(quoted_printable_decode($mail->body)));
+        // A line break inside a paragraph stays in the HTML.
+        check::test('pepe@example.org', null, true, ['subject' => 'Charla', 'text' => "Les esperamos.\n\nUn saludo,\nEl centro",
+            'reason' => '']);
+        $messages = $sink->get_messages();
+        $this->assertStringContainsString('Un saludo,<br>El centro', str_replace(
+            ["=\r\n", "=\n"],
+            '',
+            quoted_printable_decode(end($messages)->body)
+        ));
     }
 
     /**

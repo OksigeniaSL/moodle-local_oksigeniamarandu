@@ -103,6 +103,17 @@ final class letter {
                 $block['link']['linkbare'] = trim((string)($block['link']['linktext'] ?? ''))
                     === trim((string)($block['link']['linkurl'] ?? ''));
             }
+            // A line break inside a paragraph, a small note or a note («Un saludo,\nColegio…»): the HTML would join the
+            // lines, so each one goes apart and the template puts a <br> between them. The plain text keeps the \n.
+            if (isset($block['paragraph']) && is_string($block['paragraph'])) {
+                $block['plines'] = self::lines($block['paragraph']);
+            }
+            if (isset($block['small']) && is_string($block['small'])) {
+                $block['slines'] = self::lines($block['small']);
+            }
+            if (isset($block['note']['notetext'])) {
+                $block['note']['nlines'] = self::lines((string)$block['note']['notetext']);
+            }
             $blocks[] = $block;
         }
 
@@ -144,6 +155,21 @@ final class letter {
             $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
         }
         return ['context' => $context, 'images' => $images, 'headers' => $headers];
+    }
+
+    /**
+     * The lines of a text, for the HTML: each one with br, whether a <br> follows it (not after the last).
+     *
+     * @param string $text
+     * @return array
+     */
+    private static function lines(string $text): array {
+        $parts = preg_split('/\r\n|\r|\n/', $text);
+        $out = [];
+        foreach ($parts as $i => $line) {
+            $out[] = ['line' => $line, 'br' => $i < count($parts) - 1];
+        }
+        return $out;
     }
 
     /**

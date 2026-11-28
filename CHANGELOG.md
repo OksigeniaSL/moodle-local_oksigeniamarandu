@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.76.1 (2026-11-28)
+
+- The mould of the common mail copied again: a line break inside a paragraph, a small note or a note stays in the
+  HTML («Un saludo,» and the name below), with a `<br>` that any mail program understands.
+
 ## 0.76.0 (2026-11-28)
 
 - «Sugerencias» keeps what each mark rounds on the page, besides the picture: the piece with the common name

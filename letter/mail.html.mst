@@ -48,7 +48,7 @@
       picture that carries the brand
     * heading, hello - the title of the mail; the greeting, or empty
     * blocks - one key each, in the order given:
-        paragraph (text) · rich (runs: run, bold) · subheading (text) · data (rows: label, value) · items (texts) ·
+        paragraph (text; plines, set by letter.php: its lines, line and br) · rich (runs: run, bold) · subheading (text) · data (rows: label, value) · items (texts) ·
         note (notetitle, notetext) · code (text: a code to type by hand) · picture (picturecid, picturewidth, pictureheight, picturealt, picturecaption, pictureframe) ·
         action (actionurl, actiontext) · link (linkbefore, linkurl, linktext; linkbare, set by mail.php when the text
         is the address) · small (text)
@@ -206,7 +206,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 <h1 class="om-title om-h1" style="margin:0 0 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:27px;line-height:1.25;font-weight:800;color:{{colours.title}};">{{heading}}</h1>
 {{#hello}}<p class="om-ink" style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.6;color:{{colours.ink}};">{{hello}}</p>{{/hello}}
 {{#blocks}}
-{{#paragraph}}<p class="om-ink" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.6;color:{{colours.ink}};">{{paragraph}}</p>{{/paragraph}}
+{{#paragraph}}<p class="om-ink" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.6;color:{{colours.ink}};">{{#plines}}{{line}}{{#br}}<br>{{/br}}{{/plines}}{{^plines}}{{paragraph}}{{/plines}}</p>{{/paragraph}}
 {{#rich.0}}<p class="om-ink" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.6;color:{{colours.ink}};">{{/rich.0}}{{#rich}}{{#bold}}<strong style="font-weight:700;">{{run}}</strong>{{/bold}}{{^bold}}{{run}}{{/bold}}{{/rich}}{{#rich.0}}</p>{{/rich.0}}
 {{#subheading}}<h2 class="om-title" style="margin:26px 0 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;line-height:1.3;font-weight:800;color:{{colours.title}};">{{subheading}}</h2>{{/subheading}}
 {{#data.0}}
@@ -239,7 +239,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:4px 0 20px;"><tr>
 <td class="om-soft om-note" bgcolor="{{colours.soft}}" style="padding:14px 18px;background-color:{{colours.soft}};border-{{start}}:4px solid {{colours.accent}};border-radius:4px 10px 10px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 {{#notetitle}}<p class="om-ink" style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45;font-weight:700;color:{{colours.ink}};">{{notetitle}}</p>{{/notetitle}}
-<p class="om-ink" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:{{colours.ink}};">{{notetext}}</p>
+<p class="om-ink" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:{{colours.ink}};">{{#nlines}}{{line}}{{#br}}<br>{{/br}}{{/nlines}}{{^nlines}}{{notetext}}{{/nlines}}</p>
 </td></tr></table>
 {{/note}}
 {{#code}}
@@ -260,7 +260,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 </td></tr></table>
 {{/action}}
 {{#link}}<p class="om-ink" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:{{colours.ink}};">{{#linkbefore}}{{linkbefore}} {{/linkbefore}}<a class="om-link" href="{{linkurl}}" target="_blank" style="font-weight:700;color:{{colours.link}};text-decoration:underline;">{{linktext}}</a></p>{{/link}}
-{{#small}}<p class="om-ink2" style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:{{colours.ink2}};">{{small}}</p>{{/small}}
+{{#small}}<p class="om-ink2" style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:{{colours.ink2}};">{{#slines}}{{line}}{{#br}}<br>{{/br}}{{/slines}}{{^slines}}{{small}}{{/slines}}</p>{{/small}}
 {{/blocks}}
 {{#signature}}
 <p class="om-ink" style="margin:22px 0 2px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.5;color:{{colours.ink}};">{{signoff}}</p>

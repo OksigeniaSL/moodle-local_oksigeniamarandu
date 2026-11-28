@@ -367,6 +367,27 @@ final class proposals_test extends \advanced_testcase {
     }
 
     /**
+     * The line and the tool, whatever the language the AI labelled them in.
+     */
+    public function test_read_summary(): void {
+        $tools = ['local_oksigeniamarandu' => 'Marandu', 'local_oksigeniameals' => 'Meals'];
+        $this->assertSame(
+            ['Botón más grande', 'local_oksigeniamarandu'],
+            proposals::read_summary("Resumen: Botón más grande\nHerramienta: local_oksigeniamarandu", $tools)
+        );
+        $this->assertSame(
+            ['Botão maior', 'local_oksigeniameals'],
+            proposals::read_summary("**Resumo:** «Botão maior»\n**Ferramenta:** `local_oksigeniameals`", $tools)
+        );
+        $this->assertSame(['A bigger button', ''], proposals::read_summary("Summary: A bigger button\nTool: none", $tools));
+        $this->assertSame(
+            ['Un bouton plus grand', 'local_oksigeniamarandu'],
+            proposals::read_summary("Outil : local_oksigeniamarandu\nRésumé : Un bouton plus grand", $tools)
+        );
+        $this->assertSame(['', ''], proposals::read_summary("Ferramenta: nenhuma", $tools));
+    }
+
+    /**
      * With a provider of text generation (OpenAI, answering from a fixture): the proposal in a line and its tool.
      */
     public function test_summarise(): void {

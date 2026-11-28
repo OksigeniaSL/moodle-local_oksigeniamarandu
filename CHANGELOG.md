@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.75.2 (2026-11-28)
+
+- «Sugerencias» in Portuguese of Portugal and of Brazil.
+- The line and the tool of a suggestion are read in whatever language the AI labelled them («Resumo:», «Ferramenta:»):
+  before, only in Spanish or English, and a prompt translated with its labels left the suggestion without them.
+
 ## 0.75.1 (2026-11-28)
 
 - By the mail of the site, the mails can go from an address that exists and answers (`mailsitefrom`;

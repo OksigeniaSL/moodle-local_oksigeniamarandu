@@ -272,6 +272,34 @@ class proposals {
     }
 
     /**
+     * The line and the tool in what the AI answered, in whatever language it labelled them («Resumen:», «Resumo:»,
+     * «Summary:»): the tool is the first label whose value is one of the tools; the line, the first other label that
+     * does not name a tool.
+     *
+     * @param string $text
+     * @param array $tools The tools, by component.
+     * @return array The line and the component, each '' if none.
+     */
+    public static function read_summary(string $text, array $tools): array {
+        $summary = '';
+        $tool = '';
+        $toolwords = '/^(?:tool|herramienta|ferramenta|outil|strumento|werkzeug|eina|tresna|أداة)$/u';
+        foreach (preg_split('/\R/u', $text) as $line) {
+            if (!preg_match('/^[\W_]*(\p{L}[\p{L} ]{0,29}?)[\W_]*:\s*(.+)$/u', trim($line), $match)) {
+                continue;
+            }
+            $label = \core_text::strtolower(trim($match[1]));
+            $value = trim($match[2], " \t\"«»*`");
+            if ($tool === '' && preg_match('/^([a-z0-9_]+)/', $value, $found) && isset($tools[$found[1]])) {
+                $tool = $found[1];
+            } else if ($summary === '' && !preg_match($toolwords, $label) && $value !== '') {
+                $summary = $value;
+            }
+        }
+        return [$summary, $tool];
+    }
+
+    /**
      * Puts a proposal in a line and says which tool it is about, with the text generation of the site, if there is one.
      *
      * @param \stdClass $record The proposal.
@@ -299,16 +327,7 @@ class proposals {
         if (!$response->get_success()) {
             return false;
         }
-        $text = (string)($response->get_response_data()['generatedcontent'] ?? '');
-        $summary = '';
-        $tool = '';
-        foreach (preg_split('/\R/u', $text) as $line) {
-            if (preg_match('/^\W*(?:summary|resumen)\W*:\s*(.+)$/iu', trim($line), $match)) {
-                $summary = trim($match[1], " \t\"«»*");
-            } else if (preg_match('/^\W*(?:tool|herramienta)\W*:\s*([a-z0-9_]+)/iu', trim($line), $match)) {
-                $tool = isset($tools[$match[1]]) ? $match[1] : '';
-            }
-        }
+        [$summary, $tool] = self::read_summary((string)($response->get_response_data()['generatedcontent'] ?? ''), $tools);
         if ($summary === '') {
             return false;
         }

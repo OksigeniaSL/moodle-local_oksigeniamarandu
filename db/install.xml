@@ -461,6 +461,29 @@
         <INDEX NAME="contactid-scope" UNIQUE="true" FIELDS="contactid, scope"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_oksigeniamarandu_outin" COMMENT="What a chat asked from the menu of an area outside the platform (a button it pressed, or what it wrote after one), for the program that answers it">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="area" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="The kind of item, such as the cards of the doors"/>
+        <FIELD NAME="itemid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The item the chat is joined to, the newest"/>
+        <FIELD NAME="contactid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="action" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="The data of the button"/>
+        <FIELD NAME="body" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="What the person wrote after the button"/>
+        <FIELD NAME="messageid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The message of the bot with the button, which the answer changes"/>
+        <FIELD NAME="ref" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false" COMMENT="What Telegram calls the press or the message, so that one that comes twice counts once"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timetaken" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="When the program collected it"/>
+        <FIELD NAME="timereplied" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="When it was last answered"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="contactid" TYPE="foreign" FIELDS="contactid" REFTABLE="local_oksigeniamarandu_contact" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="area-timetaken" UNIQUE="false" FIELDS="area, timetaken"/>
+        <INDEX NAME="ref" UNIQUE="false" FIELDS="ref"/>
+      </INDEXES>
+    </TABLE>
     <TABLE NAME="local_oksigeniamarandu_bulk" COMMENT="A send to many at once asked by a plugin, with what it costs and its approval">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>

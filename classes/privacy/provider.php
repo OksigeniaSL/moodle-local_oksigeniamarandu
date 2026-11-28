@@ -50,6 +50,7 @@ use local_oksigeniamarandu\local\joinask;
 use local_oksigeniamarandu\local\mail\mailer;
 use local_oksigeniamarandu\local\mail\optout;
 use local_oksigeniamarandu\local\notes;
+use local_oksigeniamarandu\local\outside;
 use local_oksigeniamarandu\local\proposals;
 use local_oksigeniamarandu\local\telegram;
 use local_oksigeniamarandu\local\wachannel;
@@ -119,6 +120,13 @@ class provider implements
             'choice' => 'privacy:metadata:answer:choice',
             'timeanswered' => 'privacy:metadata:answer:timeanswered',
         ], 'privacy:metadata:answer');
+        $collection->add_database_table(outside::TABLE, [
+            'contactid' => 'privacy:metadata:outin:contactid',
+            'itemid' => 'privacy:metadata:outin:itemid',
+            'action' => 'privacy:metadata:outin:action',
+            'body' => 'privacy:metadata:outin:body',
+            'timecreated' => 'privacy:metadata:outin:timecreated',
+        ], 'privacy:metadata:outin');
         $collection->add_external_location_link('whatsapp', [
             'phone' => 'privacy:metadata:whatsapp:phone',
             'message' => 'privacy:metadata:whatsapp:message',
@@ -505,6 +513,7 @@ class provider implements
         $DB->delete_records(mailer::TABLE);
         $DB->delete_records(mailer::BAD);
         $DB->delete_records(optout::TABLE);
+        $DB->delete_records(outside::TABLE);
     }
 
     /**
@@ -595,6 +604,7 @@ class provider implements
                 $DB->delete_records(consent::LOG, ['contactid' => $link->contactid]);
                 $DB->delete_records(consent::OPTOUTS, ['contactid' => $link->contactid]);
                 $DB->delete_records(answers::TABLE, ['contactid' => $link->contactid]);
+                $DB->delete_records(outside::TABLE, ['contactid' => $link->contactid]);
                 $DB->delete_records('local_oksigeniamarandu_queue', ['contactid' => $link->contactid]);
                 // What the index of the conversations keeps of that number goes too; the conversations themselves
                 // are in Chatwoot.

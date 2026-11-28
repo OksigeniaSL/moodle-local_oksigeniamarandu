@@ -165,6 +165,10 @@ class consent {
         self::set_status($contact, 'optin', 'keyword', $detail);
         if ($only !== '') {
             self::only_back($contact, $only, (bool)$was['all']);
+            if ((string)$link->area !== '') {
+                // And the «no» to that area alone, if it had said it.
+                $DB->delete_records(self::OPTOUTS, ['contactid' => $contact->id, 'scope' => $only . '/' . $link->area]);
+            }
         } else {
             $DB->delete_records(self::OPTOUTS, ['contactid' => $contact->id]);
         }
@@ -449,16 +453,21 @@ class consent {
     }
 
     /**
-     * Whether a contact takes nothing from a plugin: out of everything, or out of what that plugin sends.
+     * Whether a contact takes nothing from a plugin: out of everything, out of what that plugin sends or, given its area,
+     * out of what it sends for that area (component/area).
      *
      * @param \stdClass $contact The contact.
      * @param string $component The plugin of the notice.
+     * @param string $area The kind of item of the notice.
      * @return bool
      */
-    public static function out_of(\stdClass $contact, string $component): bool {
+    public static function out_of(\stdClass $contact, string $component, string $area = ''): bool {
         global $DB;
-        return $contact->status === 'optedout'
-            || $DB->record_exists(self::OPTOUTS, ['contactid' => $contact->id, 'scope' => $component]);
+        if ($contact->status === 'optedout') {
+            return true;
+        }
+        [$in, $params] = $DB->get_in_or_equal($area === '' ? [$component] : [$component, $component . '/' . $area]);
+        return $DB->record_exists_select(self::OPTOUTS, "contactid = ? AND scope $in", array_merge([$contact->id], $params));
     }
 
     /**
@@ -697,6 +706,10 @@ class consent {
         );
         foreach ($links as $link) {
             if ($except !== '' && $link->component === $except && ($exceptitem === null || (int)$link->itemid === $exceptitem)) {
+                continue;
+            }
+            if (str_contains($scope, '/') && explode('/', $scope)[0] !== $link->component) {
+                // A «no» to an area of a plugin is that plugin's alone.
                 continue;
             }
             $kept = !$out && $scope === 'all' && $DB->record_exists(

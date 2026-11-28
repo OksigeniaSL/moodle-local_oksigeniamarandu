@@ -226,6 +226,7 @@ class telegram {
                 ?? answers::from_telegram($update['callback_query'], $api)
                 ?? chat\telegram_actions::callback($update['callback_query'], $api)
                 ?? channel::from_telegram($update['callback_query'], $api)
+                ?? outside::callback($update['callback_query'])
                 ?? telegram_menu::callback($update['callback_query'], $api);
         }
         if (isset($update['message_reaction_count'])) {
@@ -274,14 +275,22 @@ class telegram {
             return self::reply($address, consent::optin_from_message($address, $code, $detail, $name), $api);
         }
         if (preg_match('/^\/(\w{1,32})(?:@\w+)?(?:\s|$)/u', $text, $parts)) {
-            // A command of the menu, in any language of the site; an unknown one gets the help.
-            return telegram_menu::answer($address, telegram_menu::command($parts[1]) ?? 'help', $detail);
+            // A command of the menu, in any language of the site, or of the menu of an area the chat is joined to (the
+            // cards of the doors, say); an unknown one gets the help.
+            return outside::command($address, $parts[1])
+                ?? telegram_menu::answer($address, telegram_menu::command($parts[1]) ?? 'help', $detail);
         }
         $match = keywords::match($text);
         if ($match === null) {
-            // Something of their own: the plugins the chat joined with may take it; if none does, nobody reads it.
+            // What is written after a button of an area that asks for it, or the word that opens the menu of an area.
+            $area = outside::text($address, $text, $message);
+            if ($area !== null) {
+                return $area ?: null;
+            }
+            // Something of their own: the plugins the chat joined with may take it; if none does, nobody reads it (whoever
+            // is joined to an area with a menu gets the menu).
             [$handled, $answer] = self::own($address, 'text', $text, $message, $name);
-            return $handled ? $answer : telegram_menu::nobody($address);
+            return $handled ? $answer : (outside::instead($address) ?? telegram_menu::nobody($address));
         }
         if ($match['action'] === 'optout') {
             consent::optout($address, 'keyword', $detail);

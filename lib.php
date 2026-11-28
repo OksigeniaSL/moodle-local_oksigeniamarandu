@@ -151,6 +151,20 @@ function local_oksigeniamarandu_oksigenia_work(int $userid): array {
 }
 
 /**
+ * A chat joined for one of Marandu's own items, such as a card of the doors of the organization's program: if its area
+ * has a menu, the chat gets its command in the menu of its own chat.
+ *
+ * @param int $itemid The item.
+ * @param string $channel whatsapp or telegram.
+ * @param int $time When.
+ */
+function local_oksigeniamarandu_marandu_joined(int $itemid, string $channel, int $time): void {
+    if ($channel === 'telegram') {
+        \local_oksigeniamarandu\task\outside_commands::queue();
+    }
+}
+
+/**
  * Serves the cards Marandu made for the posts of the channel, and the photos of the work of a class sent to it. They
  * are for everyone, as the channel: no login.
  *

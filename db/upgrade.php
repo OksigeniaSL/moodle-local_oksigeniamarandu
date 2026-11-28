@@ -757,6 +757,14 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123018, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123100) {
+        // The tray of the menus of the areas outside the platform (the cards of the doors, say), on Telegram.
+        if (!$dbman->table_exists('local_oksigeniamarandu_outin')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'local_oksigeniamarandu_outin');
+        }
+        upgrade_plugin_savepoint(true, 2026123100, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

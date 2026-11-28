@@ -461,6 +461,60 @@ class telegram_api {
     }
 
     /**
+     * What a message with buttons below needs: its text, with the first line in bold if there are several, and the buttons.
+     *
+     * @param string $chatid The chat.
+     * @param string $text The text.
+     * @param array $rows The rows of buttons, as Telegram takes them (text and callback_data or url); none for none.
+     * @return array The parameters of sendMessage or editMessageText (without the id of the message).
+     */
+    public static function with_buttons(string $chatid, string $text, array $rows): array {
+        $params = self::text_params($chatid, $text, false);
+        unset($params['disable_notification']);
+        if ($rows) {
+            // Without them, an edited message loses the ones it had.
+            $params['reply_markup'] = ['inline_keyboard' => $rows];
+        }
+        return $params;
+    }
+
+    /**
+     * Sends a message with buttons below.
+     *
+     * @param string $chatid The chat.
+     * @param string $text The text.
+     * @param array $rows The rows of buttons (with_buttons()).
+     * @return int The id of the message.
+     */
+    public function send_buttons(string $chatid, string $text, array $rows): int {
+        return (int)($this->call('sendMessage', self::with_buttons($chatid, $text, $rows))['message_id'] ?? 0);
+    }
+
+    /**
+     * Changes a message of the bot into another text with other buttons, such as the menu into its answer.
+     *
+     * @param string $chatid The chat.
+     * @param int $messageid The message.
+     * @param string $text The new text.
+     * @param array $rows The new rows of buttons (with_buttons()); none for none.
+     */
+    public function edit_buttons(string $chatid, int $messageid, string $text, array $rows): void {
+        $this->call('editMessageText', self::with_buttons($chatid, $text, $rows) + ['message_id' => $messageid]);
+    }
+
+    /**
+     * The menu of commands of one chat, instead of the one of every chat; none puts back the one of every chat.
+     *
+     * @param string $chatid The chat.
+     * @param array $commands Each with command and description; none to take the chat's own away.
+     */
+    public function set_chat_commands(string $chatid, array $commands): void {
+        $scope = ['type' => 'chat', 'chat_id' => $chatid];
+        $this->call($commands ? 'setMyCommands' : 'deleteMyCommands', $commands ? ['commands' => $commands, 'scope' => $scope]
+            : ['scope' => $scope]);
+    }
+
+    /**
      * Calls a method of the Bot API.
      *
      * @param string $method The method.

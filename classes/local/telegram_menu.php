@@ -254,6 +254,8 @@ class telegram_menu {
             $contact->lang = $code;
             $contact->timemodified = time();
             $DB->update_record(consent::CONTACTS, $contact);
+            // A chat with a menu of its own (that of an area) gets it in its new language.
+            \local_oksigeniamarandu\task\outside_commands::queue();
         }
         $text = $ok ? self::text('menu:language:done', $code, $languages[$code])
             : self::text('menu:out', self::lang($contact ?: null));

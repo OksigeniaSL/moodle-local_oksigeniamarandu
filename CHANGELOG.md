@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.77.1 (2026-11-28)
+
+- The card of the doubts of a piece and its first question had the same id on the page «Dudas».
+
 ## 0.77.0 (2026-11-28)
 
 - «No entiendo algo», the third way of «Sugerencias»: the person rounds on the page itself what they do not understand

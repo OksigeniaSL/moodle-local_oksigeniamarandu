@@ -94,6 +94,8 @@ final class proposals_test extends \advanced_testcase {
         $author = $this->getDataGenerator()->create_user(['firstname' => 'Ana', 'lastname' => 'Ejemplo']);
         $person = $this->getDataGenerator()->create_user();
         consent::optin_from_message('tg:777', api::invite('core', 0, (int)$person->id), 'join');
+        // With nobody chosen, the administrators: what does not work reaches someone also where nobody set it up.
+        $this->assertSame([(int)get_admin()->id], array_map(fn($user) => (int)$user->id, proposals::people()));
         $this->assertFalse(proposals::can_read((int)$person->id));
         proposals::set_people([(int)$person->id, 0, (int)$person->id]);
         $this->assertSame([(int)$person->id], array_map(fn($user) => (int)$user->id, proposals::people()));

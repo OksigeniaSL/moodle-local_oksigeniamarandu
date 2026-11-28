@@ -284,24 +284,31 @@ class proposals {
     }
 
     /**
-     * The people who receive the proposals: those the site chose (proposalpeople), in its order.
+     * The people who receive the proposals: those the site chose for this tool (proposalpeople), in its order; with nobody
+     * chosen, those chosen in Oksigenia Marandu, if it is on the site; and with nobody there either, the administrators of
+     * the site. What does not work never reaches nobody, also where nobody set it up.
      *
      * @return \stdClass[]
      */
     public static function people(): array {
         global $DB;
-        $ids = array_values(array_unique(array_filter(array_map(
-            'intval',
-            explode(',', (string)get_config(self::COMPONENT, 'proposalpeople'))
-        ))));
-        $users = $ids ? $DB->get_records_list('user', 'id', $ids) : [];
-        $list = [];
-        foreach ($ids as $id) {
-            if (isset($users[$id]) && !$users[$id]->deleted && !$users[$id]->suspended) {
-                $list[] = $users[$id];
+        foreach (array_unique([self::COMPONENT, ltrim(self::MARANDU, '\\')]) as $component) {
+            $ids = array_values(array_unique(array_filter(array_map(
+                'intval',
+                explode(',', (string)get_config($component, 'proposalpeople'))
+            ))));
+            $users = $ids ? $DB->get_records_list('user', 'id', $ids) : [];
+            $list = [];
+            foreach ($ids as $id) {
+                if (isset($users[$id]) && !$users[$id]->deleted && !$users[$id]->suspended) {
+                    $list[] = $users[$id];
+                }
+            }
+            if ($list) {
+                return $list;
             }
         }
-        return $list;
+        return array_values(array_filter(get_admins(), fn($user) => !$user->suspended));
     }
 
     /**

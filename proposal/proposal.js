@@ -268,6 +268,25 @@
         for (k = 0; k < quiet.length; k++) {
             quiet[k].parentNode.removeChild(quiet[k]);
         }
+        // An SVG drawn with <use href="#id"> from a sprite elsewhere on the page: html2canvas draws each outer <svg> as an
+        // image of its own, where that id is not, and it came out empty (a face in a bare circle). What it uses goes into a
+        // <defs> of that svg, once.
+        var uses = copy.querySelectorAll('svg use');
+        for (k = 0; k < uses.length; k++) {
+            var ref = uses[k].getAttribute('href') || uses[k].getAttribute('xlink:href') || '';
+            var outer = uses[k].ownerSVGElement;
+            while (outer && outer.ownerSVGElement) {
+                outer = outer.ownerSVGElement;
+            }
+            var used = ref.charAt(0) === '#' ? copy.getElementById(ref.slice(1)) : null;
+            if (!outer || !used || outer.contains(used) || outer.querySelector('[data-sg-use="' + ref.slice(1) + '"]')) {
+                continue;
+            }
+            var defs = copy.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            defs.setAttribute('data-sg-use', ref.slice(1));
+            defs.appendChild(used.cloneNode(true));
+            outer.insertBefore(defs, outer.firstChild);
+        }
         // What enters with an animation starts it again in the copy and would be drawn in its first frame, faded: every
         // animation jumps to its end, keeping what it leaves there (fill-mode), and nothing changes by transition. Before
         // anything is read. A sheet reaches the ::before and ::after too, where the page allows one; the style of each

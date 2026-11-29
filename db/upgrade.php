@@ -765,6 +765,16 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123100, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123101) {
+        // The menu of an area as a photo: whether the message pressed is one, so that the answer changes its text below.
+        $table = new xmldb_table('local_oksigeniamarandu_outin');
+        $field = new xmldb_field('photo', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'messageid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026123101, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

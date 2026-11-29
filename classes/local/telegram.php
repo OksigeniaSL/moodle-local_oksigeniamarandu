@@ -277,20 +277,28 @@ class telegram {
         if (preg_match('/^\/(\w{1,32})(?:@\w+)?(?:\s|$)/u', $text, $parts)) {
             // A command of the menu, in any language of the site, or of the menu of an area the chat is joined to (the
             // cards of the doors, say); an unknown one gets the help.
-            return outside::command($address, $parts[1])
-                ?? telegram_menu::answer($address, telegram_menu::command($parts[1]) ?? 'help', $detail);
+            // A menu with a photo uploaded at once has nothing more to answer (false).
+            $menu = outside::command($address, $parts[1], $api);
+            if ($menu !== null) {
+                return $menu ?: null;
+            }
+            return telegram_menu::answer($address, telegram_menu::command($parts[1]) ?? 'help', $detail);
         }
         $match = keywords::match($text);
         if ($match === null) {
             // What is written after a button of an area that asks for it, or the word that opens the menu of an area.
-            $area = outside::text($address, $text, $message);
+            $area = outside::text($address, $text, $message, null, $api);
             if ($area !== null) {
                 return $area ?: null;
             }
             // Something of their own: the plugins the chat joined with may take it; if none does, nobody reads it (whoever
             // is joined to an area with a menu gets the menu).
             [$handled, $answer] = self::own($address, 'text', $text, $message, $name);
-            return $handled ? $answer : (outside::instead($address) ?? telegram_menu::nobody($address));
+            if ($handled) {
+                return $answer;
+            }
+            $menu = outside::instead($address, $api);
+            return $menu === null ? telegram_menu::nobody($address) : ($menu ?: null);
         }
         if ($match['action'] === 'optout') {
             consent::optout($address, 'keyword', $detail);

@@ -42,6 +42,12 @@ class outside {
     private const CHATS = 'outsidechats';
     /** The beginnings of the buttons of Marandu itself (questions, the channel, languages), which no menu can take. */
     private const TAKEN = ['a:', 'p:', 'lang:', 'tg:'];
+    /** Where the photo of a menu is kept, in the files of the site. */
+    private const PHOTOS = 'outsidemenu';
+    /** How long the text below a photo can be on Telegram. */
+    private const CAPTION = 1024;
+    /** How big a photo can be on Telegram. */
+    private const PHOTOMAX = 10 * 1024 * 1024;
 
     /**
      * The menu of an area.
@@ -77,13 +83,15 @@ class outside {
      * Puts the menu of an area, or takes it away.
      *
      * @param string $area The area.
-     * @param array|null $menu command, title, text, prefix, buttons (rows of text and data or url), wait and textafter;
+     * @param array|null $menu command, title, text, prefix, buttons (rows of text and data or url), wait, textafter and
+     *                         photo_b64 (a PNG or a JPEG in base64: the menu goes as that photo, with its text below);
      *                         null to take it away.
      * @return array|null The menu as it was kept.
      * @throws \invalid_parameter_exception If something of it is not right, saying what.
      */
     public static function set_menu(string $area, ?array $menu): ?array {
         if ($menu === null) {
+            self::keep_photo($area, null);
             unset_config(self::SETTING . $area, self::COMPONENT);
             return null;
         }
@@ -127,8 +135,19 @@ class outside {
                 throw new \invalid_parameter_exception('textafter: each, the data of a button, starting with ' . $prefix);
             }
         }
+        $photo = null;
+        if (trim((string)($menu['photo_b64'] ?? '')) !== '') {
+            $photo = base64_decode(preg_replace('/\s+/', '', (string)$menu['photo_b64']), true);
+            $type = $photo ? (new \finfo(FILEINFO_MIME_TYPE))->buffer($photo) : '';
+            if (!in_array($type, ['image/png', 'image/jpeg'], true) || strlen($photo) > self::PHOTOMAX) {
+                throw new \invalid_parameter_exception('photo_b64: a PNG or a JPEG in base64, 10 MB at most');
+            }
+            if (\core_text::strlen($text) > self::CAPTION) {
+                throw new \invalid_parameter_exception('text: with a photo, 1024 characters at most');
+            }
+        }
         $clean = ['command' => $command, 'title' => $title, 'text' => $text, 'prefix' => $prefix, 'buttons' => $buttons,
-            'wait' => $wait, 'textafter' => $after];
+            'wait' => $wait, 'textafter' => $after, 'photo' => self::keep_photo($area, $photo)];
         set_config(self::SETTING . $area, json_encode($clean, JSON_UNESCAPED_UNICODE), self::COMPONENT);
         return $clean;
     }
@@ -220,7 +239,8 @@ class outside {
             if (!$DB->record_exists(self::TABLE, ['ref' => $ref])) {
                 $DB->insert_record(self::TABLE, (object)['area' => $area, 'itemid' => $items[0], 'contactid' => $contact->id,
                     'action' => \core_text::substr($data, 0, 64), 'body' => null,
-                    'messageid' => (int)($query['message']['message_id'] ?? 0), 'ref' => $ref, 'timecreated' => $now ?? time()]);
+                    'messageid' => (int)($query['message']['message_id'] ?? 0),
+                    'photo' => isset($query['message']['photo']) ? 1 : 0, 'ref' => $ref, 'timecreated' => $now ?? time()]);
             }
             if ($menu['wait'] !== '') {
                 $answer['text'] = $menu['wait'];
@@ -235,13 +255,15 @@ class outside {
      *
      * @param string $address The chat, as Marandu keeps it.
      * @param string $word The command, without the slash.
-     * @return array|null The menu, as a method of the Bot API; null if it is not the command of a menu of the chat.
+     * @param telegram_api|null $api The bot, to upload the photo of the menu the first time.
+     * @return array|false|null The menu, as a method of the Bot API; false if it went already; null if it is not the
+     *                          command of a menu of the chat.
      */
-    public static function command(string $address, string $word): ?array {
+    public static function command(string $address, string $word, ?telegram_api $api = null): array|false|null {
         $word = strtolower($word);
         foreach (self::of($address) as $menu) {
             if ($menu['command'] === $word) {
-                return self::show($address, $menu);
+                return self::show($address, $menu, $api);
             }
         }
         return null;
@@ -255,10 +277,17 @@ class outside {
      * @param string $text What it wrote.
      * @param array $message The message, as Telegram sends it.
      * @param int|null $now The time, for the tests.
+     * @param telegram_api|null $api The bot, to upload the photo of the menu the first time.
      * @return array|false|null The answer, as a method of the Bot API; false if it was taken with nothing to answer; null
      *                          if it is not for a menu.
      */
-    public static function text(string $address, string $text, array $message, ?int $now = null): array|false|null {
+    public static function text(
+        string $address,
+        string $text,
+        array $message,
+        ?int $now = null,
+        ?telegram_api $api = null
+    ): array|false|null {
         global $DB;
         $now = $now ?? time();
         $contact = self::contact($address);
@@ -293,7 +322,7 @@ class outside {
         $said = \core_text::strtolower(trim($text, " \t\n\r\0\x0B/"));
         foreach ($menus as $menu) {
             if ($said === \core_text::strtolower($menu['title']) || $said === $menu['command']) {
-                return self::show($address, $menu);
+                return self::show($address, $menu, $api);
             }
         }
         return null;
@@ -304,11 +333,12 @@ class outside {
      * sends notices».
      *
      * @param string $address The chat, as Marandu keeps it.
-     * @return array|null The menu, as a method of the Bot API; null if the chat has none.
+     * @param telegram_api|null $api The bot, to upload the photo of the menu the first time.
+     * @return array|false|null The menu, as a method of the Bot API; false if it went already; null if the chat has none.
      */
-    public static function instead(string $address): ?array {
+    public static function instead(string $address, ?telegram_api $api = null): array|false|null {
         $menus = self::of($address);
-        return $menus ? self::show($address, reset($menus)) : null;
+        return $menus ? self::show($address, reset($menus), $api) : null;
     }
 
     /**
@@ -350,7 +380,8 @@ class outside {
 
     /**
      * Answers something of the tray, in its chat and nobody else's: the message with the button pressed becomes the answer
-     * (Telegram lets a bot change its messages for two days) or, if it cannot, the answer goes as a new one. Inside the hour
+     * (Telegram lets a bot change its messages for two days; below a photo, up to 1024 characters) or, if it cannot, the
+     * answer goes as a new one. Inside the hour
      * after the press it goes at once, the quiet hours too: the person is waiting. Later, it waits for them unless urgent.
      *
      * @param int $id The id in the tray.
@@ -397,9 +428,14 @@ class outside {
         $chat = telegram::chat($contact->phone);
         $edited = false;
         $messageid = (int)$row->messageid;
-        if ($messageid > 0) {
+        $photo = !empty($row->photo);
+        if ($messageid > 0 && (!$photo || \core_text::strlen($text) <= self::CAPTION)) {
             try {
-                $api->edit_buttons($chat, $messageid, $text, $rows);
+                if ($photo) {
+                    $api->edit_caption($chat, $messageid, $text, $rows);
+                } else {
+                    $api->edit_buttons($chat, $messageid, $text, $rows);
+                }
                 $edited = true;
             } catch (api_exception $e) {
                 // Too old to change, or gone: a new message.
@@ -408,8 +444,10 @@ class outside {
         }
         if (!$edited) {
             $messageid = $api->send_buttons($chat, $text, $rows);
+            $photo = false;
         }
-        $DB->update_record(self::TABLE, (object)['id' => $row->id, 'messageid' => $messageid, 'timereplied' => $now]);
+        $DB->update_record(self::TABLE, (object)['id' => $row->id, 'messageid' => $messageid, 'photo' => $photo ? 1 : 0,
+            'timereplied' => $now]);
         return ['sent' => true, 'edited' => $edited];
     }
 
@@ -555,13 +593,68 @@ class outside {
     }
 
     /**
-     * A menu, as a message with its buttons.
+     * A menu, as a message with its buttons; with a photo, as the photo with its text below. The photo goes up once for
+     * each bot, and again only if it changes: the next ones go by the id Telegram gave it, in the answer to the webhook.
      *
      * @param string $address The chat.
      * @param array $menu The menu.
-     * @return array The answer, as a method of the Bot API.
+     * @param telegram_api|null $api The bot, to upload the photo the first time; without it, the menu goes without photo.
+     * @return array|false The answer, as a method of the Bot API; false if it went already, uploading its photo.
      */
-    private static function show(string $address, array $menu): array {
-        return ['method' => 'sendMessage'] + telegram_api::with_buttons(telegram::chat($address), $menu['text'], $menu['buttons']);
+    private static function show(string $address, array $menu, ?telegram_api $api = null): array|false {
+        $chat = telegram::chat($address);
+        $bytes = !empty($menu['photo']) && $api ? self::photo((string)$menu['photo']) : null;
+        if ($bytes !== null) {
+            $fileid = $api->photo_id_of($bytes);
+            if ($fileid !== null) {
+                $answer = ['method' => 'sendPhoto', 'chat_id' => $chat, 'photo' => $fileid, 'caption' => $menu['text'],
+                    'reply_markup' => ['inline_keyboard' => $menu['buttons']]];
+                $bold = telegram_api::bold_first($menu['text']);
+                return $bold ? $answer + ['caption_entities' => $bold] : $answer;
+            }
+            try {
+                $api->send_photo($chat, $bytes, $menu['text'], ['inline_keyboard' => $menu['buttons']], true);
+                return false;
+            } catch (api_exception $e) {
+                // The menu goes as text, as without photo.
+                debugging('Marandu: the photo of a menu did not go: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+        }
+        return ['method' => 'sendMessage'] + telegram_api::with_buttons($chat, $menu['text'], $menu['buttons']);
+    }
+
+    /**
+     * Keeps the photo of the menu of an area in the files of the site, in place of the one it had, or takes it away.
+     *
+     * @param string $area The area.
+     * @param string|null $bytes The photo, a PNG or a JPEG; null for none.
+     * @return string The name of its file; empty for none.
+     */
+    private static function keep_photo(string $area, ?string $bytes): string {
+        $fs = get_file_storage();
+        $context = \context_system::instance();
+        foreach ($fs->get_area_files($context->id, self::COMPONENT, self::PHOTOS, 0, 'id', false) as $file) {
+            if (pathinfo($file->get_filename(), PATHINFO_FILENAME) === $area) {
+                $file->delete();
+            }
+        }
+        if ($bytes === null) {
+            return '';
+        }
+        $name = $area . ((new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) === 'image/png' ? '.png' : '.jpg');
+        $fs->create_file_from_string(['contextid' => $context->id, 'component' => self::COMPONENT, 'filearea' => self::PHOTOS,
+            'itemid' => 0, 'filepath' => '/', 'filename' => $name], $bytes);
+        return $name;
+    }
+
+    /**
+     * The photo of a menu.
+     *
+     * @param string $name The name of its file.
+     * @return string|null Its bytes; null if it is not there.
+     */
+    private static function photo(string $name): ?string {
+        $file = get_file_storage()->get_file(\context_system::instance()->id, self::COMPONENT, self::PHOTOS, 0, '/', $name);
+        return $file ? $file->get_content() : null;
     }
 }

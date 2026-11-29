@@ -156,13 +156,26 @@ class telegram_api {
             'link_preview_options' => ['is_disabled' => true],
             'disable_notification' => $silent,
         ];
-        // With several lines, the first one is the title, in bold. Entities need nothing escaped; Telegram measures in UTF-16.
-        $first = strstr($text, "\n", true);
-        if ($first !== false && trim($first) !== '') {
-            $length = intdiv(strlen(mb_convert_encoding($first, 'UTF-16LE', 'UTF-8')), 2);
-            $params['entities'] = [['type' => 'bold', 'offset' => 0, 'length' => $length]];
+        $bold = self::bold_first($text);
+        if ($bold) {
+            $params['entities'] = $bold;
         }
         return $params;
+    }
+
+    /**
+     * With several lines, the first one is the title, in bold: as entities, which need nothing escaped. Telegram measures
+     * them in units of UTF-16.
+     *
+     * @param string $text The text, or the caption of a photo.
+     * @return array The entities; none for a text of one line.
+     */
+    public static function bold_first(string $text): array {
+        $first = strstr($text, "\n", true);
+        if ($first === false || trim($first) === '') {
+            return [];
+        }
+        return [['type' => 'bold', 'offset' => 0, 'length' => intdiv(strlen(mb_convert_encoding($first, 'UTF-16LE', 'UTF-8')), 2)]];
     }
 
     /**
@@ -212,16 +225,20 @@ class telegram_api {
      * @param string $bytes The photo, a JPEG or a PNG.
      * @param string $caption The text, up to 1024 characters.
      * @param array|null $markup The keyboard of the message, if any.
+     * @param bool $bold With several lines, the first one in bold.
      * @return string The id of the message.
      * @throws api_exception If Telegram refuses it.
      */
-    public function send_photo(string $chatid, string $bytes, string $caption, ?array $markup = null): string {
+    public function send_photo(string $chatid, string $bytes, string $caption, ?array $markup = null, bool $bold = false): string {
         $cache = \cache::make('local_oksigeniamarandu', 'telegramphotos');
         $key = $this->photo_key($bytes);
         $fileid = $cache->get($key);
         $params = ['chat_id' => $chatid, 'caption' => \core_text::substr($caption, 0, 1024)];
         if ($markup) {
             $params['reply_markup'] = $markup;
+        }
+        if ($bold && self::bold_first($params['caption'])) {
+            $params['caption_entities'] = self::bold_first($params['caption']);
         }
         try {
             $answer = $fileid ? $this->call('sendPhoto', $params + ['photo' => $fileid])
@@ -500,6 +517,25 @@ class telegram_api {
      */
     public function edit_buttons(string $chatid, int $messageid, string $text, array $rows): void {
         $this->call('editMessageText', self::with_buttons($chatid, $text, $rows) + ['message_id' => $messageid]);
+    }
+
+    /**
+     * Changes the text below a photo of the bot, and its buttons, such as the menu with a photo into its answer.
+     *
+     * @param string $chatid The chat.
+     * @param int $messageid The message.
+     * @param string $caption The new text, up to 1024 characters; with several lines, the first one in bold.
+     * @param array $rows The new rows of buttons; none for none.
+     */
+    public function edit_caption(string $chatid, int $messageid, string $caption, array $rows): void {
+        $params = ['chat_id' => $chatid, 'message_id' => $messageid, 'caption' => \core_text::substr($caption, 0, 1024)];
+        if (self::bold_first($params['caption'])) {
+            $params['caption_entities'] = self::bold_first($params['caption']);
+        }
+        if ($rows) {
+            $params['reply_markup'] = ['inline_keyboard' => $rows];
+        }
+        $this->call('editMessageCaption', $params);
     }
 
     /**

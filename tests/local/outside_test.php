@@ -33,6 +33,9 @@ final class outside_test extends \advanced_testcase {
     /** A Wednesday at 11:00 in Madrid, out of the quiet hours. */
     private const WEDNESDAY = 1793181600;
 
+    /** A photo of one point, a PNG. */
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
     /** The menu of the example: the cards of the doors. */
     private const MENU = [
         'command' => 'llaves',
@@ -96,6 +99,20 @@ final class outside_test extends \advanced_testcase {
                     return '{"ok":false,"error_code":400,"description":"Bad Request: message can\'t be edited"}';
                 }
                 return '{"ok":true,"result":{"message_id":' . (200 + count($this->calls)) . '}}';
+            }
+
+            /**
+             * Keeps what would go up to Telegram with a file, and answers with the id of a photo.
+             *
+             * @param string $method The method.
+             * @param array $fields Its parameters, each as text.
+             * @param string $name The name of the file.
+             * @param string $bytes The file.
+             * @return string
+             */
+            protected function request_file(string $method, array $fields, string $name, string $bytes): string {
+                $this->calls[] = [$method, $fields];
+                return '{"ok":true,"result":{"message_id":300,"photo":[{"file_id":"pequena"},{"file_id":"FOTO1"}]}}';
             }
         };
     }
@@ -266,6 +283,60 @@ final class outside_test extends \advanced_testcase {
         api::unlink('local_oksigeniamarandu', 109, null, 'llaves');
         $this->assertSame(['sent' => false, 'gone' => true], outside::reply($id, 'Ya', null, true, $this->bot()));
         $this->assertArrayHasKey('error', outside::reply($id + 1000, 'Ya', null, true, $this->bot()));
+    }
+
+    /**
+     * The menu as a photo: it goes up once, and then by its id in the answer to the webhook; its answers change the text
+     * below it, while they fit; a menu without photo takes it away.
+     */
+    public function test_photo(): void {
+        global $DB;
+        foreach ([['photo_b64' => base64_encode('hola')], ['photo_b64' => self::PNG, 'text' => str_repeat('a', 1025)]] as $wrong) {
+            try {
+                outside::set_menu('llaves', $wrong + self::MENU);
+                $this->fail('Kept a wrong photo: ' . array_key_last($wrong));
+            } catch (\invalid_parameter_exception $e) {
+                $this->assertNull(outside::menu('llaves'));
+            }
+        }
+        $this->assertSame('llaves.png', outside::set_menu('llaves', ['photo_b64' => self::PNG] + self::MENU)['photo']);
+        $this->join('555', 109);
+        $bot = $this->bot();
+        $this->assertFalse(outside::command('tg:555', 'llaves', $bot));
+        [$method, $fields] = $bot->calls[0];
+        $this->assertSame('sendPhoto', $method);
+        $this->assertSame([['type' => 'bold', 'offset' => 0, 'length' => 10]], json_decode($fields['caption_entities'], true));
+        $menu = outside::command('tg:555', 'llaves', $bot);
+        $this->assertSame(['sendPhoto', 'FOTO1'], [$menu['method'], $menu['photo']]);
+        $this->assertSame('oke:noabre', $menu['reply_markup']['inline_keyboard'][1][0]['callback_data']);
+        // Without the bot, as text.
+        $this->assertSame('sendMessage', outside::command('tg:555', 'llaves')['method']);
+        // The answer to a press of the photo changes its text below; one too long goes as a new message.
+        telegram::handle(['callback_query' => ['id' => 'q1', 'data' => 'oke:mitarjeta', 'message' => ['message_id' => 60,
+            'photo' => [['file_id' => 'FOTO1']], 'chat' => ['id' => 555, 'type' => 'private']]]]);
+        $id = (int)$DB->get_field(outside::TABLE, 'id', ['ref' => 'tgq.q1']);
+        $bot = $this->bot();
+        $this->assertTrue(outside::reply($id, "Activa\nHasta junio.", null, false, $bot)['edited']);
+        [$method, $params] = $bot->calls[0];
+        $this->assertSame(['editMessageCaption', 60], [$method, $params['message_id']]);
+        $this->assertSame([['type' => 'bold', 'offset' => 0, 'length' => 6]], $params['caption_entities']);
+        $bot = $this->bot();
+        $this->assertFalse(outside::reply($id, str_repeat('b', 1100), null, false, $bot)['edited']);
+        $this->assertSame(['sendMessage'], array_column($bot->calls, 0));
+        // The next answer changes that new message, a text.
+        $bot = $this->bot();
+        outside::reply($id, 'Otra', null, false, $bot);
+        $this->assertSame('editMessageText', $bot->calls[0][0]);
+        // A menu without photo: the photo goes.
+        $this->assertSame('', outside::set_menu('llaves', self::MENU)['photo']);
+        $this->assertEmpty(get_file_storage()->get_area_files(
+            \context_system::instance()->id,
+            'local_oksigeniamarandu',
+            'outsidemenu',
+            0,
+            'id',
+            false
+        ));
     }
 
     /**

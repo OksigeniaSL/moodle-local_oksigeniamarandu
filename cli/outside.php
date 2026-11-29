@@ -93,14 +93,16 @@ The menu of an area (--area alone), on Telegram, for the chats joined to it:
                      textafter}. command (llaves) and title (Llaves) open it; text goes above its buttons, rows of
                      {text, data} with data starting with prefix (oke:), 64 bytes at most, or {text, url}; wait is the
                      note a press shows (empty for none); after a button in textafter, what the person writes in the
-                     next 15 minutes goes to the tray too. The chats get the command in the menu of their own chat:
-                     {menu, chats}.
+                     next 15 minutes goes to the tray too. With photo_b64 (a PNG or a JPEG in base64, 10 MB at most;
+                     text, 1024 characters at most) the menu goes as that photo with its text below, uploaded once.
+                     The chats get the command in the menu of their own chat: {menu, chats}.
 --menu               The menu it has: {menu}.
 --menu-remove        Takes it away: {removed, chats}.
 --inbox              What waits in its tray, marked as collected: [{id, item, chat, action, text, time}] (items too,
                      if the chat is joined to more than one).
 --reply=ID           Answers that of the tray in its chat alone, with --text-file, changing the message of the button
-                     (or a new one): {sent, edited}. Within the hour of the press it goes at once; later, it waits for
+                     (below a photo, while it fits in 1024 characters; or a new one): {sent, edited}. Within the hour
+                     of the press it goes at once; later, it waits for
                      the quiet hours ({waiting}) unless --urgent. If the chat left the area: {sent: false, gone}.
 --buttons=JSON       Buttons below the answer: [[{\"text\":\"…\",\"data\":\"oke:…\"}]].
 --optout=CHAT        With --item: that chat stops the notices of the area for the item; the rest stays: {changed, out}.

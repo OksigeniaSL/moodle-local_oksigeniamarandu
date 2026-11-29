@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.79.1 (2026-11-29)
+
+- «No entiendo algo» and the marks of «Sugerencias» no longer pick what nobody sees: the content of a closed
+  `<details>` keeps a box in Chrome (`content-visibility: hidden`), and a rounding over the empty place where a closed
+  menu would open said «Has rodeado» and the name in that menu. Also a piece with `visibility: hidden`.
+- On a phone, the ring of what was rounded goes under the sheet, not over its text, and the page moves up so that the
+  piece shows above the sheet.
+
+## 0.79.0 (2026-11-29)
+
+- The menu of an area outside the platform can be a photo, uploaded once per bot; an answer changes the text below it
+  while it fits in 1,024 characters.
+
+## 0.78.0 (2026-11-28)
+
+- The menu of an area outside the platform on Telegram: its command in the chat of whoever is in the area, presses to
+  a tray the program collects (`cli/outside.php --inbox`), answers in that chat alone (`--reply`), and a no to the
+  notices of one area (`--optout`).
+
+## 0.77.3 (2026-11-28)
+
+- With no people chosen for a tool, its suggestions, failures and doubts go to the people of Marandu or, without them,
+  to the administrators. The picture of a page draws the SVG made with `<use>`, of the page or of a file of the site.
+
 ## 0.77.2 (2026-11-28)
 
 - «No entiendo algo» after its review: the sheet says that doubts go without a picture; whoever did not ask does not

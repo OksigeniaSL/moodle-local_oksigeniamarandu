@@ -1,14 +1,34 @@
-/* Bichito Hechauka: a stable little creature for each name, drawn as SVG.
-   The same engine as Ksiopea's and Benthos's avatars (a name -> xmur3 -> mulberry32 -> pieces), with Hechauka's own
-   look: the family of the screens' Surprises (round, chunky creatures with big glossy amber eyes, fuzz, stripes and
-   striped socks), not Ksiopea's glowing robots. Made to be read in a circle on a TV at 3, 5 and 8 m, in light and dark.
-   ES5, no dependencies, safe for Chrome 56: hsl() with commas, no padStart, no template strings.
-   API:  BichitoHk.svg(seed, opts) -> SVG string     opts: { bg: true, dark: false, title: '' }
-           bg   draws its own soft disc behind the creature (recommended: the contrast is then always right);
-                with bg:false the creature sits on whatever is behind it (keep a light or mid tone there).
-           dark the disc goes deep instead of pale, for a dark skin.
-         BichitoHk.paint(el, seed, opts)   BichitoHk.hash(seed) -> short stable hex label
-   The seed is the person's name; it is trimmed and lower-cased, so «Ana Ruiz» and «ana ruiz » give the same creature. */
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Bichito Hechauka: a stable little creature for each name, drawn as SVG.
+ * The same engine as Ksiopea's and Benthos's avatars (a name -> xmur3 -> mulberry32 -> pieces), with Hechauka's own
+ * look: the family of the screens' Surprises (round, chunky creatures with big glossy amber eyes, fuzz, stripes and
+ * striped socks), not Ksiopea's glowing robots. Made to be read in a circle on a TV at 3, 5 and 8 m, in light and dark.
+ * ES5, no dependencies, safe for Chrome 56: hsl() with commas, no padStart, no template strings.
+ * API:  BichitoHk.svg(seed, opts) -> SVG string     opts: { bg: true, dark: false, title: '' }
+ *         bg   draws its own soft disc behind the creature (recommended: the contrast is then always right);
+ *              with bg:false the creature sits on whatever is behind it (keep a light or mid tone there).
+ *         dark the disc goes deep instead of pale, for a dark skin.
+ *       BichitoHk.paint(el, seed, opts)   BichitoHk.hash(seed) -> short stable hex label
+ * The seed is the person's name; it is trimmed and lower-cased, so «Ana Ruiz» and «ana ruiz » give the same creature.
+ *
+ * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 (function (root) {
   "use strict";
 

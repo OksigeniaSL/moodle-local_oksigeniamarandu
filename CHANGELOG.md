@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.80.5 (2026-11-29)
+
+- Every JavaScript file, style sheet and template has the whole licence header of Moodle, with `@copyright` and
+  `@license`, as the plugins directory asks. Also the files of «Sugerencias» that other plugins copy.
+
 ## 0.80.4 (2026-11-29)
 
 - The update removes the rows of `chatui:You` that a checkout of «Language customisation» kept from an earlier

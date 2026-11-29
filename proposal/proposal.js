@@ -1,10 +1,30 @@
-/* «Sugerencias»: the common piece of the tools for ideas and for what does not work. A page loads it (api::proposal_js()
-   in PHP) and a button with data-marandu-proposal="<component>" (and data-screen, data-tool, data-release) opens it; or
-   window.MaranduProposal.open({component, screen, tool, release, kind}). It takes a picture of what the person sees of
-   the page, drawn in the browser (nothing outside the page); the person says whether it is an idea or something that does
-   not work, marks on the picture with a finger or the mouse and writes it; something that does not work goes with the
-   version, the browser and the screen. Plain ES5, no build: it works on any page of the site, and loads its own sheet.
-   The drawing of the page is html2canvas, loaded only when someone asks for it. */
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * «Sugerencias»: the common piece of the tools for ideas and for what does not work. A page loads it (api::proposal_js()
+ * in PHP) and a button with data-marandu-proposal="<component>" (and data-screen, data-tool, data-release) opens it; or
+ * window.MaranduProposal.open({component, screen, tool, release, kind}). It takes a picture of what the person sees of
+ * the page, drawn in the browser (nothing outside the page); the person says whether it is an idea or something that does
+ * not work, marks on the picture with a finger or the mouse and writes it; something that does not work goes with the
+ * version, the browser and the screen. Plain ES5, no build: it works on any page of the site, and loads its own sheet.
+ * The drawing of the page is html2canvas, loaded only when someone asks for it.
+ *
+ * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 (function (root) {
     'use strict';
 

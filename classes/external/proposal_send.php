@@ -46,7 +46,12 @@ class proposal_send extends external_api {
             'kind' => new external_value(PARAM_ALPHA, 'idea, or issue: something does not work', VALUE_DEFAULT, 'idea'),
             'browser' => new external_value(PARAM_TEXT, 'The browser, its system, its window and its colours', VALUE_DEFAULT, ''),
             'marks' => new external_value(PARAM_INT, 'How many marks the picture carries', VALUE_DEFAULT, 0),
-            'anchors' => new external_value(PARAM_RAW, 'What each mark rounds, in JSON: name, text, css and tag', VALUE_DEFAULT, ''),
+            'anchors' => new external_value(
+                PARAM_RAW,
+                'What each mark rounds, in JSON: name, text, css and tag',
+                VALUE_DEFAULT,
+                ''
+            ),
         ]);
     }
 

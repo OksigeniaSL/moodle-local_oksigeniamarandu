@@ -103,7 +103,8 @@ class notes extends external_api {
             case 'remove':
             case 'move':
                 if (!$keeper) {
-                    throw new \required_capability_exception($context, 'local/oksigeniamarandu:proposals', 'nopermissions', '');
+                    $capability = 'local/oksigeniamarandu:proposals';
+                    throw new \required_capability_exception($context, $capability, 'nopermissions', '');
                 }
                 if ($params['action'] === 'pin') {
                     $out = ['id' => notes_store::pin(

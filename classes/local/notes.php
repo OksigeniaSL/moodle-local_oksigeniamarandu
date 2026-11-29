@@ -196,8 +196,8 @@ class notes {
                 'userid' => null, 'helped' => $clear ? 1 : 0, 'missed' => $clear ? 0 : 1, 'timemodified' => $now]));
             return;
         }
-        $DB->update_record(self::HELP, (object)['id' => $row->id, $clear ? 'helped' : 'missed' => (int)$row->{$clear ? 'helped' : 'missed'} + 1,
-            'timemodified' => $now]);
+        $field = $clear ? 'helped' : 'missed';
+        $DB->update_record(self::HELP, (object)['id' => $row->id, $field => (int)$row->$field + 1, 'timemodified' => $now]);
     }
 
     /**
@@ -267,15 +267,20 @@ class notes {
             return 0;
         }
         [$in, $params] = $DB->get_in_or_equal($ids);
-        $doubts = $DB->get_records_select(proposals::TABLE, "id $in AND kind = 'doubt' AND status = 'new'", $params, 'timecreated ASC');
+        $doubts = $DB->get_records_select(
+            proposals::TABLE,
+            "id $in AND kind = 'doubt' AND status = 'new'",
+            $params,
+            'timecreated ASC'
+        );
         if (!$doubts) {
             return 0;
         }
         $first = reset($doubts);
         $scope = (string)($first->scope ?? '');
         // Only the doubts of the same piece, tool and scope as the first: one answer is for one piece in one place.
-        $doubts = array_filter($doubts, fn($d) => $d->component === $first->component && (string)$d->piece === (string)$first->piece
-            && (string)($d->scope ?? '') === $scope);
+        $doubts = array_filter($doubts, fn($d) => $d->component === $first->component
+            && (string)$d->piece === (string)$first->piece && (string)($d->scope ?? '') === $scope);
         $anchor = (array)(json_decode((string)$first->anchors, true)[0] ?? []);
         $key = (string)$first->piece;
         $now = time();
@@ -291,9 +296,11 @@ class notes {
         if ($adopt && !self::tool_has_help((string)$first->component, $key, $scope)) {
             $row = self::help_row((string)$first->component, $key, $scope);
             // What it was before, so that «Deshacer» gives it back.
-            $DB->update_record(self::TABLE, (object)['id' => $noteid, 'adopted' => 1, 'prevhelp' => $row ? (string)$row->body : '']);
+            $before = $row ? (string)$row->body : '';
+            $DB->update_record(self::TABLE, (object)['id' => $noteid, 'adopted' => 1, 'prevhelp' => $before]);
             if ($row) {
-                $DB->update_record(self::HELP, (object)['id' => $row->id, 'body' => $body, 'userid' => $userid, 'timemodified' => $now]);
+                $DB->update_record(self::HELP, (object)['id' => $row->id, 'body' => $body, 'userid' => $userid,
+                    'timemodified' => $now]);
             } else {
                 $DB->insert_record(self::HELP, (object)(self::where((string)$first->component, $scope) + ['piece' => $key,
                     'body' => $body, 'userid' => $userid, 'helped' => 0, 'missed' => 0, 'timemodified' => $now]));
@@ -332,13 +339,14 @@ class notes {
             }
         }
         foreach ($doubts as $doubt) {
-            $DB->update_record(proposals::TABLE, (object)['id' => $doubt->id, 'status' => 'new', 'outcome' => null, 'note' => null,
-                'noteid' => null, 'doneby' => null, 'timedone' => null, 'timemodified' => time()]);
+            $DB->update_record(proposals::TABLE, (object)['id' => $doubt->id, 'status' => 'new', 'outcome' => null,
+                'note' => null, 'noteid' => null, 'doneby' => null, 'timedone' => null, 'timemodified' => time()]);
         }
         if ($note->adopted) {
             $row = self::help_row((string)$note->component, (string)$note->piece, (string)($note->scope ?? ''));
             if ($row) {
-                $DB->set_field(self::HELP, 'body', (string)$note->prevhelp !== '' ? (string)$note->prevhelp : null, ['id' => $row->id]);
+                $before = (string)$note->prevhelp !== '' ? (string)$note->prevhelp : null;
+                $DB->set_field(self::HELP, 'body', $before, ['id' => $row->id]);
             }
         }
         $DB->delete_records(self::TABLE, ['id' => $noteid]);
@@ -578,16 +586,16 @@ class notes {
                 // Whoever did not ask does not see who did: nobody likes their doubt on show.
                 $line = get_string('notes:line:public', $c, $by);
             } else if ($you && !$names) {
-                // «Lo preguntaste tú», not «Preguntó tú».
+                // Say «Lo preguntaste tú», not «Preguntó tú».
                 $line = get_string('notes:line:answeryou', $c, $by);
             } else {
                 if ($you) {
                     $names[] = get_string('notes:you', $c);
                 }
-                $who = count($names) > 1 ? get_string('notes:and', $c, (object)['first' => implode(', ', array_slice($names, 0, -1)),
-                    'last' => end($names)]) : (string)($names[0] ?? '');
+                $who = count($names) > 1 ? self::names($names) : (string)($names[0] ?? '');
+                $key = count($names) > 1 ? 'notes:line:answers' : 'notes:line:answer';
                 $line = $who === '' ? get_string('notes:line:answernone', $c, $by)
-                    : get_string(count($names) > 1 ? 'notes:line:answers' : 'notes:line:answer', $c, (object)['who' => $who, 'by' => $by]);
+                    : get_string($key, $c, (object)['who' => $who, 'by' => $by]);
             }
         }
         return [
@@ -652,7 +660,8 @@ class notes {
         global $DB;
         [$only, $params] = proposals::scope_sql($scopes);
         $groups = [];
-        foreach ($DB->get_records_select(self::TABLE, "timemissed IS NOT NULL AND $only", $params, 'timecreated ASC, id ASC') as $row) {
+        $rows = $DB->get_records_select(self::TABLE, "timemissed IS NOT NULL AND $only", $params, 'timecreated ASC, id ASC');
+        foreach ($rows as $row) {
             if (!self::lost($row, $now)) {
                 continue;
             }

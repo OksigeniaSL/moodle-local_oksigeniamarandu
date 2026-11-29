@@ -577,7 +577,8 @@ class proposals {
                 continue;
             }
             $label = \core_text::strtolower(trim($match[1]));
-            $value = trim($match[2], " \t\"«»*`");
+            // The marks a model may put around a value: quotes, asterisks and the backtick (\x60).
+            $value = trim($match[2], " \t\"«»*\x60");
             if ($tool === '' && preg_match('/^([a-z0-9_]+)/', $value, $found) && isset($tools[$found[1]])) {
                 $tool = $found[1];
             } else if ($summary === '' && !preg_match($toolwords, $label) && $value !== '') {
@@ -789,7 +790,8 @@ class proposals {
         $url = new \moodle_url('/local/oksigeniamarandu/proposals.php');
         foreach ($byperson as $one) {
             $lines = $one['lines'];
-            $title = get_string(count($lines) === 1 ? 'proposal:digest:one' : 'proposal:digest:many', self::COMPONENT, count($lines));
+            $key = count($lines) === 1 ? 'proposal:digest:one' : 'proposal:digest:many';
+            $title = get_string($key, self::COMPONENT, count($lines));
             self::telegram(
                 [$title . "\n" . implode("\n", array_map(fn($line) => '• ' . $line, $lines))],
                 $url,
@@ -797,7 +799,8 @@ class proposals {
                 DAYSECS,
                 []
             );
-            self::message('proposal', $one['person'], $title, implode("\n", $lines), $url, get_string('proposal:open', self::COMPONENT));
+            $open = get_string('proposal:open', self::COMPONENT);
+            self::message('proposal', $one['person'], $title, implode("\n", $lines), $url, $open);
         }
         $count = count($ideas);
         [$in, $params] = $DB->get_in_or_equal(array_keys($ideas));
@@ -846,7 +849,8 @@ class proposals {
         global $DB;
         $record = $DB->get_record(self::TABLE, ['id' => $id]);
         if ($record && $record->status === 'done' && !$record->timetold) {
-            $DB->update_record(self::TABLE, (object)['id' => $id, 'status' => $record->remotestate === 'received' ? 'away' : 'new',
+            $status = $record->remotestate === 'received' ? 'away' : 'new';
+            $DB->update_record(self::TABLE, (object)['id' => $id, 'status' => $status,
                 'outcome' => null, 'outcomerelease' => null, 'note' => null, 'doneby' => null, 'timedone' => null,
                 'timemodified' => time()]);
             return true;
@@ -1036,7 +1040,8 @@ class proposals {
             $DB->set_field(self::TABLE, 'timetold', time(), ['id' => $id]);
             return false;
         }
-        [$subject, $text, $url, $see, $pieces] = $record->kind === 'doubt' ? notes::letter($record, $to) : self::letter($record, $to);
+        [$subject, $text, $url, $see, $pieces] = $record->kind === 'doubt'
+            ? notes::letter($record, $to) : self::letter($record, $to);
         $message = self::message('proposalanswer', $to, $subject, $text, $url, $see, $pieces);
         $DB->set_field(self::TABLE, 'timetold', time(), ['id' => $id]);
         return $message;
@@ -1136,9 +1141,10 @@ class proposals {
             return true;
         }
         $loaded = true;
-        $PAGE->requires->js_init_code('window.MaranduProposalStrings = ' . json_encode($assets['strings'], JSON_HEX_TAG | JSON_HEX_AMP)
-            . '; window.ProponerConfig = window.ProponerConfig || ' . json_encode(['service' => self::COMPONENT . '_proposal_send'])
-            . ';');
+        $strings = json_encode($assets['strings'], JSON_HEX_TAG | JSON_HEX_AMP);
+        $service = json_encode(['service' => self::COMPONENT . '_proposal_send']);
+        $PAGE->requires->js_init_code('window.MaranduProposalStrings = ' . $strings
+            . '; window.ProponerConfig = window.ProponerConfig || ' . $service . ';');
         $PAGE->requires->js(new \moodle_url($assets['js']));
         return true;
     }
@@ -1154,7 +1160,8 @@ class proposals {
      */
     public static function assets(): ?array {
         global $CFG;
-        if (!isloggedin() || isguestuser() || !has_capability('local/oksigeniamarandu:propose', \context_system::instance())) {
+        $system = \context_system::instance();
+        if (!isloggedin() || isguestuser() || !has_capability('local/oksigeniamarandu:propose', $system)) {
             return null;
         }
         $strings = [];
@@ -1237,7 +1244,20 @@ class proposals {
         }
         $api = self::MARANDU . '\\api';
         try {
-            return (int)$api::notify(self::COMPONENT, 'proposal', $values, $url, 0, $userid, false, $life, $rich, '', '', 'telegram');
+            return (int)$api::notify(
+                self::COMPONENT,
+                'proposal',
+                $values,
+                $url,
+                0,
+                $userid,
+                false,
+                $life,
+                $rich,
+                '',
+                '',
+                'telegram'
+            );
         } catch (\Throwable $e) {
             debugging('The suggestions of ' . self::COMPONENT . ' do not go by Telegram: ' . $e->getMessage(), DEBUG_DEVELOPER);
             return 0;
@@ -1332,12 +1352,14 @@ class proposals {
         $author = \core_user::get_user((int)$record->userid);
         $first = $author ? (string)$author->firstname : '';
         $issue = $record->kind === 'issue';
-        $where = self::tool_name((string)$record->component) . ((string)$record->screen !== '' ? ', «' . $record->screen . '»' : '');
+        $screen = (string)$record->screen !== '' ? ', «' . $record->screen . '»' : '';
+        $where = self::tool_name((string)$record->component) . $screen;
         $extra = '';
         if ($issue) {
             $browser = array_slice(explode(' · ', (string)$record->browser), 0, 2);
             $browser = count($browser) === 2 && $browser[0] !== '' && $browser[1] !== ''
-                ? str_replace(['{browser}', '{system}'], $browser, get_string('proposal:js:browserin', $c)) : implode(' ', $browser);
+                ? str_replace(['{browser}', '{system}'], $browser, get_string('proposal:js:browserin', $c))
+                : implode(' ', $browser);
             $parts = array_filter([trim(self::tool_name((string)$record->component) . ' ' . $record->toolrelease), $browser]);
             $extra = implode(', ', $parts);
         }
@@ -1377,7 +1399,10 @@ class proposals {
             ];
         } else if ($record->status === 'away') {
             $card['seal'] = ['kindseal' => 'oks', 'isoks' => true,
-                'title' => get_string('proposals:sealoks', $c, userdate((int)$record->timeremote, get_string('strftimedaydate', 'langconfig'))),
+                'title' => get_string('proposals:sealoks', $c, userdate(
+                    (int)$record->timeremote,
+                    get_string('strftimedaydate', 'langconfig')
+                )),
                 'tail' => get_string('proposals:sealoks:tail', $c, $first),
                 'undo' => $record->remotestate === 'sending'];
         } else {
@@ -1403,7 +1428,11 @@ class proposals {
         $tool = self::tool_name((string)($record->tool ?: $record->component));
         $line = $record->summary ?: \core_text::substr(preg_replace('/\s+/u', ' ', $record->body), 0, 150);
         $doubt = $record->kind === 'doubt';
-        $url = new \moodle_url('/local/oksigeniamarandu/proposals.php', $doubt ? ['tab' => 'doubts'] : [], 'p' . $record->id);
+        $url = new \moodle_url(
+            '/local/oksigeniamarandu/proposals.php',
+            $doubt ? ['tab' => 'doubts'] : [],
+            'p' . $record->id
+        );
         foreach (self::people((string)($record->scope ?? ''), (string)$record->component) as $person) {
             self::message(
                 'proposal',

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.80.2 (2026-11-29)
+
+- The code of «Sugerencias» and «No entiendo algo» without a warning of the code checker, also when copied into a plugin
+  with a longer name: lines of 132 characters at most, no backtick in a string and no comment that starts with a quote.
+
 ## 0.80.1 (2026-11-29)
 
 - «No entiendo algo» and the marks of «Sugerencias» skip a title only for screen readers (sr-only, 1×1 px): inside a

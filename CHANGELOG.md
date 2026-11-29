@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.80.0 (2026-11-29)
+
+- Scopes for «Sugerencias» and «No entiendo algo», for a site that several centres share: a tool says the part of
+  the site of each page for each person (`<plugin>_oks_ambito()`) and who looks after it (`<plugin>_oks_personas()`),
+  and its help gets the scope (`<plugin>_oks_ayudas($ambito)`). Notes and the help learnt from answers stay in their
+  scope; doubts, failures and the summary of the day reach the people of their scope; each reader sees their scopes.
+  Without these functions, everything belongs to the whole site, as before.
+- The lines of the suggestions and the notes without middle dots: «Preguntó Ana. Respondió Carmen», «Luis Medina, hoy
+  a las 10:42, en Oksigenia Meals».
+
 ## 0.79.1 (2026-11-29)
 
 - «No entiendo algo» and the marks of «Sugerencias» no longer pick what nobody sees: the content of a closed

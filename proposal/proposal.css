@@ -284,7 +284,6 @@
 .sg-dice { margin: 2px 0 8px; font-size: 18px; line-height: 1.45; font-weight: 500; }
 .sg-meta { margin: 0; font-size: 14px; line-height: 1.6; color: var(--sg-ink2); }
 .sg-meta a { color: var(--sg-accent); font-weight: 600; }
-.sg-meta .sg-sep { margin: 0 6px; opacity: 0.6; }
 .sg-salidas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .sg-salida {
     display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px;

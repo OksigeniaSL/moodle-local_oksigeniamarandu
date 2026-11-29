@@ -69,28 +69,33 @@ class notes extends external_api {
         $in = json_decode($params['data'], true);
         $in = is_array($in) ? $in : [];
         $userid = (int)$USER->id;
-        $keeper = proposals::can_read($userid);
+        // The part of the site the page belongs to, as the tool says it for this person: its notes, its help, its people.
+        $scope = proposals::scope($component, $userid, clean_param((string)($in['url'] ?? ''), PARAM_URL));
+        $keeper = proposals::can_read($userid, $scope, $component);
         $path = notes_store::path((string)($in['url'] ?? ''));
         $key = notes_store::key((string)($in['name'] ?? ''), (string)($in['label'] ?? ''));
         $ids = array_map('intval', (array)($in['ids'] ?? []));
         $out = [];
         switch ($params['action']) {
             case 'get':
-                $out = ['notes' => notes_store::for_page($component, $path, $userid, $keeper), 'keeper' => $keeper];
+                $out = ['notes' => notes_store::for_page($component, $path, $userid, $keeper, null, $scope), 'keeper' => $keeper];
                 break;
             case 'help':
-                $out = ['help' => notes_store::help($component, $key), 'key' => $key,
-                    'canadopt' => $keeper && !notes_store::tool_has_help($component, $key)];
+                $out = ['help' => notes_store::help($component, $key, $scope), 'key' => $key,
+                    'canadopt' => $keeper && !notes_store::tool_has_help($component, $key, $scope)];
                 break;
             case 'vote':
-                notes_store::vote($component, $key, !empty($in['clear']));
+                notes_store::vote($component, $key, !empty($in['clear']), $scope);
                 $out = ['ok' => true];
                 break;
             case 'seen':
                 notes_store::seen(
                     array_map('intval', (array)($in['found'] ?? [])),
                     array_map('intval', (array)($in['missing'] ?? [])),
-                    $path
+                    $path,
+                    null,
+                    $component,
+                    $scope
                 );
                 $out = ['ok' => true];
                 break;
@@ -107,12 +112,18 @@ class notes extends external_api {
                         (string)($in['label'] ?? ''),
                         $path,
                         (string)($in['text'] ?? ''),
-                        $userid
+                        $userid,
+                        $scope
                     )];
                 } else if ($params['action'] === 'remove') {
-                    $out = ['count' => notes_store::remove($ids)];
+                    $out = ['count' => notes_store::remove(notes_store::within($ids, $component, $scope))];
                 } else {
-                    $out = ['count' => notes_store::move($ids, $key, (string)($in['label'] ?? ''), $path)];
+                    $out = ['count' => notes_store::move(
+                        notes_store::within($ids, $component, $scope),
+                        $key,
+                        (string)($in['label'] ?? ''),
+                        $path
+                    )];
                 }
                 break;
             default:

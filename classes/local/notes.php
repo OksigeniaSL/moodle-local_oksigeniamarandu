@@ -88,24 +88,38 @@ class notes {
     }
 
     /**
-     * The help a tool gives of its pieces, by their common names: its <plugin>_oks_ayudas(), a map of name =>
-     * [titulo, texto or cadena (a string of the plugin), enlace (its guide), pasos (the address that starts its walk)].
+     * The help a tool gives of its pieces, by their common names: its <plugin>_oks_ayudas(string $ambito = ''), a map of
+     * name => [titulo, texto or cadena (a string of the plugin), enlace (its guide), pasos (the address that starts its
+     * walk)]. It gets the scope of the page (proposals::scope()), to say it in the words of that part of the site.
      *
      * @param string $component
+     * @param string $scope
      * @return array
      */
-    public static function tool_helps(string $component): array {
+    public static function tool_helps(string $component, string $scope = ''): array {
         static $helps = [];
-        if (!array_key_exists($component, $helps)) {
+        $id = $component . '|' . $scope;
+        if (!array_key_exists($id, $helps)) {
             $map = [];
             try {
-                $map = component_callback($component, 'oks_ayudas', [], []);
+                $map = component_callback($component, 'oks_ayudas', [$scope], []);
             } catch (\Throwable $e) {
                 debugging('The help of ' . $component . ' does not load: ' . $e->getMessage(), DEBUG_DEVELOPER);
             }
-            $helps[$component] = is_array($map) ? $map : [];
+            $helps[$id] = is_array($map) ? $map : [];
         }
-        return $helps[$component];
+        return $helps[$id];
+    }
+
+    /**
+     * The fields of a tool and a scope, as the tables keep them.
+     *
+     * @param string $component
+     * @param string $scope
+     * @return array
+     */
+    private static function where(string $component, string $scope): array {
+        return ['component' => $component, 'scope' => proposals::scope_value($scope)];
     }
 
     /**
@@ -113,11 +127,12 @@ class notes {
      *
      * @param string $component
      * @param string $key
+     * @param string $scope The scope of the page: an answer became the help of its piece only there.
      * @return array|null title, text, url, steps and own (it is an answer of the site); null if it has none.
      */
-    public static function help(string $component, string $key): ?array {
+    public static function help(string $component, string $key, string $scope = ''): ?array {
         global $DB;
-        $tool = self::named($key) ? (self::tool_helps($component)[$key] ?? null) : null;
+        $tool = self::named($key) ? (self::tool_helps($component, $scope)[$key] ?? null) : null;
         if (is_array($tool)) {
             $text = (string)($tool['texto'] ?? '');
             if ($text === '' && !empty($tool['cadena'])) {
@@ -130,7 +145,7 @@ class notes {
                     'steps' => (string)($tool['pasos'] ?? ''), 'own' => false];
             }
         }
-        $row = $DB->get_record(self::HELP, ['component' => $component, 'piece' => $key]);
+        $row = self::help_row($component, $key, $scope);
         if ($row && trim((string)$row->body) !== '') {
             return ['title' => '', 'text' => (string)$row->body, 'url' => '', 'steps' => '', 'own' => true];
         }
@@ -138,14 +153,29 @@ class notes {
     }
 
     /**
+     * The row of the help of a piece in a scope.
+     *
+     * @param string $component
+     * @param string $key
+     * @param string $scope
+     * @return \stdClass|null
+     */
+    private static function help_row(string $component, string $key, string $scope): ?\stdClass {
+        global $DB;
+        $rows = $DB->get_records(self::HELP, self::where($component, $scope) + ['piece' => $key], 'id ASC', '*', 0, 1);
+        return $rows ? reset($rows) : null;
+    }
+
+    /**
      * Whether the tool itself gives help of a piece (then an answer does not become its help).
      *
      * @param string $component
      * @param string $key
+     * @param string $scope
      * @return bool
      */
-    public static function tool_has_help(string $component, string $key): bool {
-        $help = self::help($component, $key);
+    public static function tool_has_help(string $component, string $key, string $scope = ''): bool {
+        $help = self::help($component, $key, $scope);
         return $help !== null && !$help['own'];
     }
 
@@ -155,14 +185,15 @@ class notes {
      * @param string $component
      * @param string $key
      * @param bool $clear
+     * @param string $scope
      */
-    public static function vote(string $component, string $key, bool $clear): void {
+    public static function vote(string $component, string $key, bool $clear, string $scope = ''): void {
         global $DB;
-        $row = $DB->get_record(self::HELP, ['component' => $component, 'piece' => $key]);
+        $row = self::help_row($component, $key, $scope);
         $now = time();
         if (!$row) {
-            $DB->insert_record(self::HELP, (object)['component' => $component, 'piece' => $key, 'body' => null,
-                'userid' => null, 'helped' => $clear ? 1 : 0, 'missed' => $clear ? 0 : 1, 'timemodified' => $now]);
+            $DB->insert_record(self::HELP, (object)(self::where($component, $scope) + ['piece' => $key, 'body' => null,
+                'userid' => null, 'helped' => $clear ? 1 : 0, 'missed' => $clear ? 0 : 1, 'timemodified' => $now]));
             return;
         }
         $DB->update_record(self::HELP, (object)['id' => $row->id, $clear ? 'helped' : 'missed' => (int)$row->{$clear ? 'helped' : 'missed'} + 1,
@@ -174,11 +205,12 @@ class notes {
      *
      * @param string $component
      * @param string $key
+     * @param string $scope
      * @return int
      */
-    public static function missed(string $component, string $key): int {
-        global $DB;
-        return (int)$DB->get_field(self::HELP, 'missed', ['component' => $component, 'piece' => $key]);
+    public static function missed(string $component, string $key, string $scope = ''): int {
+        $row = self::help_row($component, $key, $scope);
+        return $row ? (int)$row->missed : 0;
     }
 
     /**
@@ -190,9 +222,18 @@ class notes {
      * @param string $path
      * @param string $body
      * @param int $userid Who pins it.
+     * @param string $scope The scope of the page: only there it is seen.
      * @return int Its id; 0 if it says nothing.
      */
-    public static function pin(string $component, string $key, string $label, string $path, string $body, int $userid): int {
+    public static function pin(
+        string $component,
+        string $key,
+        string $label,
+        string $path,
+        string $body,
+        int $userid,
+        string $scope = ''
+    ): int {
         global $DB;
         $body = self::clean($body);
         if ($body === '') {
@@ -203,6 +244,7 @@ class notes {
             'component' => $component, 'piece' => $key, 'label' => \core_text::substr(clean_param($label, PARAM_TEXT), 0, 100),
             'pagepath' => $path, 'kind' => 'centre', 'body' => $body, 'questions' => null, 'public' => 1, 'userid' => $userid,
             'timecreated' => $now, 'timemodified' => $now, 'timeseen' => $now, 'timemissed' => null,
+            'scope' => proposals::scope_value($scope),
         ]);
     }
 
@@ -230,6 +272,10 @@ class notes {
             return 0;
         }
         $first = reset($doubts);
+        $scope = (string)($first->scope ?? '');
+        // Only the doubts of the same piece, tool and scope as the first: one answer is for one piece in one place.
+        $doubts = array_filter($doubts, fn($d) => $d->component === $first->component && (string)$d->piece === (string)$first->piece
+            && (string)($d->scope ?? '') === $scope);
         $anchor = (array)(json_decode((string)$first->anchors, true)[0] ?? []);
         $key = (string)$first->piece;
         $now = time();
@@ -240,16 +286,17 @@ class notes {
             'pagepath' => self::path((string)$first->pageurl), 'kind' => 'answer', 'body' => $body,
             'questions' => json_encode($questions, JSON_UNESCAPED_UNICODE), 'public' => $public ? 1 : 0, 'userid' => $userid,
             'timecreated' => $now, 'timemodified' => $now, 'timeseen' => $now, 'timemissed' => null,
+            'scope' => proposals::scope_value($scope),
         ]);
-        if ($adopt && !self::tool_has_help((string)$first->component, $key)) {
-            $row = $DB->get_record(self::HELP, ['component' => $first->component, 'piece' => $key]);
+        if ($adopt && !self::tool_has_help((string)$first->component, $key, $scope)) {
+            $row = self::help_row((string)$first->component, $key, $scope);
             // What it was before, so that «Deshacer» gives it back.
             $DB->update_record(self::TABLE, (object)['id' => $noteid, 'adopted' => 1, 'prevhelp' => $row ? (string)$row->body : '']);
             if ($row) {
                 $DB->update_record(self::HELP, (object)['id' => $row->id, 'body' => $body, 'userid' => $userid, 'timemodified' => $now]);
             } else {
-                $DB->insert_record(self::HELP, (object)['component' => $first->component, 'piece' => $key, 'body' => $body,
-                    'userid' => $userid, 'helped' => 0, 'missed' => 0, 'timemodified' => $now]);
+                $DB->insert_record(self::HELP, (object)(self::where((string)$first->component, $scope) + ['piece' => $key,
+                    'body' => $body, 'userid' => $userid, 'helped' => 0, 'missed' => 0, 'timemodified' => $now]));
             }
         }
         foreach ($doubts as $doubt) {
@@ -289,7 +336,7 @@ class notes {
                 'noteid' => null, 'doneby' => null, 'timedone' => null, 'timemodified' => time()]);
         }
         if ($note->adopted) {
-            $row = $DB->get_record(self::HELP, ['component' => $note->component, 'piece' => $note->piece]);
+            $row = self::help_row((string)$note->component, (string)$note->piece, (string)($note->scope ?? ''));
             if ($row) {
                 $DB->set_field(self::HELP, 'body', (string)$note->prevhelp !== '' ? (string)$note->prevhelp : null, ['id' => $row->id]);
             }
@@ -336,6 +383,26 @@ class notes {
     public static function names(array $names): string {
         return count($names) > 1 ? get_string('notes:and', self::COMPONENT, (object)[
             'first' => implode(', ', array_slice($names, 0, -1)), 'last' => end($names)]) : (string)($names[0] ?? '');
+    }
+
+    /**
+     * Of some notes, those of a tool and a scope.
+     *
+     * @param int[] $ids
+     * @param string $component
+     * @param string $scope
+     * @return int[]
+     */
+    public static function within(array $ids, string $component, string $scope): array {
+        global $DB;
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if (!$ids) {
+            return [];
+        }
+        [$in, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
+        return array_map('intval', array_keys($DB->get_records_select(self::TABLE, "id $in AND component = :component AND "
+            . ($scope === '' ? 'scope IS NULL' : 'scope = :scope'), $params + ['component' => $component]
+            + ($scope === '' ? [] : ['scope' => $scope]), 'id ASC', 'id')));
     }
 
     /**
@@ -387,10 +454,25 @@ class notes {
      * @param int[] $missing
      * @param string $path The page.
      * @param int|null $now
+     * @param string|null $component The tool of the page, and its scope: only its notes; null for any.
+     * @param string $scope
      */
-    public static function seen(array $found, array $missing, string $path, ?int $now = null): void {
+    public static function seen(
+        array $found,
+        array $missing,
+        string $path,
+        ?int $now = null,
+        ?string $component = null,
+        string $scope = ''
+    ): void {
         global $DB;
         $now = $now ?? time();
+        $own = '';
+        $more = [];
+        if ($component !== null) {
+            $own = ' AND component = :component AND ' . ($scope === '' ? 'scope IS NULL' : 'scope = :scope');
+            $more = ['component' => $component] + ($scope === '' ? [] : ['scope' => $scope]);
+        }
         foreach (['timeseen' => $found, 'timemissed' => $missing] as $field => $ids) {
             $ids = array_values(array_filter(array_map('intval', $ids)));
             if (!$ids) {
@@ -398,8 +480,9 @@ class notes {
             }
             [$in, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
             // Once an hour is enough: a page seen often does not write each time.
-            $DB->execute("UPDATE {" . self::TABLE . "} SET $field = :now WHERE id $in AND pagepath = :path
-                AND ($field IS NULL OR $field < :hour)", $params + ['now' => $now, 'path' => $path, 'hour' => $now - HOURSECS]);
+            $DB->execute("UPDATE {" . self::TABLE . "} SET $field = :now WHERE id $in AND pagepath = :path$own
+                AND ($field IS NULL OR $field < :hour)", $params + $more + ['now' => $now, 'path' => $path,
+                'hour' => $now - HOURSECS]);
         }
     }
 
@@ -434,12 +517,20 @@ class notes {
      * @param int $userid
      * @param bool $keeper Whether they look after the tool.
      * @param int|null $now
+     * @param string $scope The scope of the page: only its notes.
      * @return array Each: id, piece, label, path, kind, text, questions (texts), line (who), mine, removable.
      */
-    public static function for_page(string $component, string $path, int $userid, bool $keeper, ?int $now = null): array {
+    public static function for_page(
+        string $component,
+        string $path,
+        int $userid,
+        bool $keeper,
+        ?int $now = null,
+        string $scope = ''
+    ): array {
         global $DB;
         $now = $now ?? time();
-        $rows = $DB->get_records(self::TABLE, ['component' => $component], 'timecreated ASC, id ASC');
+        $rows = $DB->get_records(self::TABLE, self::where($component, $scope), 'timecreated ASC, id ASC');
         $out = [];
         foreach ($rows as $row) {
             if (!self::named((string)$row->piece) && $row->pagepath !== $path) {
@@ -517,26 +608,33 @@ class notes {
      * The open doubts, together by piece, for whoever looks after the tools: the most asked first.
      *
      * @param int $now
-     * @return array Each: component, piece, label, screen, url, doubts (records), help, missed.
+     * @param array|null $scopes Only those of these scopes (proposals::scopes()); null for all.
+     * @return array Each: component, scope, piece, label, screen, url, doubts (records), help, missed.
      */
-    public static function groups(int $now): array {
+    public static function groups(int $now, ?array $scopes = null): array {
         global $DB;
-        $doubts = $DB->get_records(proposals::TABLE, ['kind' => 'doubt', 'status' => 'new'], 'timecreated ASC, id ASC');
+        [$only, $params] = proposals::scope_sql($scopes);
+        $doubts = $DB->get_records_select(
+            proposals::TABLE,
+            "kind = 'doubt' AND status = 'new' AND $only",
+            $params,
+            'timecreated ASC, id ASC'
+        );
         $groups = [];
         foreach ($doubts as $doubt) {
             $key = (string)$doubt->piece;
-            $id = $doubt->component . '|' . $key;
+            $id = $doubt->component . '|' . $doubt->scope . '|' . $key;
             if (!isset($groups[$id])) {
                 $anchor = (array)(json_decode((string)$doubt->anchors, true)[0] ?? []);
-                $groups[$id] = ['component' => (string)$doubt->component, 'piece' => $key,
+                $groups[$id] = ['component' => (string)$doubt->component, 'scope' => (string)$doubt->scope, 'piece' => $key,
                     'label' => (string)($anchor['text'] ?? '') ?: (string)($anchor['name'] ?? ''),
                     'screen' => (string)$doubt->screen, 'url' => (string)$doubt->pageurl, 'doubts' => []];
             }
             $groups[$id]['doubts'][] = $doubt;
         }
         foreach ($groups as $id => $group) {
-            $groups[$id]['help'] = self::help($group['component'], $group['piece']);
-            $groups[$id]['missed'] = self::missed($group['component'], $group['piece']);
+            $groups[$id]['help'] = self::help($group['component'], $group['piece'], $group['scope']);
+            $groups[$id]['missed'] = self::missed($group['component'], $group['piece'], $group['scope']);
         }
         $groups = array_values($groups);
         usort($groups, fn($a, $b) => count($b['doubts']) <=> count($a['doubts']));
@@ -547,16 +645,18 @@ class notes {
      * The notes without a place, together by piece.
      *
      * @param int $now
+     * @param array|null $scopes Only those of these scopes (proposals::scopes()); null for all.
      * @return array Each: component, piece, label, path, notes (records).
      */
-    public static function placeless(int $now): array {
+    public static function placeless(int $now, ?array $scopes = null): array {
         global $DB;
+        [$only, $params] = proposals::scope_sql($scopes);
         $groups = [];
-        foreach ($DB->get_records_select(self::TABLE, 'timemissed IS NOT NULL', null, 'timecreated ASC, id ASC') as $row) {
+        foreach ($DB->get_records_select(self::TABLE, "timemissed IS NOT NULL AND $only", $params, 'timecreated ASC, id ASC') as $row) {
             if (!self::lost($row, $now)) {
                 continue;
             }
-            $id = $row->component . '|' . $row->piece . '|' . $row->pagepath;
+            $id = $row->component . '|' . $row->scope . '|' . $row->piece . '|' . $row->pagepath;
             $groups[$id] = $groups[$id] ?? ['component' => (string)$row->component, 'piece' => (string)$row->piece,
                 'label' => (string)$row->label, 'path' => (string)$row->pagepath, 'notes' => []];
             $groups[$id]['notes'][] = $row;

@@ -187,7 +187,7 @@ function local_oksigeniamarandu_pluginfile($course, $cm, $context, $filearea, $a
     if ($filearea === \local_oksigeniamarandu\local\proposals::AREA) {
         // The picture of a proposal: only for whoever reads them.
         require_login();
-        if (!\local_oksigeniamarandu\local\proposals::can_read((int)$USER->id)) {
+        if (!\local_oksigeniamarandu\local\proposals::can_read_id((int)$USER->id, (int)$args[0])) {
             return false;
         }
         $options['cacheability'] = 'private';

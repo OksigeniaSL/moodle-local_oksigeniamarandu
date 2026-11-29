@@ -79,7 +79,7 @@
     <article class="sg-tarjeta sg-duda" id="duda-{{first}}">
         <div class="sg-cuerpo">
             <p class="sg-pieza"><mark>{{label}}</mark> <span class="sg-cuantos">{{many}}</span></p>
-            <p class="sg-meta">{{where}}{{#url}}<span class="sg-sep">·</span><a href="{{url}}">{{#str}} notes:seeit, local_oksigeniamarandu {{/str}}</a>{{/url}}</p>
+            <p class="sg-meta">{{where}}.{{#url}} <a href="{{url}}">{{#str}} notes:seeit, local_oksigeniamarandu {{/str}}</a>{{/url}}</p>
             <ul class="sg-preguntas">{{#questions}}<li id="p{{id}}"><q>{{text}}</q> <small>{{who}}</small></li>{{/questions}}</ul>
             {{#help}}<div class="sg-ayuda"><b>{{#str}} notes:itshelp, local_oksigeniamarandu {{/str}}</b> {{help}}{{#missed}} <small>{{missed}}</small>{{/missed}}</div>{{/help}}
             {{#nohelp}}<p class="sg-meta">{{#str}} notes:nohelp, local_oksigeniamarandu {{/str}}</p>{{/nohelp}}
@@ -109,7 +109,7 @@
     <article class="sg-tarjeta sg-sinsitio">
         <div class="sg-cuerpo">
             <p class="sg-pieza"><mark>{{label}}</mark></p>
-            <p class="sg-meta">{{where}}<span class="sg-sep">·</span>{{#str}} notes:lost:line, local_oksigeniamarandu {{/str}}</p>
+            <p class="sg-meta">{{where}}. {{#str}} notes:lost:line, local_oksigeniamarandu {{/str}}</p>
             {{#notes}}<div class="sg-posit-nota">{{text}}<small>{{line}}</small></div>{{/notes}}
             <form method="post" action="{{formurl}}" class="sg-botones">
                 <input type="hidden" name="sesskey" value="{{sesskey}}">

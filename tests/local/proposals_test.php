@@ -399,7 +399,7 @@ final class proposals_test extends \advanced_testcase {
         $this->assertSame('prestamo.renovar', $kept[0]['name']);
         $this->assertSame('Multa', $kept[1]['text']);
         $this->assertSame(
-            get_string('proposals:marked', 'local_oksigeniamarandu', '«Renovar» · «Multa»'),
+            get_string('proposals:marked', 'local_oksigeniamarandu', '«Renovar», «Multa»'),
             proposals::marked($record)
         );
         $this->assertSame(['nombre' => 'prestamo.renovar', 'texto' => 'Renovar', 'css' => '#prestamos > button:nth-of-type(2)',

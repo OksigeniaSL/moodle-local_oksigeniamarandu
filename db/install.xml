@@ -622,6 +622,7 @@
         <FIELD NAME="anchors" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="What each mark rounds on the page, in JSON: name, text, css and tag"/>
         <FIELD NAME="piece" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="A doubt: the key of the piece it is about"/>
         <FIELD NAME="noteid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="A doubt answered: the note with its answer"/>
+        <FIELD NAME="scope" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="The part of the site of its page, as the tool says it (a centre, say); null for the whole site"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -650,6 +651,7 @@
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timeseen" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Last time its page found its piece"/>
         <FIELD NAME="timemissed" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Last time its page did not"/>
+        <FIELD NAME="scope" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="The part of the site where it is seen; null for the whole site"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -668,6 +670,7 @@
         <FIELD NAME="helped" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Times it made it clear"/>
         <FIELD NAME="missed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Times it did not"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="scope" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="The part of the site where it is the help; null for the whole site"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

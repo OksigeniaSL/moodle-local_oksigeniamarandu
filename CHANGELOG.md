@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.80.1 (2026-11-29)
+
+- «No entiendo algo» and the marks of «Sugerencias» skip a title only for screen readers (sr-only, 1×1 px): inside a
+  rounded form it won over the form, and the sheet named the hidden title and not the piece. A piece is now 4 px at
+  least each way.
+
 ## 0.80.0 (2026-11-29)
 
 - Scopes for «Sugerencias» and «No entiendo algo», for a site that several centres share: a tool says the part of

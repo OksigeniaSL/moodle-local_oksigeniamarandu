@@ -930,8 +930,10 @@
     // path, so that the same piece can be found again and the suggestions about it put together. Among the pieces that
     // can be named, the one whose box falls most inside the box of the mark wins, with a quarter at least.
     var PIECES = 'button, label, a[href], input, select, textarea, summary, th, h1, h2, h3, h4, [role="button"], [role="tab"]';
-    // What a person can see: a box, and nothing that the browser skips, such as the content of a closed <details> (Chrome
-    // gives it a box under content-visibility: hidden) or a piece with visibility: hidden.
+    // What a person can see: a box of 4 px at least each way, and nothing that the browser skips, such as the content of a
+    // closed <details> (Chrome gives it a box under content-visibility: hidden) or a piece with visibility: hidden. A title
+    // only for screen readers (sr-only: 1×1 px, clipped) is not seen and cannot be rounded: inside a rounded form it was
+    // wholly within the trace, as the form, and came first.
     function visible(node, box) {
         if (node.checkVisibility) {
             if (!node.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true })) {
@@ -949,7 +951,7 @@
             }
         }
         box = box || node.getBoundingClientRect();
-        return box.width > 0 && box.height > 0;
+        return box.width >= 4 && box.height >= 4;
     }
     function anchors() {
         if (!state || !state.shot || !state.strokes.length) {

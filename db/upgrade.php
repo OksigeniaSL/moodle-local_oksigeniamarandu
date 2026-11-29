@@ -790,6 +790,25 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123103, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123107) {
+        // Up to 0.80.2 there were chatui:You and chatui:you. A checkout of «Language customisation» kept a row for the
+        // first one, and it never removes rows: with MySQL's unique key, that row stopped the second one on every later
+        // checkout. The id is gone (now chatui:youcap), so its rows go too.
+        if ($dbman->table_exists(new xmldb_table('tool_customlang'))) {
+            $sql = "SELECT s.id, s.stringid
+                      FROM {tool_customlang} s
+                      JOIN {tool_customlang_components} c ON c.id = s.componentid
+                     WHERE c.name = :component AND " . $DB->sql_like('s.stringid', ':stringid', false);
+            $rows = $DB->get_records_sql($sql, ['component' => 'local_oksigeniamarandu', 'stringid' => 'chatui:you']);
+            foreach ($rows as $row) {
+                if ($row->stringid === 'chatui:You') {
+                    $DB->delete_records('tool_customlang', ['id' => $row->id]);
+                }
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026123107, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.80.4 (2026-11-29)
+
+- The update removes the rows of `chatui:You` that a checkout of «Language customisation» kept from an earlier
+  version: that page never removes rows, and the old one still clashed with `chatui:you` on MySQL.
+
 ## 0.80.3 (2026-11-29)
 
 - Two strings of the chat had the same name but for a capital letter (`chatui:You` and `chatui:you`). The unique key of

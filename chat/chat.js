@@ -2051,7 +2051,7 @@
                     ico('nollego') + esc(s('notarrived')) + '</span>');
             }
             if (c.assignee) {
-                tags.push('<span class="mrd-etq mrd-quien">' + avAgent(c.assignee, 'mrd-s') + esc(isMine(c) ? s('You') : firstName(c.assignee)) + '</span>');
+                tags.push('<span class="mrd-etq mrd-quien">' + avAgent(c.assignee, 'mrd-s') + esc(isMine(c) ? s('youcap') : firstName(c.assignee)) + '</span>');
             } else if (c.section !== 'resolved' && c.section !== 'later') {
                 tags.push('<span class="mrd-etq mrd-sin">' + esc(s('unassigned')) + '</span>');
             }
@@ -2107,7 +2107,7 @@
             } else if (pv.private) {
                 txt = esc(s('previewnote', pv.text || ''));
             } else if (pv.text && !pv.incoming) {
-                txt = ico('checks') + (pv.author ? esc((pv.author.me ? s('You') : firstName(pv.author)) + ': ') : '') + txt;
+                txt = ico('checks') + (pv.author ? esc((pv.author.me ? s('youcap') : firstName(pv.author)) + ': ') : '') + txt;
             }
             return '<button type="button" class="mrd-conv' + (st.open === c.id ? ' mrd-on' : '') + (c.unread ? ' mrd-nuevo' : '') +
                 (c.failedat ? ' mrd-con-fallo' : '') +
@@ -2592,7 +2592,7 @@
             return '<span class="eq-para">' + ico(b.all ? 'gente' : 'bandeja') + esc(b.all ? s('boardforall') : s('boardfor', joinList(b.teams))) + '</span>';
         }
         function boardHead(b) {
-            return '<div class="eq-aviso-de">' + ico('eq-pin', 'eq-pin') + '<b>' + esc(b.mine ? s('You') : b.author.name) + '</b>' + boardFor(b) +
+            return '<div class="eq-aviso-de">' + ico('eq-pin', 'eq-pin') + '<b>' + esc(b.mine ? s('youcap') : b.author.name) + '</b>' + boardFor(b) +
                 esc(whenPhrase(b.at * 1000)) + '</div>';
         }
         function boardCount(b) {
@@ -2720,10 +2720,10 @@
             });
             var people = seen.map(function (p) {
                 return '<div><span class="eq-cara">' + boardFace(p) + '<span class="eq-ok">' + ico('check') + '</span></span><span><b>' +
-                    esc(p.userid === me.userid ? s('You') : p.name) + '</b><small class="eq-visto-t">' + esc(s('boardseenat', listTime(p.seenat * 1000))) +
+                    esc(p.userid === me.userid ? s('youcap') : p.name) + '</b><small class="eq-visto-t">' + esc(s('boardseenat', listTime(p.seenat * 1000))) +
                     '</small></span></div>';
             }).join('') + missing.map(function (p) {
-                return '<div><span class="eq-cara eq-falta">' + boardFace(p) + '</span><span><b>' + esc(p.userid === me.userid ? s('You') : p.name) +
+                return '<div><span class="eq-cara eq-falta">' + boardFace(p) + '</span><span><b>' + esc(p.userid === me.userid ? s('youcap') : p.name) +
                     '</b><small>' + esc(s('boardyet')) + '</small></span></div>';
             }).join('');
             var h = boardCard(b, { grande: true }) + '<div class="eq-bloque"><h3>' + esc(s('boardwho')) + '</h3><div class="eq-gente">' + people + '</div>';
@@ -2783,7 +2783,7 @@
                 return t.name;
             });
             return '<div class="eq-bloque"><h3>' + esc(s('boardforwhom')) + '</h3><div class="eq-chips">' + chips + '</div></div>' +
-                '<div class="eq-aviso"><div class="eq-aviso-de">' + ico('eq-pin', 'eq-pin') + '<b>' + esc(s('You')) + '</b>' +
+                '<div class="eq-aviso"><div class="eq-aviso-de">' + ico('eq-pin', 'eq-pin') + '<b>' + esc(s('youcap')) + '</b>' +
                 (any ? boardFor({ all: n.all, teams: teamNames }) : '') + '</div>' +
                 '<div class="eq-escribe" contenteditable="true" role="textbox" aria-multiline="true" aria-label="' + esc(s('boardph')) + '" data-ph="' +
                 esc(s('boardph')) + '"></div>' +
@@ -3134,7 +3134,7 @@
             if (l.kind === 'joined' || l.kind === 'left') {
                 return esc(s(l.kind === 'joined' ? 'eqjoined' : 'eqleft', { name: l.firstname || '', team: x.teamname }));
             }
-            var who = me.userid && l.userid === me.userid ? s('You') : x.kind === 'team' ? l.firstname : '';
+            var who = me.userid && l.userid === me.userid ? s('youcap') : x.kind === 'team' ? l.firstname : '';
             return esc((who ? who + ': ' : '') + (l.text || ''));
         }
         function teamItem(x) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.80.3 (2026-11-29)
+
+- Two strings of the chat had the same name but for a capital letter (`chatui:You` and `chatui:you`). The unique key of
+  the language customisation in MySQL does not tell them apart, so «Language customisation» stopped with «Duplicate
+  entry» on any site with MySQL. The one with the capital letter is now `chatui:youcap`.
+
 ## 0.80.2 (2026-11-29)
 
 - The code of «Sugerencias» and «No entiendo algo» without a warning of the code checker, also when copied into a plugin

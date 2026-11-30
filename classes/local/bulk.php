@@ -582,7 +582,7 @@ class bulk {
 
     /**
      * What whoever asked for a send reads of it, the same words wherever it is shown: «Waiting for the approval of Lucía
-     * or David», «Approved by David · it goes now», «Rejected by Lucía: …».
+     * or David», «Approved by David: it goes now», «Rejected by Lucía: …».
      *
      * @param \stdClass $bulk The send.
      * @return string
@@ -900,7 +900,7 @@ class bulk {
     }
 
     /**
-     * Tells whoever asked for a send that it was decided, in the bell: «Approved by David · it goes now», or «Rejected by
+     * Tells whoever asked for a send that it was decided, in the bell: «Approved by David: it goes now», or «Rejected by
      * Lucía: …».
      *
      * @param \stdClass $bulk The send.

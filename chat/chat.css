@@ -685,7 +685,6 @@
     gap: 8px;
     padding: 4px 8px 0;
     font-size: 10.5px;
-    letter-spacing: 0.04em;
     color: var(--tinta-3);
 }
 #mrd-chat .mrd-oks > span {
@@ -1494,7 +1493,6 @@
     margin: 10px 8% 6px;
     background: var(--nota);
     border: 1px solid var(--nota-linea);
-    border-inline-start: 4px solid var(--nota-borde);
     border-radius: 10px;
     padding: 8px 12px 9px;
     color: var(--tinta);
@@ -1623,7 +1621,6 @@
     font-size: 9.5px;
     font-weight: 800;
     color: var(--rojo-texto);
-    letter-spacing: 0.04em;
     position: relative;
 }
 #mrd-chat .mrd-hojita::before {
@@ -3566,8 +3563,6 @@
     font-size: 12px;
     font-weight: 800;
     color: var(--tinta-3);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 #mrd-chat .mrd-nueva-buscar {
     height: 46px;
@@ -3903,11 +3898,9 @@
 }
 #mrd-chat .mrd-inicio h3 {
     margin: 0 0 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
     color: var(--tinta-2);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 /* What waits, on top and in colour, with the one that waits longest and its button. */
 #mrd-chat .mrd-cifra {
@@ -3931,7 +3924,7 @@
 /* The colour is the badge of the figure and its clock; a department over four hours only takes a grey line at its edge:
    when all stands out, nothing does. */
 #mrd-chat .mrd-inicio-dep.mrd-con-pend.mrd-larga {
-    box-shadow: inset 3px 0 0 var(--linea-2);
+    box-shadow: inset 0 0 0 1px var(--linea-2);
 }
 #mrd-chat .mrd-inicio-dep.mrd-inicio-dep-cero {
     color: var(--tinta-3);
@@ -4476,7 +4469,6 @@
     font-size: 11px;
     font-weight: 700;
     color: var(--tinta-3);
-    text-transform: uppercase;
     padding-bottom: 2px;
 }
 #mrd-chat .mrd-rem-dia {
@@ -4984,15 +4976,6 @@
     display: grid;
     gap: 8px;
 }
-#mrd-chat .eq-aviso::before {
-    content: '';
-    position: absolute;
-    inset-block: 12px;
-    inset-inline-start: -1px;
-    width: 4px;
-    border-radius: 0 4px 4px 0;
-    background: var(--eq);
-}
 #mrd-chat .eq-aviso-de {
     display: flex;
     gap: 8px;
@@ -5145,9 +5128,6 @@
 #mrd-chat .eq-tablon .eq-hecho {
     opacity: 0.75;
 }
-#mrd-chat .eq-tablon .eq-hecho::before {
-    background: var(--eq-visto);
-}
 #mrd-chat .eq-plegado {
     display: flex;
     align-items: center;
@@ -5190,10 +5170,8 @@
     gap: 10px;
 }
 #mrd-chat .eq-bloque h3 {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--tinta-2);
 }
 #mrd-chat .eq-gente {
@@ -5484,8 +5462,6 @@
     margin: 2px 8px 4px;
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
     color: var(--tinta-3);
 }
 #mrd-chat .mrd-conv-rel .eq-caras {
@@ -5580,7 +5556,7 @@
     margin-top: 12px;
     padding: 10px 12px;
     border-radius: 12px;
-    border-inline-start: 4px solid var(--baja-filo);
+    border: 1px solid var(--baja-filo);
     background: var(--baja-fondo);
     color: var(--tinta);
     font-size: 13.5px;
@@ -5709,7 +5685,7 @@
 
 /* ---------- A sending that waits for approval ---------- */
 #mrd-chat .gs-envio {
-    border-inline-start: 4px solid var(--acento-boton);
+    border-color: var(--acento-boton);
 }
 #mrd-chat .gs-quien {
     display: flex;
@@ -5916,7 +5892,7 @@
     padding: 10px 12px;
     border-radius: 10px;
     background: var(--hoja-2);
-    border-inline-start: 4px solid var(--tinta);
+    border: 1px solid var(--linea-2);
     font-size: 14px;
 }
 #mrd-chat .gs-aviso b {
@@ -6720,11 +6696,9 @@
     margin-inline-start: 20px;
 }
 #mrd-chat .mrd-avisar .mrd-avisar-no {
+    margin-inline-start: 8px;
     font-weight: 600;
     color: var(--tinta-2);
-}
-#mrd-chat .mrd-avisar-punto {
-    color: var(--tinta-3);
 }
 #mrd-chat .mrd-avisar button:hover {
     background: var(--hoja);
@@ -7208,8 +7182,6 @@
     margin: 0;
     font-size: 12.5px;
     font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--tinta-2);
 }
 #mrd-chat .gs-corto-t .mrd-i {
@@ -7524,15 +7496,6 @@
     color: var(--nollego-tinta);
     font-weight: 800;
 }
-#mrd-chat .mrd-conv.mrd-con-fallo::after {
-    content: "";
-    position: absolute;
-    inset-block: 8px;
-    inset-inline-end: 0;
-    width: 4px;
-    border-radius: 4px 0 0 4px;
-    background: var(--nollego);
-}
 
 /* ---------- Above the conversation: bands that stay in sight while the thread scrolls ---------- */
 #mrd-chat .mrd-bandas {
@@ -7589,8 +7552,7 @@
 /* The last message did not reach them: the band in charcoal, with the number to call. */
 #mrd-chat .mrd-banda-fallo {
     background: var(--nollego-suave);
-    border-color: var(--nollego-linea);
-    border-inline-start: 5px solid var(--nollego);
+    border-color: var(--nollego);
 }
 #mrd-chat .mrd-banda-fallo .mrd-banda-t b {
     color: var(--nollego-texto);
@@ -8470,7 +8432,6 @@
 @keyframes mrd-hoja-sube {
     from {
         opacity: 0;
-        transform: translateY(28px);
     }
 }
 @media (prefers-reduced-motion: reduce) {

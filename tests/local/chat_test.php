@@ -431,7 +431,7 @@ final class chat_test extends \advanced_testcase {
         $user = $this->person('luis@example.com', 'Luis');
         $viewer = new viewer((int)$user->id, 'Luis', ['id' => 2, 'name' => 'Luis Gómez', 'email' => 'luis@example.com',
             'role' => 'agent'], false, [11]);
-        $this->assertSame('Luis · Recibos', message::signature($viewer));
+        $this->assertSame('Luis (Recibos)', message::signature($viewer));
         $exported = message::export(['id' => 5, 'message_type' => 1, 'content' => "*Luis · Recibos*\nLo miramos.",
             'created_at' => 1, 'sender' => ['type' => 'user']], $viewer, [5 => $user->id]);
         $this->assertSame(['Luis · Recibos', 'Lo miramos.', true], [$exported['signature'], $exported['text'],
@@ -629,8 +629,8 @@ final class chat_test extends \advanced_testcase {
         $ana = $this->person('ana@example.com', 'Ana');
         $this->setUser($luis);
         $result = external_api::clean_returnvalue(chat_send::execute_returns(), chat_send::execute(2, 'Lo miramos.'));
-        $this->assertSame("*Luis · Recibos*\nLo miramos.", $this->client->messages[2][1]['content']);
-        $this->assertSame(['Luis · Recibos', 'Lo miramos.'], [$result['message']['signature'], $result['message']['text']]);
+        $this->assertSame("*Luis (Recibos)*\nLo miramos.", $this->client->messages[2][1]['content']);
+        $this->assertSame(['Luis (Recibos)', 'Lo miramos.'], [$result['message']['signature'], $result['message']['text']]);
         $this->assertTrue($result['conversation']['assignee']['me']);
         $this->assertSame('waiting', $result['conversation']['section']);
 
@@ -1161,7 +1161,7 @@ final class chat_test extends \advanced_testcase {
             [$said['marks'], $said['kind'], $said['notes']['staff'], $said['notes']['year']]
         );
         $row = $DB->get_record(mirror::TABLE, ['cwid' => 1]);
-        $this->assertSame(['staff,alumni', 'Profesora de Inglés · class of 2004'], [$row->kind, $row->kindnote]);
+        $this->assertSame(['staff,alumni', 'Profesora de Inglés, class of 2004'], [$row->kind, $row->kindnote]);
         // The face: the one chosen among the marks.
         chat_action::execute(1, 'whois', 0, json_encode(['face' => 'alumni']));
         $this->assertSame('alumni', $file()['kind']);
@@ -1170,7 +1170,7 @@ final class chat_test extends \advanced_testcase {
             return $c['id'] === 1;
         }))[0]['contact'];
         $this->assertSame(
-            ['alumni', ['staff', 'alumni'], 'Profesora de Inglés · class of 2004'],
+            ['alumni', ['staff', 'alumni'], 'Profesora de Inglés, class of 2004'],
             [$one['kind'], $one['marks'], $one['note']]
         );
         // The address book: in the group of each mark.

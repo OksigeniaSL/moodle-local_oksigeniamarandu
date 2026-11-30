@@ -149,7 +149,7 @@ class workcard {
             'key' => self::COMPONENT . '-chat',
             'title' => get_string('chat:work:title', self::COMPONENT),
             'url' => $page->out(false),
-            'status' => implode(' · ', $figures),
+            'status' => implode(', ', $figures),
             'alerts' => $alerts,
             'actions' => [
                 ['label' => get_string('chat:work:actionmine', self::COMPONENT),

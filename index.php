@@ -332,8 +332,8 @@ if (!$fresh) {
         $cols[] = ['i' => $i, 'segments' => $segments,
             'peak' => $i === $peak && $totals[$i] > 0
                 ? ['n' => $totals[$i], 'bottom' => format_float(100 * $totals[$i] / $top, 2, false)] : null,
-            'tip' => $label . ' · ' . $str($totals[$i] === 1 ? 'panel:month:notice_one' : 'panel:month:notice_many', $totals[$i])
-                . (count($monthshown) > 1 ? ' · ' . implode(' · ', $parts) : '')];
+            'tip' => $label . ': ' . $str($totals[$i] === 1 ? 'panel:month:notice_one' : 'panel:month:notice_many', $totals[$i])
+                . (count($monthshown) > 1 ? ' (' . implode(', ', $parts) . ')' : '')];
         $cells = [];
         foreach ($monthshown as $channel) {
             $cells[] = ['v' => $days[$channel][$i] ?? 0];
@@ -414,8 +414,8 @@ if (!$fresh) {
         $review = in_array('whatsapp', $ready, true) && !$item->whatsapp && $notice && !templates::approved($notice)
             && in_array($item->key, notices::enabled('whatsapp'), true);
         $items[] = ['icon' => drawings::svg($item->icon, 26), 'name' => $item->name,
-            'small' => $item->label . (count($shown) > 1 && $sub ? ' · ' . implode(' · ', $sub) : '')
-                . ($review ? ' · ' . $str('panel:bynotice:review') : ''),
+            'small' => $item->label . (count($shown) > 1 && $sub ? ' (' . implode(', ', $sub) . ')' : '')
+                . ($review ? ', ' . $str('panel:bynotice:review') : ''),
             'count' => $item->count, 'bars' => $bars, 'empty' => !$bars];
     }
     $offs = [];

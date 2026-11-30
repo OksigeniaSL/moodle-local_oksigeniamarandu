@@ -198,7 +198,7 @@ class family {
         return [
             'title' => $titles ? get_string('chat:family:titles', 'local_oksigeniamarandu', self::join($titles)) : '',
             'line' => get_string('chat:family:shared', 'local_oksigeniamarandu', count($found)) .
-                ($lines ? ' ' . implode(' · ', $lines) : ''),
+                ($lines ? ' ' . implode(', ', $lines) : ''),
             'verified' => true,
             'children' => array_merge(...array_column($found, 'children')),
             'adults' => array_merge(...array_column($found, 'adults')),

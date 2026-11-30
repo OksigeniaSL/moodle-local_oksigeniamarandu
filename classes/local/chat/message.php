@@ -303,7 +303,7 @@ class message {
         $teams = directory::teams();
         foreach ($viewer->teams as $teamid) {
             if (isset($teams[$teamid])) {
-                return $viewer->firstname . ' · ' . $teams[$teamid]['name'];
+                return $viewer->firstname . ' (' . $teams[$teamid]['name'] . ')';
             }
         }
         return $viewer->firstname;

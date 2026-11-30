@@ -143,7 +143,7 @@
         <ul>
             {{#checks}}<li class="{{#ok}}mrd-luz-ok{{/ok}}{{#bad}}mrd-luz-mal{{/bad}}{{#warn}}mrd-luz-aviso{{/warn}}{{#unknown}}mrd-luz-nose{{/unknown}}"><span class="mrd-luz" aria-hidden="true"></span><b>{{label}}</b> <span>{{note}}</span></li>{{/checks}}
         </ul>
-        <p class="mrd-pie">{{checked}}{{#checkerror}} · {{.}}{{/checkerror}}</p>
+        <p class="mrd-pie">{{checked}}{{#checkerror}}. {{.}}{{/checkerror}}</p>
         {{#cancheck}}<button type="submit" class="mrd-btn mrd-second" name="do" value="check">{{#str}} mail:check:again, local_oksigeniamarandu {{/str}}</button>{{/cancheck}}
     </form>
     {{#cancheck}}

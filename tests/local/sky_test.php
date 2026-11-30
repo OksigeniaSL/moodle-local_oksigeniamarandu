@@ -176,7 +176,7 @@ final class sky_test extends \advanced_testcase {
         $this->assertSame('Full moon', $content['title']);
         $this->assertMatchesRegularExpression('/^It rises in the northeast at 17:2[3-9]\./', $content['lines'][0]);
         $this->assertSame(['phase' => 4], $content['card']['zones']['moon']);
-        $this->assertSame('Full · 100 %', $content['card']['zones']['moon_label']);
+        $this->assertSame('Full, 100 %', $content['card']['zones']['moon_label']);
 
         // The Geminids, seen from both hemispheres; the Perseids, not from the south.
         $this->assertSame(1, sky::prepare(gmmktime(9, 0, 0, 12, 13, 2026))['meteors']);

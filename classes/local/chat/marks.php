@@ -117,7 +117,7 @@ class marks {
                     break;
             }
         }
-        return \core_text::substr(implode(' · ', array_filter($parts, 'strlen')), 0, 255);
+        return \core_text::substr(implode(', ', array_filter($parts, 'strlen')), 0, 255);
     }
 
     /**

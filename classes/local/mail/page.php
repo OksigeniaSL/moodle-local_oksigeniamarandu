@@ -279,7 +279,7 @@ class page {
             ],
             'month' => $month,
             'microsoft' => $mailjet ? self::microsoft($saved === 'microsoft', $action('microsoft'), $now) : false,
-            'today' => $todayline ? get_string('mail:today', self::C, implode(' · ', $todayline))
+            'today' => $todayline ? get_string('mail:today', self::C, implode(', ', $todayline))
                 : get_string('mail:today:none', self::C),
             'recent' => $recent,
             'hasrecent' => !empty($recent),

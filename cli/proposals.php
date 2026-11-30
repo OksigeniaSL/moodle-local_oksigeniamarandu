@@ -107,9 +107,9 @@ if ($options['pending'] || $options['all']) {
         mtrace('No proposals ' . ($options['all'] ? 'yet' : 'waiting') . '.');
     }
     foreach ($list as $one) {
-        mtrace('#' . $one['id'] . ' ' . $one['date'] . ' · ' . $one['who'] . ' · ' . $one['toolname'] .
-            ($one['release'] !== '' ? ' ' . $one['release'] : '') . ($one['screen'] !== '' ? ' · ' . $one['screen'] : '') .
-            ($one['status'] === 'done' ? ' · done' : ''));
+        mtrace('#' . $one['id'] . ' ' . $one['date'] . ', ' . $one['who'] . ', ' . $one['toolname'] .
+            ($one['release'] !== '' ? ' ' . $one['release'] : '') . ($one['screen'] !== '' ? ', ' . $one['screen'] : '') .
+            ($one['status'] === 'done' ? ', done' : ''));
         if ($one['summary'] !== '') {
             mtrace('  ' . $one['summary']);
         }

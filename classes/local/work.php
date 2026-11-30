@@ -255,7 +255,7 @@ class work {
             'key' => self::COMPONENT . '-channel',
             'title' => get_string('work:title', self::COMPONENT),
             'url' => $page->out(false),
-            'status' => self::capital(implode(' · ', $figures)),
+            'status' => self::capital(implode('; ', $figures)),
             'alerts' => $alerts,
             'actions' => $actions,
         ];

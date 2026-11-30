@@ -544,7 +544,7 @@ if ($current) {
         'line' => $feed === '' ? get_string('channel:weather:nofeed', $component)
             : get_string('channel:weather:line', $component, (object)['source' => $host($feed),
                 'level' => get_string('channel:weather:' . strtolower($severity), $component)])
-                . ($areas !== '' ? ' · ' . $areas : ''),
+                . ($areas !== '' ? ', ' . $areas : ''),
         'nofeed' => $feed === '',
         'levels' => $levels,
         'severity' => $severity,
@@ -565,7 +565,7 @@ if ($current) {
                     ? 'channel:place:s' : 'channel:place:n', $component),
                 'lon' => format_float(abs((float)$longitude), 4), 'ew' => get_string((float)$longitude < 0
                     ? 'channel:place:w' : 'channel:place:e', $component),
-            ]) . ($sky ? ' · ' . $sky[0] : '')
+            ]) . ($sky ? ', ' . $sky[0] : '')
             : get_string('channel:sky:noplace', $component),
         'noplace' => !$place,
         'sky' => $sky,
@@ -581,8 +581,8 @@ if ($current) {
     $utmmedium = (string)($config->utmmedium ?? links::DEFAULTS['utmmedium']);
     $shortener = (string)($config->shortener ?? '');
     $linkscard = $folded('links') + [
-        'line' => ($utm ? get_string('channel:links:lineutm', $component, $utmsource . ' · ' . $utmmedium)
-            : get_string('channel:links:linenoutm', $component)) . ' · '
+        'line' => ($utm ? get_string('channel:links:lineutm', $component, $utmsource . ', ' . $utmmedium)
+            : get_string('channel:links:linenoutm', $component)) . '. '
             . ($shortener !== '' ? get_string('channel:links:lineshort', $component, $host($shortener))
             : get_string('channel:links:linenoshort', $component)),
         'utm' => $utm,
@@ -610,7 +610,7 @@ if ($current) {
         $how = get_string($animated && cards::ffmpeg() ? 'channel:cards:howanimated' : 'channel:cards:howstill', $component);
     }
     $cardscard = $folded('cards') + [
-        'line' => $org . ' · ' . $how,
+        'line' => $org . ', ' . $how,
         'colour' => cards::brand(),
         'theme' => $theme ?? cards::DEFAULTCOLOR,
         'own' => $own,

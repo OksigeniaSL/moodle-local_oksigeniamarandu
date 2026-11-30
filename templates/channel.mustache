@@ -108,7 +108,7 @@
         <div class="mrd-head">
             <div>
                 <h3>{{title}} {{#url}}<a href="{{url}}" target="_blank" rel="noopener">{{username}}</a>{{/url}}</h3>
-                <p class="mrd-muted">{{members}}{{#growth}} · {{.}}{{/growth}}</p>
+                <p class="mrd-muted">{{members}}{{#growth}}, {{.}}{{/growth}}</p>
             </div>
             {{#canconfig}}
             <form method="post" action="{{formurl}}">
@@ -126,7 +126,7 @@
         <ul class="mrd-posts">
             {{#review}}
             <li class="mrd-reviewitem">{{#thumb}}<button type="button" class="mrd-thumb" aria-expanded="false" title="{{#str}} channel:review:enlarge, local_oksigeniamarandu {{/str}}"><img src="{{thumb}}" data-full="{{full}}" alt="{{title}}" width="160" height="90"></button>{{/thumb}}
-                <span class="mrd-post"><strong>{{title}}</strong> <small>{{goes}}{{#urgent}} · {{#str}} channel:urgent, local_oksigeniamarandu {{/str}}{{/urgent}}</small></span>
+                <span class="mrd-post"><strong>{{title}}</strong> <small>{{goes}}{{#urgent}}, {{#str}} channel:urgent, local_oksigeniamarandu {{/str}}{{/urgent}}</small></span>
                 <form method="post" action="{{formurl}}">
                     <input type="hidden" name="sesskey" value="{{sesskey}}">
                     <input type="hidden" name="post" value="{{id}}">
@@ -139,7 +139,7 @@
         {{/review.0}}
         {{#ready.0}}
         <h3>{{#str}} channel:next, local_oksigeniamarandu {{/str}}</h3>
-        <ul class="mrd-posts">{{#ready}}<li><span class="mrd-post"><strong>{{title}}</strong> <small>{{kind}} · {{when}}</small></span>
+        <ul class="mrd-posts">{{#ready}}<li><span class="mrd-post"><strong>{{title}}</strong> <small>{{kind}}, {{when}}</small></span>
             <details class="mrd-retirar"><summary>{{#str}} channel:next:remove, local_oksigeniamarandu {{/str}}</summary>
                 <form method="post" action="{{formurl}}">
                     <input type="hidden" name="sesskey" value="{{sesskey}}">
@@ -151,11 +151,11 @@
         {{/ready.0}}
         {{#published.0}}
         <h3 id="mrd-published">{{#str}} channel:published, local_oksigeniamarandu {{/str}}</h3>
-        <ul class="mrd-posts">{{#published}}<li><span class="mrd-post"><strong>{{title}}</strong> <small>{{kind}} · {{when}}{{#clicks}} · {{.}}{{/clicks}}</small></span>{{#whatsapp}}<a class="mrd-wamark{{#waiting}} mrd-wamark-falta{{/waiting}}" href="{{url}}">{{label}}{{#clicks}} · {{.}}{{/clicks}}</a>{{/whatsapp}}</li>{{/published}}</ul>
+        <ul class="mrd-posts">{{#published}}<li><span class="mrd-post"><strong>{{title}}</strong> <small>{{kind}}, {{when}}{{#clicks}}, {{.}}{{/clicks}}</small></span>{{#whatsapp}}<a class="mrd-wamark{{#waiting}} mrd-wamark-falta{{/waiting}}" href="{{url}}">{{label}}{{#clicks}}, {{.}}{{/clicks}}</a>{{/whatsapp}}</li>{{/published}}</ul>
         {{/published.0}}
         {{#failed.0}}
         <h3 id="mrd-failed">{{#str}} channel:failed, local_oksigeniamarandu {{/str}}</h3>
-        <ul class="mrd-posts">{{#failed}}<li><span class="mrd-post"><strong>{{title}}</strong> <small>{{kind}} · {{error}}</small></span></li>{{/failed}}</ul>
+        <ul class="mrd-posts">{{#failed}}<li><span class="mrd-post"><strong>{{title}}</strong> <small>{{kind}}: {{error}}</small></span></li>{{/failed}}</ul>
         {{/failed.0}}
         {{#empty}}<p class="mrd-muted">{{#str}} channel:empty, local_oksigeniamarandu {{/str}}</p>{{/empty}}
 

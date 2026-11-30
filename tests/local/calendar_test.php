@@ -149,10 +149,10 @@ final class calendar_test extends \advanced_testcase {
         $monday = $this->time_of('2026-11-02 00:00');
         $events = calendar::events($monday, $monday + WEEKSECS);
         $this->assertSame([
-            'Monday 2 · No lectivo',
-            'From Wednesday 4 to Friday 6 · Semana de la ciencia',
-            'Wednesday 4, 17:00 · Reunión de familias, aula 3',
-            'Thursday 5, 10:00 · Infantil - Navidad en familia',
+            'Monday 2: No lectivo',
+            'From Wednesday 4 to Friday 6: Semana de la ciencia',
+            'Wednesday 4, 17:00: Reunión de familias, aula 3',
+            'Thursday 5, 10:00: Infantil - Navidad en familia',
         ], calendar::week($events, $monday));
     }
 

@@ -50,10 +50,10 @@
         <p class="mrd-saved" role="status" data-saved{{^saved}} hidden{{/saved}}>{{saved}}</p>
         {{#none}}<p>{{#str}} wizard:notices:none, local_oksigeniamarandu {{/str}}</p>{{/none}}
         {{^none}}
-        <div class="mrd-cols-head" style="--chs:{{chs}}" aria-hidden="true"><span></span>{{#heads}}<span>{{{icon}}}{{name}}<small>· {{note}}</small></span>{{/heads}}</div>
+        <div class="mrd-cols-head" style="--chs:{{chs}}" aria-hidden="true"><span></span>{{#heads}}<span>{{{icon}}}{{name}}<small>({{note}})</small></span>{{/heads}}</div>
         {{#groups}}
         <section class="mrd-group">
-            <h2><span class="mrd-nicon">{{{icon}}}</span>{{title}}{{#name}} <small>· {{name}}</small>{{/name}}</h2>
+            <h2><span class="mrd-nicon">{{{icon}}}</span>{{title}}{{#name}} <small>({{name}})</small>{{/name}}</h2>
             <ul>
                 {{#rows}}
                 <li class="mrd-nrow" style="--chs:{{chs}}"><span class="t"><b>{{name}}</b><span>{{desc}}</span></span>

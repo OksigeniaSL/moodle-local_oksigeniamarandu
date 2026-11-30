@@ -809,6 +809,15 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123107, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123111) {
+        // The lines of the marks of a contact, as the lists show them, go with a comma now instead of a middle dot.
+        $columns = $DB->get_columns('local_oksigeniamarandu_conv');
+        if (isset($columns['kindnote'])) {
+            $DB->replace_all_text('local_oksigeniamarandu_conv', $columns['kindnote'], ' · ', ', ');
+        }
+        upgrade_plugin_savepoint(true, 2026123111, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

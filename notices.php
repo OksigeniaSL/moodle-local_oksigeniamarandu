@@ -68,10 +68,10 @@ $total = function () use ($all, $channels, $monthly, $money, $component): string
     }
     $text = get_string(count($on) === 1 ? 'notices:total_one' : 'notices:total', $component, count($on));
     if (in_array('whatsapp', $channels, true)) {
-        $text .= ' · ' . get_string('notices:total_wa', $component, $money($cost));
+        $text .= ', ' . get_string('notices:total_wa', $component, $money($cost));
     }
     if (in_array('telegram', $channels, true)) {
-        $text .= ' · ' . get_string('notices:total_tg', $component);
+        $text .= ', ' . get_string('notices:total_tg', $component);
     }
     return $text . '.';
 };

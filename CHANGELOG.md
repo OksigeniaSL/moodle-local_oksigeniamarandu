@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.81.0 (2026-11-30)
+
+- No tells of a made-by-AI look on any screen: no middle dots between data (a comma, a colon or brackets, as the
+  sentence asks), no small labels in spaced capitals, no thick stripe of colour on one side of a box (a thin border all
+  around, or none where its background already tells it apart) and the sheet of the 24 hours fades in instead of rising.
+  The signature of someone without their own is «Luis (Recibos)»; the messages sent before keep theirs and are read as
+  always. The lines of the marks of a contact already kept are rewritten on update. The seal of the wizard keeps its
+  capitals: it is a rubber stamp.
+
 ## 0.80.7 (2026-11-30)
 
 - «Sugerencias» and «No entiendo algo» without the last two tells of a made-by-AI look in their code: the help of a

@@ -648,13 +648,13 @@ class sky {
     }
 
     /**
-     * The name of a phase of the Moon and how much of it is lit: «Creciente · 62 %».
+     * The name of a phase of the Moon and how much of it is lit: «Creciente, 62 %».
      *
      * @param array $moon As moon_phase() gives it.
      * @return string
      */
     private static function moon_label(array $moon): string {
-        return get_string('sky:moon' . $moon['phase'], self::COMPONENT) . ' · ' . $moon['lit'] . ' %';
+        return get_string('sky:moon' . $moon['phase'], self::COMPONENT) . ', ' . $moon['lit'] . ' %';
     }
 
     /**

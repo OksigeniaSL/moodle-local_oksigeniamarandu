@@ -148,12 +148,12 @@ class calendar {
             $back = self::day_name($day->back, 'channel:cal:dateformat', false);
             $counts['dayoff'] += (int)(bool)channel::post(self::COMPONENT, self::DAYOFF, [
                 'title' => get_string('channel:cal:dayofftitle', self::COMPONENT),
-                'text' => [implode(' · ', $day->names), get_string('channel:cal:back', self::COMPONENT, $back)],
+                'text' => [implode(', ', $day->names), get_string('channel:cal:back', self::COMPONENT, $back)],
                 'card' => ['type' => 'no_class', 'zones' => [
                     'kicker' => self::day_name(self::ymd($day->eve), 'channel:cal:dateformat'),
                     'title' => get_string('channel:cal:dayofftitle', self::COMPONENT),
                     'back' => get_string('channel:cal:backcard', self::COMPONENT, $back),
-                    'detail' => implode(' · ', $day->names),
+                    'detail' => implode(', ', $day->names),
                 ]],
             ], $day->eve, false, self::DAYOFF . '-' . str_replace('-', '', $ymd), $day->start, $now);
         }
@@ -382,7 +382,7 @@ class calendar {
                     $when .= ', ' . self::date($event->start)->format('H:i');
                 }
             }
-            $lines[] = self::capital($when) . ' · ' . $event->name;
+            $lines[] = self::capital($when) . ': ' . $event->name;
         }
         return $lines;
     }

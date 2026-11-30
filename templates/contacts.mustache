@@ -37,7 +37,7 @@
 
     Example context (json):
     {
-        "lede": "212 active · 9 pending · 6 opted out", "count": "227 numbers", "done": "",
+        "lede": "212 active, 9 pending, 6 opted out", "count": "227 numbers", "done": "",
         "action": "#", "q": "", "status": "", "channel": "",
         "filters": [{"url": "#", "label": "All", "count": 227, "current": true}],
         "hasany": true, "hasrows": true,
@@ -83,7 +83,7 @@
             <tr class="mrd-row" id="mrd-{{id}}">
                 <td class="num">{{phone}}</td>
                 <td class="nm">{{#name}}{{name}}{{/name}}{{^name}}<span class="none">{{#str}} list:noname, local_oksigeniamarandu {{/str}}</span>{{/name}}</td>
-                <td class="who">{{#who}}{{who}}{{#kind}}<small><i class="dot">· </i>{{kind}}</small>{{/kind}}{{/who}}{{^who}}<span class="none">{{#str}} list:unlinked, local_oksigeniamarandu {{/str}}</span>{{/who}}</td>
+                <td class="who">{{#who}}{{who}}{{#kind}}<small><i class="dot">, </i>{{kind}}</small>{{/kind}}{{/who}}{{^who}}<span class="none">{{#str}} list:unlinked, local_oksigeniamarandu {{/str}}</span>{{/who}}</td>
                 <td class="st"><span class="mrd-chip {{status}}">{{chip}}</span></td>
                 <td class="since">{{since}}<small>{{how}}</small></td>
                 <td class="act">{{#canout}}{{^ask}}<a class="btn mrd-btn second small" href="{{askurl}}">{{#str}} list:optout, local_oksigeniamarandu {{/str}}</a>{{/ask}}{{/canout}}</td>

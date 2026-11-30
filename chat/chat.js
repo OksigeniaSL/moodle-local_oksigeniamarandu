@@ -1135,10 +1135,10 @@
             })) {
                 var words = marks.map(function (m) {
                     return s('mark' + m);
-                }).join(' · ');
-                h = '<b class="mrd-tipo-t">' + esc(words) + '</b>' + (contact.note ? ' · ' + esc(contact.note) : '') + (h ? ' · ' + h : '');
+                }).join(', ');
+                h = '<b class="mrd-tipo-t">' + esc(words) + '</b>' + (contact.note ? ', ' + esc(contact.note) : '') + (h ? ', ' + h : '');
             } else if (KIND_LABEL[contact.kind]) {
-                h = '<b class="mrd-tipo-t">' + esc(s(KIND_LABEL[contact.kind])) + '</b>' + (h ? ' · ' + h : '');
+                h = '<b class="mrd-tipo-t">' + esc(s(KIND_LABEL[contact.kind])) + '</b>' + (h ? ', ' + h : '');
             }
             if (!h) {
                 h = esc(fmtPhone(contact.phone));
@@ -1438,11 +1438,10 @@
                 }
             });
         }
-        // The same words on every screen: «¿Te avisamos cuando te escriban? Sí · Ahora no».
+        // The same words on every screen: «¿Te avisamos cuando te escriban?», with «Sí» and «Ahora no».
         function offerHtml() {
             return '<div class="mrd-avisar">' + ico('campana') + '<span class="mrd-avisar-t">' + esc(s('desktopoffer')) + '</span>' +
                 '<button type="button" class="mrd-avisar-si" data-a="desktopon">' + esc(s('desktopyes')) + '</button>' +
-                '<span class="mrd-avisar-punto" aria-hidden="true">·</span>' +
                 '<button type="button" class="mrd-avisar-no" data-a="desktopno">' + esc(s('desktopnotnow')) + '</button></div>';
         }
         function popNotices() {
@@ -1646,7 +1645,7 @@
             if (brand.logo) {
                 return '<img class="mrd-logo" src="' + esc(brand.logo) + '" alt="">';
             }
-            return '<span class="mrd-inicial" aria-hidden="true">' + esc(brand.initial || cap(brand.name || '').charAt(0) || '·') + '</span>';
+            return '<span class="mrd-inicial" aria-hidden="true">' + esc(brand.initial || cap(brand.name || '').charAt(0) || '') + '</span>';
         }
         /* What waits, seen from afar: a solid badge with the figure, amber, and red when the one that waits longest has
            waited four hours of the team, as its clock. */
@@ -1672,7 +1671,7 @@
             var on = st.inbox === key, pend = pendClass(n, [key]);
             return '<button type="button" class="mrd-bandeja' + (on ? ' mrd-on' : '') + (strong ? ' mrd-fuerte' : '') + (n ? '' : ' mrd-vacia') +
                 (pend ? ' mrd-con-pend' + (pend.indexOf('mrd-larga') >= 0 ? ' mrd-con-larga' : '') : '') +
-                '" data-a="inbox" data-v="' + esc(key) + '" title="' + esc(name + ': ' + lines.concat(shut ? [shut] : []).join(' · ')) + '"' +
+                '" data-a="inbox" data-v="' + esc(key) + '" title="' + esc(name + ': ' + lines.concat(shut ? [shut] : []).join(', ')) + '"' +
                 (on ? ' aria-current="true"' : '') + '>' + ico(icon) + '<span class="mrd-t">' + esc(name) +
                 lines.map(function (l) {
                     return '<small>' + esc(l) + '</small>';
@@ -1977,7 +1976,8 @@
             if (t && t.internal) {
                 parts.push(s('teaminternal'));
             }
-            return parts.join(' · ');
+            // A semicolon: the people of a department already go with commas.
+            return parts.join('; ');
         }
         // On a phone, «Equipo» is one tab with its two halves, «Mensajes | Tablón»; on a computer each has its own tray.
         function zoneSig() {
@@ -2119,10 +2119,10 @@
             if (opts.later && c.remind) {
                 // When it comes back, and what for.
                 txt = ico('campana') + '<b class="mrd-hallado-cuando">' + esc(s('remline', whenPhrase(c.remind.at * 1000))) + '</b>' +
-                    (c.remind.reason ? ' · ' + esc(c.remind.reason) : '');
+                    (c.remind.reason ? ', ' + esc(c.remind.reason) : '');
             } else if (hit) {
                 // Where the search found the words: the sentence, and when it was said.
-                txt = ico(hit.note ? 'nota' : 'mensaje') + '<b class="mrd-hallado-cuando">' + esc(listTime(hit.at * 1000)) + '</b> · ' +
+                txt = ico(hit.note ? 'nota' : 'mensaje') + '<b class="mrd-hallado-cuando">' + esc(listTime(hit.at * 1000)) + '</b>, ' +
                     '<span class="mrd-hallado">' + markWords(hit.text, st.search) + '</span>';
             } else if (pv.private) {
                 txt = esc(s('previewnote', pv.text || ''));
@@ -2642,7 +2642,7 @@
                 foot = seenBtn + boardCount(b);
             } else if (b.mine) {
                 var miss = boardMissing(b);
-                foot = boardCount(b) + (miss ? '<span class="eq-cuantos">· ' + esc(miss) + '</span>' : '');
+                foot = boardCount(b) + (miss ? '<span class="eq-cuantos">, ' + esc(miss) + '</span>' : '');
             } else {
                 foot = '<span class="eq-visto-ya">' + ico('check') + esc(s('boardseenbyyou')) + '</span>' + boardCount(b);
             }
@@ -3354,7 +3354,7 @@
                 var who = m.author || {};
                 var line = m.kind === 'joined' && isMe(who) ? s('eqjoinedyou', c.teamname) : s(m.kind === 'joined' ? 'eqjoined' : 'eqleft', { name: who.name || '',
                     team: c.teamname });
-                return '<div class="eq-sistema"' + id + '>' + ico('yo') + '<span>' + esc(line) + (time ? ' · ' + esc(time) : '') + '</span></div>';
+                return '<div class="eq-sistema"' + id + '>' + ico('yo') + '<span>' + esc(line) + (time ? ', ' + esc(time) : '') + '</span></div>';
             }
             var mine = m.mine || m.pending || m.failed;
             var body = (m.kind === 'conv' && m.conv ? cardHtml(m.conv, true) : '') + (m.text ? '<p>' + textHtml(m.text, false) + '</p>' : '');
@@ -3388,7 +3388,7 @@
                 line: card.line || '', rings: card.rings || [] };
             var status = card.status === 'resolved' ? s('eqcardresolved') : card.status === 'snoozed' ? s('eqcardlater') : card.status ? s('eqcardopen') : '';
             var inner = avContact(ct) + '<span class="eq-ref-t"><b>' + esc(card.name || ct.name || fmtPhone(ct.phone)) + '</b><small>' +
-                esc([ct.line, card.teamname, status].filter(Boolean).join(' · ')) + '</small></span>';
+                esc([ct.line, card.teamname, status].filter(Boolean).join(', ')) + '</small></span>';
             return live ? '<button type="button" class="eq-ref" data-a="eqconv" data-v="' + esc(card.cwid) + '">' + inner + '<span class="mrd-abrir">' + esc(s('open')) +
                 '</span></button>' : '<div class="eq-ref">' + inner + '</div>';
         }
@@ -3457,7 +3457,7 @@
                 var status = c.section === 'resolved' ? s('eqcardresolved') : c.section === 'later' ? s('eqcardlater') : s('eqcardopen');
                 return '<button type="button" role="option" class="mrd-pop-fila' + (i === 0 && q ? ' mrd-on' : '') + '" data-a="eqcard" data-v="' + c.id +
                     '" aria-selected="' + (i === 0 && !!q) + '">' + avContact(ct, 'mrd-m') + '<span><b>' + (q ? markWords(name, q) : esc(name)) + '</b><small>' +
-                    esc([ct.line, c.teamid ? teamName(c.teamid) : '', status].filter(Boolean).join(' · ')) + '</small></span></button>';
+                    esc([ct.line, c.teamid ? teamName(c.teamid) : '', status].filter(Boolean).join(', ')) + '</small></span></button>';
             }).join('');
         }
         var passT = 0;
@@ -3884,7 +3884,7 @@
             // Who receives it and who does not, one channel per row: what it costs and what each one costs.
             var h = '<div class="gs-hoja gs-envio">' +
                 '<p class="gs-quien">' + gsFace(b.askerid, b.askedby) + '<span>' + esc(s('gsasked')) + ' <b>' + esc(b.askedby) + '</b>' +
-                (b.plugin ? ' · ' + esc(b.plugin) : '') + ' · ' + esc(gsAgo(b.asked * 1000)) + '</span></p>' +
+                (b.plugin ? ', ' + esc(b.plugin) : '') + ', ' + esc(gsAgo(b.asked * 1000)) + '</span></p>' +
                 '<h4>' + esc(b.label) + '</h4>' +
                 (quote ? '<p class="gs-cita">«' + esc(short) + '»' + (quote.length > 120 ? ' <button type="button" class="mrd-enlace" data-a="gsver" data-v="' +
                     b.id + '">' + esc(s(open ? 'gsless' : 'gsseemsg')) + '</button>' : '') + '</p>' : '') +
@@ -3944,7 +3944,7 @@
             }
             var at = b.decided * 1000;
             return '<div' + (recent ? ' class="gs-recien"' : '') + '><span class="' + (yes ? 'gs-si' : 'gs-no') + '">' + ico(yes ? 'check' : 'gs-x') +
-                '</span><span><b>' + esc(who) + '</b> · ' + parts.join(' · ') + '</span><small>' +
+                '</span><span><b>' + esc(who) + '</b>, ' + parts.join(', ') + '</span><small>' +
                 esc(dayKey(at) === dayKey(nowMs()) ? s('gstoday', fmtTime(at)) : listTime(at)) + '</small></div>';
         }
         /* The month, short, next to what is being approved: what has gone, what this send would add (striped, as it is not
@@ -4114,7 +4114,7 @@
                 // Plain replies are free up to a thousand a month by number (Meta, since October 2026); past them, their cost.
                 var c = cat[k] || { count: 0, cost: 0 }, free = k === 'service' && !(c.cost > 0);
                 return '<div><i style="background:var(--cat-' + (free ? 'srv' : GS_CAT[k]) + ')"></i><span>' + esc(s('cat' + k)) +
-                    (free ? ' <small>· ' + esc(s('gsfreelow')) + '</small>' : '') + '</span><span class="gs-n">' + esc(free ? String(c.count) : s('gsmessages', c.count)) + '</span><span class="gs-e">' +
+                    (free ? ' <small>(' + esc(s('gsfreelow')) + ')</small>' : '') + '</span><span class="gs-n">' + esc(free ? String(c.count) : s('gsmessages', c.count)) + '</span><span class="gs-e">' +
                     esc(free ? s('gsfree') : gsMoney(c.cost, cur)) + '</span></div>';
             }).join('') + '</div>';
             h += '<p class="gs-nota">' + esc(s('gsnote')) + '</p>';
@@ -4313,13 +4313,13 @@
                 var now = BYTEAM && r.id ? teamState(r.id) : null;
                 return '<button type="button" class="mrd-inicio-dep' + (first ? (long ? ' mrd-con-pend mrd-larga' : ' mrd-con-pend') : ' mrd-inicio-dep-cero') +
                     '" data-a="inbox" data-v="' + (r.id ? 'team:' + r.id : 'noteam') + '" aria-label="' +
-                    esc(s('hometeamopen', { team: r.id ? teamName(r.id) : s('noteam'), n: r.list.length }) + (now ? ' · ' + now.text : '')) + '">' +
+                    esc(s('hometeamopen', { team: r.id ? teamName(r.id) : s('noteam'), n: r.list.length }) + (now ? ', ' + now.text : '')) + '">' +
                     '<span class="mrd-inicio-dep-n">' + esc(r.id ? teamName(r.id) : s('noteam')) +
                     (now ? '<small class="mrd-inicio-dep-h' + (now.open ? '' : ' mrd-cerrado') + '">' + (now.open ? '' : ico('luna')) + esc(now.text) +
                         '</small>' : '') + '</span>' +
                     '<span class="mrd-inicio-dep-c">' + (first ? '<span class="mrd-cifra' + (long ? ' mrd-larga' : '') + '">' + r.list.length + '</span>' : unknownSince() === null ? '0' : '—') +
                     '</span>' + (first ? '<span class="mrd-inicio-espera ' + waitTier(first) + '">' + ico('reloj') + esc(waitText(first)) + '</span>' : '<span></span>') +
-                    '<span class="mrd-inicio-dep-q">' + esc(r.people.join(' · ')) + '</span>' + ico('der', 'mrd-inicio-dep-ir') + '</button>';
+                    '<span class="mrd-inicio-dep-q">' + esc(r.people.join(', ')) + '</span>' + ico('der', 'mrd-inicio-dep-ir') + '</button>';
             }).join('');
             return h + '</div>';
         }
@@ -4472,7 +4472,7 @@
             }
             if (READONLY) {
                 return '<div class="mrd-banda mrd-banda-lleva mrd-banda-quieta">' + avAgent(who, 'mrd-s') +
-                    '<span class="mrd-banda-t">' + esc(s('heldquiet', first)) + ' · ' + esc(where) + '</span>' +
+                    '<span class="mrd-banda-t">' + esc(s('heldquiet', first)) + ', ' + esc(where) + '</span>' +
                     (see ? '<div class="mrd-banda-b">' + see + '</div>' : '') + '</div>';
             }
             var when = x.at ? '<small>' + esc(listTime(x.at * 1000)) + '</small>' : '';
@@ -4965,7 +4965,7 @@
                 '<p class="mrd-prog-cab">' + ico(held ? 'alerta' : 'prog') + '<b>' + esc(head) + '</b></p>' +
                 (x.approved ? '<p class="mrd-prog-plantilla">' + esc(x.title || s('schedapproved')) + '</p>' : '') +
                 '<p class="mrd-prog-t">' + esc(x.text) + '</p><p class="mrd-prog-de">' + esc(name) +
-                (held ? ' · ' + esc(s('schedwas', whenPhrase(x.at * 1000))) : '') + '</p>' + acts + '</li>';
+                (held ? ', ' + esc(s('schedwas', whenPhrase(x.at * 1000))) : '') + '</p>' + acts + '</li>';
         }
         // What waits is always the last thing of the thread, also when a message comes or goes out.
         function scheduledLast(hilo) {
@@ -5201,7 +5201,7 @@
                 var ext = (/\.([a-z0-9]{1,4})(?:$|\?)/i.exec(name || url) || [])[1] || '';
                 return '<a class="mrd-doc" href="' + esc(url) + '"' + (cfg.inapp ? '' : ' target="_blank" rel="noopener"') + '>' +
                     '<span class="mrd-hojita">' + esc(ext.toUpperCase().slice(0, 4)) + '</span><span class="mrd-doc-t"><b>' + esc(name || s('file')) +
-                    '</b><small>' + esc([ext.toUpperCase(), fileSize(a.size, LANG)].filter(Boolean).join(' · ')) + '</small></span>' +
+                    '</b><small>' + esc([ext.toUpperCase(), fileSize(a.size, LANG)].filter(Boolean).join(', ')) + '</small></span>' +
                     '<span class="mrd-abrir">' + esc(s('open')) + '</span></a>';
             }).join('');
         }
@@ -5225,7 +5225,7 @@
             var time = at ? fmtTime(at) : '';
             var id = ' data-id="' + esc(m.id) + '"';
             if (m.kind === 'activity') {
-                return '<div class="mrd-sistema"' + id + '>' + ico('flecha') + '<span>' + esc(m.text) + (time ? ' · ' + esc(time) : '') + '</span></div>';
+                return '<div class="mrd-sistema"' + id + '>' + ico('flecha') + '<span>' + esc(m.text) + (time ? ', ' + esc(time) : '') + '</span></div>';
             }
             if (m.kind === 'note' && m.call) {
                 return callLineHtml(m, time);
@@ -5233,7 +5233,7 @@
             if (m.kind === 'note') {
                 var who = m.author && m.author.me ? me.firstname || firstName(m.author) : firstName(m.author);
                 return '<div class="mrd-nota' + (m.pending ? ' mrd-pendiente' : '') + '"' + id + '><div class="mrd-de">' + ico('nota') +
-                    esc(s('internalnote', who || '')) + ' <span>· ' + esc(s('notehidden')) + (time ? ' · ' + esc(time) : '') + '</span></div>' +
+                    esc(s('internalnote', who || '')) + ' <span>(' + esc(s('notehidden')) + (time ? ', ' + esc(time) : '') + ')</span></div>' +
                     attachmentsHtml(m) + (m.text ? '<p>' + textHtml(m.text, true) + '</p>' : '') + failHtml(m) + '</div>';
             }
             var body = attachmentsHtml(m) + (m.text ? '<p>' + textHtml(m.text, false) + '</p>' : '');
@@ -5250,7 +5250,7 @@
                 var sig = m.signature || (m.author && m.author.name) || '';
                 if (m.template) {
                     cls += ' mrd-plantilla';
-                    de = '<div class="mrd-de">' + ico('mensaje') + esc(sig ? sig + ' · ' + s('approved') : cap(s('approved'))) + '</div>';
+                    de = '<div class="mrd-de">' + ico('mensaje') + esc(sig ? sig + ', ' + s('approved') : cap(s('approved'))) + '</div>';
                 } else {
                     de = sig ? '<div class="mrd-de">' + esc(sig) + '</div>' : '';
                 }
@@ -5558,7 +5558,7 @@
                 return;
             }
             var title = (st.readby || []).map(function (r) {
-                return r.name + (r.at ? ' · ' + whenPhrase(r.at * 1000) : '');
+                return r.name + (r.at ? ', ' + whenPhrase(r.at * 1000) : '');
             }).join('\n');
             fams[fams.length - 1].insertAdjacentHTML('afterend', '<div class="mrd-leidopor" title="' + esc(title) + '">' +
                 esc(names.length === 1 ? s('readby1', names[0]) : s('readbyn', joinList(names))) + '</div>');
@@ -6028,7 +6028,7 @@
                 }), 'tpl', c, held) : '') + free.map(function (i) {
                     var t = tpls[i];
                     return '<button type="button" class="mrd-libre" data-a="tpl" data-v="' + i + '"' + (held ? ' disabled' : '') + '>' + ico('lapiz') + '<span>' +
-                        esc(order.length ? s('freenone') : '') + ' <b>' + esc(s('freewrite')) + (showLang ? ' · ' + esc(t.language) : '') + '</b></span>' +
+                        esc(order.length ? s('freenone') : '') + ' <b>' + esc(s('freewrite')) + (showLang ? ', ' + esc(t.language) : '') + '</b></span>' +
                         catPill(t) + '</button>';
                 }).join('');
             } else {
@@ -6534,7 +6534,7 @@
             if (kind === 'both') {
                 o = origin('casa', s('kindfamily')) + origin('puerta', s('kindboth'));
             } else if (marks.length && !(marks.length === 1 && marks[0] === 'family' && f.familyfile)) {
-                // Every mark, with its icon: «Personal · Antiguo alumno · Familia».
+                // Every mark, with its icon: «Personal, Antiguo alumno, Familia».
                 o = marks.map(function (m) {
                     var op = QF.filter(function (x) {
                         return x[0] === m;
@@ -6604,7 +6604,7 @@
             if (label && group && fold(group).indexOf(fold(label)) >= 0) {
                 return group;
             }
-            return [label, group].filter(Boolean).join(' · ');
+            return [label, group].filter(Boolean).join(', ');
         }
         function childrenHtml(f) {
             var kids = (f.children || []).filter(function (k) {
@@ -6648,7 +6648,7 @@
             return '<div class="mrd-seccion"><h4>' + esc(quiet ? s('familyadults') : s('whowrites')) + '</h4>' + f.contacts.map(function (k) {
                 // A student of age says so beside their name, in one line («En el centro» says they are a student); the
                 // rest, who they are and their number.
-                var line = [k.student ? '' : k.role, fmtPhone(k.phone)].filter(Boolean).join(' · ');
+                var line = [k.student ? '' : k.role, fmtPhone(k.phone)].filter(Boolean).join(', ');
                 return '<div class="mrd-contacto' + (k.student ? ' mrd-contacto-alumno' : '') + '">' +
                     '<span class="mrd-av mrd-m mrd-con-bicho" aria-hidden="true">' + bicho(digits(k.phone) || k.name) +
                     '</span><span><b>' +
@@ -6667,7 +6667,7 @@
             }
             return '<div class="mrd-seccion"><h4>' + esc(s('otherconvs')) + '</h4>' + list.map(function (x) {
                 var o = conv(x.id), when = x.at ? listTime(x.at * 1000) : '';
-                var head = [o ? teamName(o.teamid) : '', x.status === 'resolved' ? s('convresolved') : s('convopen'), when].filter(Boolean).join(' · ');
+                var head = [o ? teamName(o.teamid) : '', x.status === 'resolved' ? s('convresolved') : s('convopen'), when].filter(Boolean).join(', ');
                 return '<button type="button" class="mrd-antes" data-a="otherconv" data-v="' + x.id + '"><span class="mrd-dep-t">' + esc(head) + '</span><b>' +
                     esc(x.preview || '') + '</b>' + (o && o.assignee ? '<small>' + esc(s('takenby', firstName(o.assignee))) + '</small>' : '') + '</button>';
             }).join('') + '</div>';
@@ -6709,7 +6709,7 @@
                 return qfLine(f, key);
             }).join('');
         }
-        // The lines of the marks, as the lists show them: «profesora de Inglés · promoción de 2004».
+        // The lines of the marks, as the lists show them: «profesora de Inglés, promoción de 2004».
         function qfNoteLine(f) {
             var n = f.notes || {};
             return (f.marks || []).map(function (m) {
@@ -6723,7 +6723,7 @@
                     return n.year ? s('qfyear', n.year) : '';
                 }
                 return m === 'other' ? n.other || '' : '';
-            }).filter(Boolean).join(' · ');
+            }).filter(Boolean).join(', ');
         }
         function qfRings(f) {
             return (f.children || []).filter(function (ch) {
@@ -7563,7 +7563,7 @@
             }
             hilo.insertAdjacentHTML('beforeend', '<div class="mrd-sistema mrd-sistema-local mrd-con-deshacer">' + ico(u.kind === 'team' ? 'flecha' : 'check') +
                 '<span>' + esc(u.kind === 'team' ? s('passedline', { who: me.firstname || firstName(me), from: teamName(u.from), to: teamName(u.to) })
-                : s('resolvedline', me.firstname || firstName(me))) + ' · ' + esc(fmtTime(u.at)) + '</span>' + btn + '</div>');
+                : s('resolvedline', me.firstname || firstName(me))) + ', ' + esc(fmtTime(u.at)) + '</span>' + btn + '</div>');
             scheduledLast(hilo);
         }
 
@@ -7580,7 +7580,7 @@
                 return '';
             }
             var kb = f.size < 1024 * 1024 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB';
-            return '<div class="mrd-elegido">' + ico('clip') + '<span>' + esc(f.name) + ' · ' + esc(kb) + '</span>' +
+            return '<div class="mrd-elegido">' + ico('clip') + '<span>' + esc(f.name) + ', ' + esc(kb) + '</span>' +
                 '<button type="button" class="mrd-enlace" data-a="unattach" aria-label="' + esc(s('removefile')) + '">' + ico('cerrar') + '</button></div>';
         }
         function send() {
@@ -8113,7 +8113,7 @@
                     : t.action === 'permission' ? s('trailpermission') : t.action === 'optout' ? (t.scope === 'all' ? s('trailoutall') : s('trailoutscope', t.name))
                     : t.source === 'wrote' ? s('trailwrote') : s('trailin');
                 var by = /^chat:/.test(t.source) ? ' ' + s('trailbychat', t.source.slice(5)) : '';
-                return '<li><span>' + esc(dayText(t.time * 1000)) + '</span> · ' + esc(what + by) + '</li>';
+                return '<li><span>' + esc(dayText(t.time * 1000)) + '</span>, ' + esc(what + by) + '</li>';
             }).join('') + '</ul>';
         }
         function optoutBlocked(phone, o) {
@@ -8176,7 +8176,7 @@
                 var own = !!tplWrite(t), said = own && kept ? kept.own : '';
                 return '<button type="button" class="mrd-plantilla' + (own ? ' mrd-escribes' : '') + '" data-a="' + action + '" data-v="' + all.indexOf(t) + '"' +
                     (held ? ' disabled' : '') + '><span class="mrd-tit' + (pill ? ' mrd-con-precio' : '') + '"><b>' + ico(own ? 'lapiz' : 'mensaje') + esc(tplTitle(t)) +
-                    (showLang ? ' · ' + esc(t.language) : '') + '</b>' + pill +
+                    (showLang ? ', ' + esc(t.language) : '') + '</b>' + pill +
                     (t.description || own ? '<span class="mrd-para">' + (t.description ? esc(t.description) : tplLead(t, c)) + '</span>' : '') + '</span>' +
                     (own ? '<span class="mrd-finge' + (said ? ' mrd-a-medias' : '') + '">' + esc(said || s('tplwritehere')) + '</span>'
                         : '<span class="mrd-dice">' + tplSaid(t, c) + '</span>') + '</button>';

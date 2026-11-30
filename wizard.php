@@ -355,7 +355,7 @@ if ($step === 'account') {
             'key' => $notice->key,
             'id' => 'mrd-n-' . preg_replace('/[^a-z0-9]/', '-', $notice->key),
             'name' => notices::text($notice),
-            'description' => get_string('pluginname', $notice->component) . ' · ' . notices::text($notice, 'desc'),
+            'description' => get_string('pluginname', $notice->component) . ': ' . notices::text($notice, 'desc'),
             'cost' => get_string('wizard:notices:cost', $component, format_float($month, 2)),
             'on' => $on,
         ];
@@ -380,7 +380,7 @@ if ($step === 'account') {
     $approved = $DB->count_records(templates::TABLE, ['status' => 'approved']);
     $enabled = array_intersect(notices::enabled(), array_keys($allnotices));
     $context['done'] = [
-        'account' => trim(($config->connectedname ?? '') . ' · ' . ($config->connectednumber ?? ''), ' ·'),
+        'account' => trim(($config->connectedname ?? '') . ', ' . ($config->connectednumber ?? ''), ' ,'),
         'test' => $state && $state['delivered']
             ? get_string('wizard:done:testok', $component, $state['typed'] ?? '+' . $state['phone'])
             : get_string('wizard:done:testpending', $component),

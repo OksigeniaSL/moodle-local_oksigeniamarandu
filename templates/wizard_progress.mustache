@@ -24,7 +24,7 @@
 
     Context variables required for this template:
     * steps - Each with label, done, now and url.
-    * stepinfo - "Step 1 of 2 · Account".
+    * stepinfo - "Step 1 of 2: Account".
 
     Example context (json):
     {
@@ -32,7 +32,7 @@
             {"label": "Account", "done": true, "now": false, "url": "https://example.com/local/oksigeniamarandu/wizard.php?step=account"},
             {"label": "Test", "done": false, "now": true, "url": ""}
         ],
-        "stepinfo": "Step 2 of 2 · Test"
+        "stepinfo": "Step 2 of 2: Test"
     }
 }}
 <nav class="local-oksigeniamarandu-progress" aria-label="{{#str}} wizard:progress, local_oksigeniamarandu {{/str}}">

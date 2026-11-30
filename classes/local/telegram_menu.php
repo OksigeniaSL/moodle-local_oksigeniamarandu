@@ -303,7 +303,7 @@ class telegram_menu {
         $lines = [self::text($active ? 'menu:help' : 'menu:help:out', $lang, $site)];
         if ($active) {
             foreach (self::commands() as $command) {
-                $lines[] = '/' . self::word($command, $lang) . ' · ' . self::text('cmd:' . $command . '_desc', $lang);
+                $lines[] = '/' . self::word($command, $lang) . ' - ' . self::text('cmd:' . $command . '_desc', $lang);
             }
         }
         return implode("\n", $lines);

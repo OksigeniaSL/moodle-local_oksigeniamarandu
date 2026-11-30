@@ -190,6 +190,6 @@ final class work_test extends \advanced_testcase {
                 'timepublished' => self::WEDNESDAY - ($i + 1) * DAYSECS, 'reactions' => json_encode($reactions)]);
         }
         [$card] = work::for_user($admin, self::WEDNESDAY);
-        $this->assertSame('225 in the channel (+12 this week) · this week, 2 posts, 45 reactions', $card['status']);
+        $this->assertSame('225 in the channel (+12 this week); this week, 2 posts, 45 reactions', $card['status']);
     }
 }

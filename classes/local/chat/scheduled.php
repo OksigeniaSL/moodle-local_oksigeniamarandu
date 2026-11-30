@@ -460,7 +460,7 @@ class scheduled {
             if ($one->template !== null) {
                 $values = json_decode($one->body, true) ?: [];
                 $template = templates::find((string)$one->template, (string)$one->language);
-                $text = $template ? templates::render($template, $values) : implode(' · ', $values);
+                $text = $template ? templates::render($template, $values) : implode(', ', $values);
                 $title = (string)($info[$one->template]['title'] ?? '');
             }
             $list[] = ['id' => (int)$one->id, 'at' => (int)$one->sendat, 'text' => $text, 'by' => $users[$one->userid],

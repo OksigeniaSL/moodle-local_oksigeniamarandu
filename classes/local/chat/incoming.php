@@ -22,6 +22,7 @@ namespace local_oksigeniamarandu\local\chat;
  * whether the number joined anything or not. Once for each new text the index sees, by the webhook of Chatwoot or by the
  * task of each minute; not what was brought in from a phone, nor what is older than a day, nor a contact without a phone.
  * The same message can come again (by tell_since(), or when two passes cross): the plugin knows it by its messageid.
+ * What the team answers goes the same way to <plugin>_marandu_chat_out (outgoing).
  *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
@@ -38,7 +39,7 @@ class incoming {
     private const PAGES = 10;
 
     /**
-     * Tells the plugins the new texts of a contact among the messages of a conversation.
+     * Tells the plugins the new texts among the messages of a conversation.
      *
      * @param int $id The conversation in Chatwoot.
      * @param string $phone The number of its contact: digits with the country code.
@@ -53,28 +54,27 @@ class incoming {
         if ($phone === '' || !$messages) {
             return 0;
         }
-        $listeners = self::listeners($only);
+        $listeners = static::listeners($only);
         if (!$listeners) {
             return 0;
         }
+        $messages = array_filter($messages, function ($message) use ($after, $since) {
+            return (int)($message['id'] ?? 0) > $after && (int)($message['created_at'] ?? 0) >= $since
+                && empty($message['content_attributes']['imported']);
+        });
+        $context = static::context($messages);
         $url = (new \moodle_url('/local/oksigeniamarandu/chat.php', ['c' => $id]))->out(false);
         $told = 0;
         foreach ($messages as $message) {
-            $messageid = (int)($message['id'] ?? 0);
-            $time = (int)($message['created_at'] ?? 0);
-            if (
-                $messageid <= $after || $time < $since || message::kind($message) !== 'incoming'
-                    || !empty($message['content_attributes']['imported'])
-            ) {
+            $arguments = static::arguments($message, $context);
+            if ($arguments === null) {
                 continue;
             }
-            $text = trim(message::plain_text((string)($message['content'] ?? '')));
-            if ($text === '') {
-                continue;
-            }
+            [$text, $time, $messageid] = $arguments;
+            $more = array_slice($arguments, 3);
             foreach ($listeners as $component => $function) {
                 try {
-                    $function($phone, $text, $time, $url, $messageid);
+                    $function($phone, $text, $time, $url, $messageid, ...$more);
                 } catch (\Throwable $e) {
                     debugging('Marandu: ' . $component . ' did not take a message of the chat: ' . $e->getMessage(), DEBUG_DEVELOPER);
                 }
@@ -85,8 +85,36 @@ class incoming {
     }
 
     /**
-     * Tells again what the contacts wrote since a time, in every conversation of the index that had news since then: to
-     * bring a plugin what came before it listened.
+     * What the plugins are told of a message: its text, its time and its id; null if it is not for them.
+     *
+     * @param array $message The message, as Chatwoot gives it.
+     * @param array $context What context() found for the messages told together.
+     * @return array|null
+     */
+    protected static function arguments(array $message, array $context): ?array {
+        if (message::kind($message) !== 'incoming') {
+            return null;
+        }
+        $text = trim(message::plain_text((string)($message['content'] ?? '')));
+        if ($text === '') {
+            return null;
+        }
+        return [$text, (int)($message['created_at'] ?? 0), (int)($message['id'] ?? 0)];
+    }
+
+    /**
+     * What arguments() needs to know of the messages told together, found once for all of them.
+     *
+     * @param array $messages The messages.
+     * @return array
+     */
+    protected static function context(array $messages): array {
+        return [];
+    }
+
+    /**
+     * Tells again what was written since a time, in every conversation of the index that had news since then: to bring a
+     * plugin what came before it listened.
      *
      * @param int $since The time.
      * @param string|null $only Only this plugin.
@@ -94,7 +122,7 @@ class incoming {
      */
     public static function tell_since(int $since, ?string $only = null): array {
         global $DB;
-        if (!self::listeners($only)) {
+        if (!static::listeners($only)) {
             return [0, 0];
         }
         $rows = $DB->get_records_select(
@@ -112,7 +140,7 @@ class incoming {
                 continue;
             }
             $read++;
-            $told += self::tell((int)$row->cwid, (string)$row->phone, $messages, 0, $since, $only);
+            $told += static::tell((int)$row->cwid, (string)$row->phone, $messages, 0, $since, $only);
         }
         return [$read, $told];
     }
@@ -125,7 +153,7 @@ class incoming {
      */
     public static function listeners(?string $only = null): array {
         $out = [];
-        foreach (get_plugins_with_function(self::CALLBACK) as $type => $plugins) {
+        foreach (get_plugins_with_function(static::CALLBACK) as $type => $plugins) {
             foreach ($plugins as $name => $function) {
                 $component = $type . '_' . $name;
                 if ($only === null || $only === '' || $only === $component) {

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.82.0 (2026-11-30)
+
+- What a person of the team answers in a conversation reaches the plugins that listen, the same way as what the contact
+  writes: `<plugin>_marandu_chat_out(string $phone, string $text, int $time, string $url, int $messageid, int $userid,
+  string $template): void` in their lib.php, once for each new message the index sees. Written from Moodle (the user who
+  wrote it), in Chatwoot (the user with the email of that person of the account, or 0) or from the app of WhatsApp
+  Business of the number (0); the text without the signature on top, or the names of the files when it has no words; the
+  template, the name of the approved message sent once the 24 hours were over, or empty. Not the notes, what a bot or
+  Chatwoot writes on its own, what was brought in from a phone or what is older than a day. A function with fewer
+  arguments gets the first ones. `cli/chat.php --chat-out-since=DAY [--chat-out-plugin=NAME]` tells again what was
+  answered since a day.
+
 ## 0.81.1 (2026-11-30)
 
 - The conversations screen without greetings: the start says the day («Viernes 20 de noviembre») instead of «Hola,

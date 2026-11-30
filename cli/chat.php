@@ -63,6 +63,8 @@ use local_oksigeniamarandu\local\chat\team_hours;
     'rebuild' => false,
     'chat-in-since' => null,
     'chat-in-plugin' => null,
+    'chat-out-since' => null,
+    'chat-out-plugin' => null,
     'status' => false,
     'disconnect' => false,
 ], ['h' => 'help']);
@@ -138,6 +140,8 @@ Options:
                        that day (2026-11-25, in the time zone of the site), to bring them what came before they
                        listened. The same messages can come twice: each plugin knows them by their id.
 --chat-in-plugin=NAME  With --chat-in-since: only this plugin, such as local_oksigeniaeguahe.
+--chat-out-since=DATE  The same with what the people of the team answered (<plugin>_marandu_chat_out).
+--chat-out-plugin=NAME With --chat-out-since: only this plugin.
 --status               Shows what is connected.
 --disconnect           Forgets the account, its tokens and the index.
 -h, --help             This help.
@@ -349,19 +353,25 @@ try {
         set_config('chatsynced', 0, $component);
         mtrace('Conversations in the index: ' . mirror::sync());
     }
-    if ($options['chat-in-since'] !== null) {
-        $day = trim((string)$options['chat-in-since']);
+    foreach (['in' => 'incoming', 'out' => 'outgoing'] as $way => $class) {
+        if ($options['chat-' . $way . '-since'] === null) {
+            continue;
+        }
+        $class = '\\local_oksigeniamarandu\\local\\chat\\' . $class;
+        $day = trim((string)$options['chat-' . $way . '-since']);
         $date = \DateTime::createFromFormat('!Y-m-d', $day, \core_date::get_server_timezone_object());
         if (!$date) {
-            cli_error('--chat-in-since takes a day such as 2026-11-25');
+            cli_error('--chat-' . $way . '-since takes a day such as 2026-11-25');
         }
-        $plugin = trim((string)$options['chat-in-plugin']) ?: null;
-        $listeners = \local_oksigeniamarandu\local\chat\incoming::listeners($plugin);
+        $plugin = trim((string)$options['chat-' . $way . '-plugin']) ?: null;
+        $listeners = $class::listeners($plugin);
+        $what = $way === 'in' ? 'what the contacts write' : 'what the team answers';
         if (!$listeners) {
-            mtrace('No plugin listens to what the contacts write' . ($plugin ? ' (' . $plugin . ')' : ''));
+            mtrace('No plugin listens to ' . $what . ($plugin ? ' (' . $plugin . ')' : ''));
         } else {
-            [$read, $told] = \local_oksigeniamarandu\local\chat\incoming::tell_since($date->getTimestamp(), $plugin);
-            mtrace('Told to ' . implode(', ', array_keys($listeners)) . ": $told messages of $read conversations since $day");
+            [$read, $told] = $class::tell_since($date->getTimestamp(), $plugin);
+            mtrace('Told to ' . implode(', ', array_keys($listeners)) . " ($what): $told messages of $read conversations" .
+                " since $day");
         }
     }
     if ($options['status']) {

@@ -36,6 +36,10 @@ class listening_plugin {
     /** @var array What it heard written in the chat: the number, the text, the time, the conversation and the message. */
     public static $chat = [];
 
+    /** @var array What it heard answered in the chat: the number, the text, the time, the conversation, the message, the
+     * user and the template. */
+    public static $chatout = [];
+
     /** @var bool Whether it fails when it hears something written in the chat. */
     public static $chatfails = false;
 
@@ -53,6 +57,7 @@ class listening_plugin {
         self::$item = null;
         self::$answers = [];
         self::$chat = [];
+        self::$chatout = [];
         self::$chatfails = false;
         self::$mail = [];
         self::$optout = [];

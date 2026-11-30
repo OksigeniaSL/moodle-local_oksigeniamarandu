@@ -272,6 +272,7 @@ class mirror {
             if (!$fresh) {
                 notify::changed($old, $row, $list);
                 incoming::tell($id, (string)$row->phone, $list, (int)$old->lastmsgid, time() - incoming::FRESH);
+                outgoing::tell($id, (string)$row->phone, $list, (int)$old->lastmsgid, time() - incoming::FRESH);
             }
         } else {
             $row->passedby = 0;
@@ -284,6 +285,7 @@ class mirror {
             notify::changed(null, $row, $list);
             if (!$fresh) {
                 incoming::tell($id, (string)$row->phone, $list, 0, time() - incoming::FRESH);
+                outgoing::tell($id, (string)$row->phone, $list, 0, time() - incoming::FRESH);
             }
         }
         return true;

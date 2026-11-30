@@ -38,6 +38,7 @@ use local_oksigeniamarandu\local\chat\hours;
 use local_oksigeniamarandu\local\chat\incoming;
 use local_oksigeniamarandu\local\chat\message;
 use local_oksigeniamarandu\local\chat\mirror;
+use local_oksigeniamarandu\local\chat\outgoing;
 use local_oksigeniamarandu\local\chat\scheduled;
 use local_oksigeniamarandu\local\chat\starter;
 use local_oksigeniamarandu\local\chat\templates;
@@ -1596,6 +1597,73 @@ final class chat_test extends \advanced_testcase {
         sort($ids);
         $this->assertSame([10, 12, 20, 21, 30, 40], $ids);
         $this->assertSame([0, 0], incoming::tell_since($now - 4 * DAYSECS, 'local_other'));
+        listening_plugin::forget();
+    }
+
+    /**
+     * What a person of the team answers reaches the plugins that listen, once each new message: written in Chatwoot (the
+     * user with the email of that person) or from Moodle (who wrote it and the approved message), a file by its names and
+     * what came from the phone of the number with nobody; not the notes, nor a bot, nor Chatwoot on its own, nor what was
+     * brought from a phone. What came before it listened can be told again.
+     */
+    public function test_chat_out(): void {
+        require_once(__DIR__ . '/../fixtures/listening_plugin.php');
+        require_once(__DIR__ . '/../fixtures/listening_plugin_lib.php');
+        listening_plugin::forget();
+        set_config('chatautomatic', '9', 'local_oksigeniamarandu');
+        set_config('chatwootself', '8', 'local_oksigeniamarandu');
+        $ana = (int)$this->person('ana@example.com', 'Ana')->id;
+        $luis = (int)$this->person('luis@example.com', 'Luis')->id;
+        $url = function (int $id): string {
+            return (new \moodle_url('/local/oksigeniamarandu/chat.php', ['c' => $id]))->out(false);
+        };
+        mirror::sync();
+        // Ana wrote it in Chatwoot: her user. The bot of the menu, nothing.
+        $at = (int)$this->client->messages[3][1]['created_at'];
+        $this->assertSame([['34600000003', 'A usted', $at, $url(3), 31, $ana, '']], listening_plugin::$chatout);
+
+        listening_plugin::$chatout = [];
+        listening_plugin::$chat = [];
+        $now = time();
+        $by = function (int $agent): array {
+            return ['sender' => ['type' => 'user', 'id' => $agent]];
+        };
+        $file = 'https://chat.example.com/rails/active_storage/blobs/x/horario%20de%20tarde.pdf';
+        // Written from Moodle by Luis, through the user of the site, with an approved message: the signature is not told.
+        $this->client->messages[1][] = $by(8) + $this->message(50, 1, "*Luis (Recibos)*\nEl recibo pasa el día 5", $now - 50);
+        message::remember(50, 1, $luis, '', 'chat_retomar');
+        $this->client->messages[1][] = $by(3) + $this->message(51, 1, 'Recibido', $now - 45);
+        $this->client->messages[1][] = $this->message(52, 1, 'Ojo, es la familia de Iker', $now - 40, 'user', true);
+        $this->client->messages[1][] = $by(9) + $this->message(53, 1, 'Elija una opción', $now - 35);
+        $this->client->messages[1][] = $this->message(54, 1, 'Ahora estamos cerrados', $now - 30, '');
+        $this->client->messages[1][] = ['attachments' => [['file_type' => 'file', 'data_url' => $file]]]
+            + $this->message(55, 1, '', $now - 25);
+        $this->client->messages[1][] = ['content_attributes' => ['imported' => true]]
+            + $this->message(56, 1, 'Del móvil, antes', $now - 20);
+        $this->client->messages[1][] = ['content_attributes' => ['external_echo' => true], 'sender' => null]
+            + $this->message(57, 1, 'Desde el móvil del centro', $now - 15);
+        $this->client->messages[1][] = $this->message(58, 0, 'Gracias', $now - 10);
+        $this->client->messages[1][] = ['additional_attributes' => ['template_params' => ['name' => 'chat_info_pedida']]]
+            + $this->message(59, 1, 'Información sobre su consulta: el lunes', $now - 5);
+        mirror::webhook(['event' => 'message_created', 'account' => ['id' => 7], 'conversation' => ['id' => 1]]);
+        $this->assertSame([
+            ['34600000001', 'El recibo pasa el día 5', $now - 50, $url(1), 50, $luis, 'chat_retomar'],
+            ['34600000001', 'Recibido', $now - 45, $url(1), 51, 0, ''],
+            ['34600000001', 'horario de tarde.pdf', $now - 25, $url(1), 55, $ana, ''],
+            ['34600000001', 'Desde el móvil del centro', $now - 15, $url(1), 57, 0, ''],
+            ['34600000001', 'Información sobre su consulta: el lunes', $now - 5, $url(1), 59, $ana, 'chat_info_pedida'],
+        ], listening_plugin::$chatout);
+        $this->assertSame([58], array_column(listening_plugin::$chat, 4));
+        mirror::webhook(['event' => 'message_created', 'account' => ['id' => 7], 'conversation' => ['id' => 1]]);
+        $this->assertCount(5, listening_plugin::$chatout);
+
+        // Told again since a day: every answer of then, and only to the plugin asked.
+        listening_plugin::$chatout = [];
+        $this->assertSame([3, 6], outgoing::tell_since($now - DAYSECS, 'local_oksigeniamarandu'));
+        $ids = array_column(listening_plugin::$chatout, 4);
+        sort($ids);
+        $this->assertSame([31, 50, 51, 55, 57, 59], $ids);
+        $this->assertSame([0, 0], outgoing::tell_since($now - DAYSECS, 'local_other'));
         listening_plugin::forget();
     }
 

@@ -90,6 +90,29 @@ function local_oksigeniamarandu_marandu_chat_in(string $phone, string $text, int
 }
 
 /**
+ * Hears what a person of the team answered in a conversation.
+ *
+ * @param string $phone The number.
+ * @param string $text What they wrote.
+ * @param int $time When.
+ * @param string $url The conversation.
+ * @param int $messageid The message.
+ * @param int $userid Who wrote it, or 0.
+ * @param string $template The approved message, or empty.
+ */
+function local_oksigeniamarandu_marandu_chat_out(
+    string $phone,
+    string $text,
+    int $time,
+    string $url,
+    int $messageid,
+    int $userid,
+    string $template
+): void {
+    listening_plugin::$chatout[] = [$phone, $text, $time, $url, $messageid, $userid, $template];
+}
+
+/**
  * What became of a mail.
  *
  * @param string $email The address.

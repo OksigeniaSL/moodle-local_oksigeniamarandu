@@ -1695,11 +1695,6 @@
                 return c.section === 'reply' && nightArrival(c);
             }).length;
         }
-        function greeting() {
-            var h = zp(nowMs()).h;
-            var key = h < 14 ? 'goodmorning' : h < 21 ? 'goodafternoon' : 'goodevening';
-            return s(key, firstName(me) || '');
-        }
         function renderRail() {
             var counts = inboxCounts();
             var mine = teams().filter(function (t) {
@@ -1726,7 +1721,7 @@
                 return x && !x.open ? x.text : '';
             };
             if (night) {
-                h += '<div class="mrd-buenos"><b>' + esc(greeting()) + '</b>' + esc(night === 1 ? s('nightarrived1') : s('nightarrived', night)) + '</div>';
+                h += '<div class="mrd-buenos">' + esc(night === 1 ? s('nightarrived1') : s('nightarrived', night)) + '</div>';
             } else if (opens) {
                 // Every department of the person is closed: when the first opens.
                 h += '<div class="mrd-buenos"><b>' + ico('luna') + esc(s('closednow')) + '</b>' +
@@ -4153,7 +4148,8 @@
             var free = open.filter(function (c) {
                 return inInbox(c, 'unassigned') && c.section === 'reply';
             }).sort(byWait);
-            var h = '<div class="mrd-inicio"><h2>' + esc(s('homehello', firstName(me) || me.name || '')) + '</h2>';
+            // The day, not a greeting.
+            var h = '<div class="mrd-inicio"><h2>' + esc(cap(dayText(nowMs()))) + '</h2>';
             // On a phone the start is where the notices of the browser are asked for, once.
             if (narrow() && offerDesktop()) {
                 h += offerHtml();

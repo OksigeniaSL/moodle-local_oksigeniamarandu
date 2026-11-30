@@ -552,18 +552,6 @@
     font-size: 13px;
     color: var(--tinta-2);
 }
-#mrd-chat .mrd-buenos b {
-    color: var(--tinta);
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 14px;
-}
-#mrd-chat .mrd-buenos b .mrd-i {
-    width: 16px;
-    height: 16px;
-    color: var(--tinta-3);
-}
 #mrd-chat .mrd-leyenda {
     display: flex;
     flex-wrap: wrap;
@@ -998,14 +986,6 @@
 }
 #mrd-chat .mrd-conv.mrd-on {
     background: var(--acento-suave);
-}
-#mrd-chat .mrd-conv.mrd-on::before {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    width: 3px;
-    background: var(--acento-boton);
 }
 #mrd-chat .mrd-conv-cuerpo {
     display: block;
@@ -4723,9 +4703,6 @@
 }
 #mrd-chat .eq-lista .mrd-conv.mrd-on {
     background: var(--eq-suave);
-}
-#mrd-chat .eq-lista .mrd-conv.mrd-on::before {
-    background: var(--eq);
 }
 #mrd-chat .eq-lista .mrd-conv .eq-n {
     flex: none;

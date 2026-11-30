@@ -8,7 +8,7 @@ Feature: Set up the WhatsApp of the site step by step
     Given I log in as "admin"
     When I navigate to "Plugins > Local plugins > Oksigenia Marandu > Set up WhatsApp" in site administration
     Then I should see "Connect the WhatsApp of the site"
-    And I should see "Step 1 of 5 · Account"
+    And I should see "Step 1 of 5: Account"
     And "Check the connection" "button" should exist
 
   Scenario: Details that are not right are refused before asking Meta
@@ -47,5 +47,5 @@ Feature: Set up the WhatsApp of the site step by step
     And I set the field "capfamily" to "2"
     And I press "Finish"
     Then I should see "Done: each notice goes out as soon as Meta approves its text"
-    And I should see "25 € a month · 2 notices a day"
+    And I should see "25 € a month, 2 notices a day"
     And I should see "Switched on: 1"

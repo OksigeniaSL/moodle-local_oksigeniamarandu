@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.81.1 (2026-11-30)
+
+- The conversations screen without greetings: the start says the day («Viernes 20 de noviembre») instead of «Hola,
+  Lucía», and the card of who wrote out of hours goes without «Buenos días». The open conversation of a list is told by
+  its background alone, without the bar on its side (screen readers still hear it is the current one).
+
 ## 0.81.0 (2026-11-30)
 
 - No tells of a made-by-AI look on any screen: no middle dots between data (a comma, a colon or brackets, as the

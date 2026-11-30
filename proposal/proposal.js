@@ -1263,7 +1263,10 @@
         var placed = 0;
         var sx = root.scrollX || root.pageXOffset || 0;
         var sy = root.scrollY || root.pageYOffset || 0;
+        // A note reaches 40 px past its left and top edges (22 px, the 11 px more a finger can touch, and the zoom of
+        // :hover): it stays that far inside the page, or it makes the page wider and a phone shrinks it all.
         var width = document.documentElement.scrollWidth;
+        var height = document.documentElement.scrollHeight;
         Object.keys(groups).forEach(function (k) {
             var list = groups[k];
             var node = findPiece(list[0].piece);
@@ -1276,8 +1279,8 @@
             p.type = 'button';
             p.setAttribute('aria-label', fill(str('notehere'), { label: list[0].label || label(node) }));
             p.title = String(list[0].text || '').split('\n')[0].slice(0, 120);
-            p.style.left = Math.min(r.right + sx - 11, width - 26) + 'px';
-            p.style.top = Math.max(0, r.top + sy - 11) + 'px';
+            p.style.left = Math.max(0, Math.min(r.right + sx - 11, width - 40)) + 'px';
+            p.style.top = Math.max(0, Math.min(r.top + sy - 11, height - 40)) + 'px';
             p.addEventListener('click', function (e) {
                 e.stopPropagation();
                 balloon(node, NOTES.opts[list[0].component], 'see');

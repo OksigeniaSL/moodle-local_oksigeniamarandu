@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.80.6 (2026-11-30)
+
+- «No entiendo algo»: a pinned note next to the right edge of a phone made the page wider. The area a finger can touch
+  around it, 11 px more each way, went past the edge, and the browser shrank the whole page. Now a note stays 40 px
+  inside the page, also at the bottom, and still at the corner of its piece.
+
 ## 0.80.5 (2026-11-29)
 
 - Every JavaScript file, style sheet and template has the whole licence header of Moodle, with `@copyright` and

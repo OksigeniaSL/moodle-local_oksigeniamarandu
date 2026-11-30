@@ -410,6 +410,27 @@ final class proposals_test extends \advanced_testcase {
     }
 
     /**
+     * The browser of something that does not work, on its card: with commas since 0.80.7, with middle dots before.
+     */
+    public function test_card_browser(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $author = $this->getDataGenerator()->create_user(['firstname' => 'Lucía']);
+        $expected = str_replace(
+            ['{browser}', '{system}'],
+            ['Chrome 131', 'Android'],
+            get_string('proposal:js:browserin', 'local_oksigeniamarandu')
+        );
+        foreach (['Chrome 131, Android, 390×844, claro', 'Chrome 131 · Android · 390×844 · claro'] as $browser) {
+            $id = proposals::save((int)$author->id, 'local_oksigeniamarandu', 'menu', '', 'No guarda.', '', 'issue', $browser);
+            $card = proposals::card($DB->get_record('local_oksigeniamarandu_proposal', ['id' => $id]), time());
+            $this->assertStringContainsString($expected, $card['extra']);
+            $this->assertStringNotContainsString('·', $card['extra']);
+        }
+    }
+
+    /**
      * The line and the tool, whatever the language the AI labelled them in.
      */
     public function test_read_summary(): void {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.80.7 (2026-11-30)
+
+- «Sugerencias» and «No entiendo algo» without the last two tells of a made-by-AI look in their code: the help of a
+  tool, the card of something that does not work and the card of a doubt have a thin border all around instead of a
+  coloured stripe on one side, and the browser of something that does not work goes with commas (the ones saved
+  before, with middle dots, are still read).
+
 ## 0.80.6 (2026-11-30)
 
 - «No entiendo algo»: a pinned note next to the right edge of a phone made the page wider. The area a finger can touch

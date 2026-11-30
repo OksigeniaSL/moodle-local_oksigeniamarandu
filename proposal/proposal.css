@@ -292,7 +292,7 @@
     position: relative; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px;
     padding: 18px; border: 1px solid var(--sg-line); border-radius: 16px; background: var(--sg-paper);
 }
-.sg-tarjeta.sg-t-fallo { box-shadow: inset 4px 0 0 var(--sg-fallo); }
+.sg-tarjeta.sg-t-fallo { border-color: var(--sg-fallo); }
 .sg-tarjeta .sg-captura { cursor: zoom-in; border-radius: 10px; box-shadow: 0 0 0 1px var(--sg-line); align-self: start; }
 .sg-marco-mini { display: grid; place-items: center; align-self: start; padding: 10px; border-radius: 12px; background: var(--sg-soft); }
 .sg-marco-mini .sg-captura { box-shadow: 0 0 0 1px var(--sg-line), 0 4px 14px rgba(0, 0, 0, 0.12); }
@@ -432,7 +432,7 @@
 .sg-t-duda { --sg-tipo: var(--sg-accent); --sg-tipo-soft: var(--sg-oks-soft); --sg-tipo-ink: var(--sg-oks-ink); }
 .sg-t-nota { --sg-tipo: #c9a400; --sg-tipo-soft: #fff3c7; --sg-tipo-ink: #5a4500; }
 .sg-tarjeta.sg-duda, .sg-tarjeta.sg-sinsitio { grid-template-columns: minmax(0, 1fr); }
-.sg-tarjeta.sg-duda { box-shadow: inset 4px 0 0 var(--sg-accent); }
+.sg-tarjeta.sg-duda { border-color: var(--sg-accent); }
 .sg-pieza { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 0 0 4px; font-size: 18px; font-weight: 700; }
 .sg-pieza mark { padding: 1px 8px; border-radius: 6px; background: #ffe27a; color: #3a2f00; }
 .sg-cuantos { font-size: 14px; font-weight: 600; color: var(--sg-ink2); }
@@ -441,7 +441,7 @@
 .sg-preguntas q::before { content: "«"; }
 .sg-preguntas q::after { content: "»"; }
 .sg-preguntas small { color: var(--sg-ink2); font-size: 13.5px; }
-.sg-ayuda { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--sg-accent); background: var(--sg-soft); border-radius: 0 8px 8px 0; font-size: 15px; line-height: 1.5; }
+.sg-ayuda { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--sg-line); background: var(--sg-soft); border-radius: 8px; font-size: 15px; line-height: 1.5; }
 .sg-ayuda small { display: block; color: var(--sg-ink2); }
 .sg-responder { display: grid; gap: 8px; margin-top: 12px; }
 .sg-responder textarea, .sg-globo textarea {

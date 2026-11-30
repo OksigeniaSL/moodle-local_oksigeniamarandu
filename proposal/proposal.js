@@ -590,7 +590,7 @@
         return [b.name, b.system, doc.clientWidth + '×' + root.innerHeight, darkPage() ? str('dark') : str('light')]
             .filter(function (part) {
                 return !!part;
-            }).join(' · ');
+            }).join(', ');
     }
 
     var state = null;

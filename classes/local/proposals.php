@@ -1356,7 +1356,8 @@ class proposals {
         $where = self::tool_name((string)$record->component) . $screen;
         $extra = '';
         if ($issue) {
-            $browser = array_slice(explode(' · ', (string)$record->browser), 0, 2);
+            // Since 0.80.7 the parts go with a comma; those saved before, with a middle dot.
+            $browser = array_slice(preg_split('/ \x{00B7} |, /u', (string)$record->browser), 0, 2);
             $browser = count($browser) === 2 && $browser[0] !== '' && $browser[1] !== ''
                 ? str_replace(['{browser}', '{system}'], $browser, get_string('proposal:js:browserin', $c))
                 : implode(' ', $browser);

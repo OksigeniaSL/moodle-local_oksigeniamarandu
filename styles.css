@@ -1803,6 +1803,49 @@
     text-align: center;
 }
 
+.local-oksigeniamarandu-alta .mrd-vote-resulttitle {
+    margin: 4px 0 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--mrd-ink-soft);
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-results {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--mrd-line);
+    border-radius: 1rem;
+    background: var(--mrd-bg);
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-results > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-results dt {
+    font-weight: 700;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-results dd {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-bar {
+    display: block;
+    min-width: 4px;
+    height: 12px;
+    border-radius: 6px;
+    background: var(--mrd-blue);
+}
+
 .local-oksigeniamarandu-alta .mrd-vote-secret {
     text-align: center;
 }

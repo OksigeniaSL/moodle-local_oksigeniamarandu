@@ -28,7 +28,8 @@ use local_oksigeniamarandu\local\chat\starter;
  *   is not in its logs either;
  * - the ballot (vballot) keeps another hash, «ballot|…», which the first cannot give, and the option: no person, no time;
  * - who voted is not written anywhere: the participation is the number of ballots;
- * - on closing, only the totals stay: the hashes and the ballots go.
+ * - on closing, only the totals stay: the ballots go, and the hashes of the links stay without anybody, so that each
+ *   link shows the result.
  * What no web vote can stop is someone who changes the code of the server while the vote is open.
  *
  * @package    local_oksigeniamarandu
@@ -205,6 +206,10 @@ class votes {
             return false;
         }
         $DB->delete_records('local_oksigeniamarandu_vmember', ['groupid' => $id]);
+        $pollids = $DB->get_fieldset_select('local_oksigeniamarandu_vpoll', 'id', 'groupid = ?', [$id]);
+        if ($pollids) {
+            $DB->delete_records_list('local_oksigeniamarandu_vkey', 'pollid', $pollids);
+        }
         $DB->delete_records('local_oksigeniamarandu_vpoll', ['groupid' => $id]);
         $DB->delete_records('local_oksigeniamarandu_vgroup', ['id' => $id]);
         return true;
@@ -480,25 +485,67 @@ class votes {
     }
 
     /**
-     * What a link shows: the vote it belongs to, and whether it already voted. It changes nothing: the programs that look
-     * at a link before the person does may open it too.
+     * What a link shows: its vote while it is open, with whether it already voted, and its totals once it closed. It
+     * changes nothing: the programs that look at a link before the person does may open it too.
      *
      * @param string $key The key of the link.
-     * @return array|null group, question, options, closes and voted; null if the link is not one, or its vote is closed.
+     * @return array|null state (open, closing or closed), group and question; open adds options, closes and voted; closed
+     *                    adds rows (label, n, width), participation and closedat. Null if the link is not one.
      */
     public static function view(string $key): ?array {
         global $DB;
-        $poll = self::poll_of($key);
+        if (!preg_match('/^[A-Za-z0-9_-]{16,64}$/', $key)) {
+            return null;
+        }
+        $sql = "SELECT p.*
+                  FROM {local_oksigeniamarandu_vkey} k
+                  JOIN {local_oksigeniamarandu_vpoll} p ON p.id = k.pollid
+                 WHERE k.keyhash = :hash";
+        $poll = $DB->get_record_sql($sql, ['hash' => self::key_hash($key)]);
         if (!$poll) {
             return null;
         }
         $group = $DB->get_record('local_oksigeniamarandu_vgroup', ['id' => $poll->groupid]);
-        return [
-            'group' => $group ? (string)$group->name : '',
-            'question' => (string)$poll->question,
+        $view = ['group' => $group ? (string)$group->name : '', 'question' => (string)$poll->question];
+        if ($poll->status === 'closed') {
+            return $view + ['state' => 'closed'] + self::outcome($poll);
+        }
+        if ((int)$poll->timeclose <= time()) {
+            // Its time is up and the task closes it within a minute.
+            return $view + ['state' => 'closing'];
+        }
+        return $view + [
+            'state' => 'open',
             'options' => json_decode($poll->options, true) ?: [],
             'closes' => self::when((int)$poll->timeclose),
             'voted' => $DB->record_exists('local_oksigeniamarandu_vballot', ['nullifier' => self::nullifier($key)]),
+        ];
+    }
+
+    /**
+     * The totals of a closed vote, to be shown: each option with its votes and the width of its bar, how many voted, and
+     * when it closed.
+     *
+     * @param \stdClass $poll The vote, closed.
+     * @return array rows (label, n, width), participation and closedat.
+     */
+    public static function outcome(\stdClass $poll): array {
+        $options = json_decode($poll->options, true) ?: [];
+        $totals = json_decode((string)$poll->results, true) ?: [];
+        $most = max(1, max($totals ?: [0]));
+        $rows = [];
+        foreach ($options as $i => $option) {
+            $n = (int)($totals[$i] ?? 0);
+            $rows[] = ['label' => $option, 'n' => $n, 'width' => (int)round(100 * $n / $most)];
+        }
+        return [
+            'rows' => $rows,
+            'participation' => get_string(
+                'votes:participation',
+                self::COMPONENT,
+                (object)['voted' => (int)$poll->voted, 'total' => (int)$poll->electorate]
+            ),
+            'closedat' => get_string('votes:closedat', self::COMPONENT, self::when((int)$poll->timeclosed)),
         ];
     }
 
@@ -586,8 +633,8 @@ class votes {
     }
 
     /**
-     * Closes a vote: counts the ballots, keeps only the totals and removes the hashes and the ballots. Then the result
-     * goes to the group.
+     * Closes a vote: counts the ballots, keeps only the totals, removes the ballots and leaves the hashes of the links
+     * without anybody (each link then shows the result). Then the result goes to the group.
      *
      * @param int $pollid The vote.
      * @return bool Whether it closed now (false if it was closed already).
@@ -612,7 +659,8 @@ class votes {
             }
         }
         $DB->delete_records('local_oksigeniamarandu_vballot', ['pollid' => $pollid]);
-        $DB->delete_records('local_oksigeniamarandu_vkey', ['pollid' => $pollid]);
+        // The hashes of the links stay without anybody next to them, so that each link shows the result.
+        $DB->set_field('local_oksigeniamarandu_vkey', 'memberid', 0, ['pollid' => $pollid]);
         $DB->update_record('local_oksigeniamarandu_vpoll', (object)['id' => $pollid, 'status' => 'closed',
             'results' => json_encode($totals), 'voted' => array_sum($totals), 'timeclosed' => time()]);
         $transaction->allow_commit();

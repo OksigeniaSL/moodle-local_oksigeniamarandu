@@ -43,7 +43,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         echo json_encode(['state' => votes::cast($key, optional_param('choice', -1, PARAM_INT))]);
     } else {
         $vote = votes::view($key);
-        echo json_encode($vote === null ? ['state' => 'gone'] : ['state' => 'open'] + $vote);
+        echo json_encode($vote ?? ['state' => 'gone']);
     }
     die();
 }

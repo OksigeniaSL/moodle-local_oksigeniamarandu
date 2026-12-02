@@ -142,6 +142,37 @@
         show('ballot');
     }
 
+    /**
+     * Draws the totals of a closed vote.
+     *
+     * @param {Object} vote What the page gave.
+     */
+    function result(vote) {
+        field('rgroup').textContent = vote.group;
+        field('rquestion').textContent = vote.question;
+        field('rparticipation').textContent = vote.participation;
+        field('rclosedat').textContent = vote.closedat;
+        var list = field('rows');
+        list.textContent = '';
+        (vote.rows || []).forEach(function(row) {
+            var item = document.createElement('div');
+            var label = document.createElement('dt');
+            label.textContent = row.label;
+            var value = document.createElement('dd');
+            var bar = document.createElement('span');
+            bar.className = 'mrd-vote-bar';
+            bar.style.width = row.width + '%';
+            var count = document.createElement('strong');
+            count.textContent = String(row.n);
+            value.appendChild(bar);
+            value.appendChild(count);
+            item.appendChild(label);
+            item.appendChild(value);
+            list.appendChild(item);
+        });
+        show('closed');
+    }
+
     castButton.addEventListener('click', function() {
         if (chosen < 0 || castButton.getAttribute('aria-busy') === 'true') {
             return;
@@ -156,7 +187,8 @@
             if (answer && (answer.state === 'ok' || answer.state === 'already')) {
                 done(question, answer.state === 'already');
             } else if (answer && answer.state === 'closed') {
-                show('gone');
+                // It closed while the person chose: what it shows now.
+                open(0);
             } else {
                 field('error').hidden = false;
                 label();
@@ -179,6 +211,10 @@
                 window.setTimeout(function() {
                     open(tries + 1);
                 }, 2500);
+            } else if (answer && answer.state === 'closed') {
+                result(answer);
+            } else if (answer && answer.state === 'closing') {
+                show('closing');
             } else if (!answer || answer.state !== 'open') {
                 show('gone');
             } else if (answer.voted) {

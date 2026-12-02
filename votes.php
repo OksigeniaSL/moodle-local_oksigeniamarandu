@@ -159,20 +159,7 @@ if ($groupids) {
             $item['hasmissing'] = (bool)$item['missing'];
             $context['open'][] = $item;
         } else {
-            $options = json_decode($poll->options, true) ?: [];
-            $totals = json_decode((string)$poll->results, true) ?: [];
-            $most = max(1, max($totals ?: [0]));
-            $item['closedat'] = get_string('votes:closedat', $component, votes::when((int)$poll->timeclosed));
-            $item['participation'] = get_string(
-                'votes:participation',
-                $component,
-                (object)['voted' => (int)$poll->voted, 'total' => (int)$poll->electorate]
-            );
-            $item['rows'] = [];
-            foreach ($options as $i => $option) {
-                $n = (int)($totals[$i] ?? 0);
-                $item['rows'][] = ['label' => $option, 'n' => $n, 'width' => round(100 * $n / $most)];
-            }
+            $item += votes::outcome($poll);
             $context['closed'][] = $item;
         }
     }

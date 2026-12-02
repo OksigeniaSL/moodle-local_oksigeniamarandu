@@ -133,6 +133,7 @@ final class votes_test extends \advanced_testcase {
         global $DB;
         $poll = votes::open($this->group(), 'Q?', votes::default_options(), time() + DAYSECS, 2);
         $key = $this->keys()['34600000001'];
+        $this->assertSame('open', votes::view($key)['state']);
         $this->assertFalse(votes::view($key)['voted']);
         $this->assertSame('invalid', votes::cast($key, 7));
         $this->assertSame('ok', votes::cast($key, 1));
@@ -164,7 +165,7 @@ final class votes_test extends \advanced_testcase {
         $this->assertSame('closed', votes::cast('AAAAAAAAAAAAAAAAAAAAAA', 0));
         $key = $this->keys()['34600000002'];
         $DB->set_field('local_oksigeniamarandu_vpoll', 'timeclose', time() - 1, ['id' => $poll['id']]);
-        $this->assertNull(votes::view($key));
+        $this->assertSame('closing', votes::view($key)['state']);
         $this->assertSame('closed', votes::cast($key, 0));
     }
 
@@ -185,13 +186,19 @@ final class votes_test extends \advanced_testcase {
         $this->assertSame([2, 0, 0], json_decode($row->results, true));
         $this->assertSame(2, (int)$row->voted);
         $this->assertGreaterThan(0, (int)$row->resultsent);
-        $this->assertSame(0, $DB->count_records('local_oksigeniamarandu_vkey', ['pollid' => $poll['id']]));
+        // The ballots go; the hashes of the links stay without anybody, so that each link shows the result.
         $this->assertSame(0, $DB->count_records('local_oksigeniamarandu_vballot', ['pollid' => $poll['id']]));
+        $this->assertSame(3, $DB->count_records('local_oksigeniamarandu_vkey', ['pollid' => $poll['id'], 'memberid' => 0]));
         $this->assertCount(3, $this->api->sent);
         $values = array_column($this->api->sent[0]['components'][0]['parameters'], 'text');
         $this->assertSame(['Board', 'Q?', 'For: 2, Against: 0, Abstain: 0', '2', '3'], $values);
         $this->assertSame('vote_outcome', $this->api->sent[0]['template']);
-        $this->assertNull(votes::view($keys[2]));
+        $seen = votes::view($keys[2]);
+        $this->assertSame('closed', $seen['state']);
+        $this->assertSame([['label' => 'For', 'n' => 2, 'width' => 100], ['label' => 'Against', 'n' => 0, 'width' => 0],
+            ['label' => 'Abstain', 'n' => 0, 'width' => 0]], $seen['rows']);
+        $this->assertSame('2 of 3 voted', $seen['participation']);
+        $this->assertSame('closed', votes::cast($keys[2], 0));
     }
 
     /**

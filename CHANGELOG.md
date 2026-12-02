@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.83.1 (2026-12-02)
+
+- Once a vote closed, the link of each ballot shows its totals (each option with its votes and its bar, how many voted
+  and when it closed) instead of saying that it no longer works; in the minute between its time and the task that
+  closes it, that the result is on its way. To that end the hashes of the links stay after closing, without anybody
+  next to them; the ballots still go.
+
 ## 0.83.0 (2026-12-02)
 
 - Anonymous votes of small groups by WhatsApp: a board, a council, a staff meeting. A new page, «Votes», for whoever

@@ -21,7 +21,7 @@
 
     The ballot of a vote of a group, on the mobile, without an account. It opens empty: js/vote.js reads the key after
     the # of the address, asks for the vote and shows one of the screens. The same look as the page where a family joins
-    the notices.
+    the notices. Once the vote closed, the same link shows its totals.
 
     Context variables required for this template:
     * sitename, initials - The organization.
@@ -63,6 +63,21 @@
         <button type="button" class="mrd-big mrd-primary" data-cast disabled></button>
         <p class="mrd-vote-error" data-field="error" role="alert" hidden>{{#str}} votes:ballot:error, local_oksigeniamarandu {{/str}}</p>
         <p class="mrd-small mrd-vote-secret">{{#str}} votes:ballot:secret, local_oksigeniamarandu {{/str}}</p>
+    </section>
+
+    <section class="mrd-screen" data-screen="closed" hidden>
+        <p class="mrd-for" data-field="rgroup"></p>
+        <h1 data-field="rquestion"></h1>
+        <h2 class="mrd-vote-resulttitle">{{#str}} votes:ballot:result, local_oksigeniamarandu {{/str}}</h2>
+        <dl class="mrd-vote-results" data-field="rows"></dl>
+        <p class="mrd-small mrd-vote-secret" data-field="rparticipation"></p>
+        <p class="mrd-small mrd-vote-secret" data-field="rclosedat"></p>
+    </section>
+
+    <section class="mrd-screen" data-screen="closing" hidden>
+        <div class="mrd-hero" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h1>{{#str}} votes:ballot:closing, local_oksigeniamarandu {{/str}}</h1>
+        <p class="mrd-note">{{#str}} votes:ballot:closingtext, local_oksigeniamarandu {{/str}}</p>
     </section>
 
     <section class="mrd-screen" data-screen="done" hidden>

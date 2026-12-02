@@ -227,6 +227,26 @@ final class votes_test extends \advanced_testcase {
     }
 
     /**
+     * A vote that waits for its time does not close when everybody voted.
+     */
+    public function test_a_vote_can_wait_for_its_time(): void {
+        global $DB;
+        $poll = votes::open($this->group(), 'Q?', ['Yes', 'No'], time() + DAYSECS, 2, false);
+        foreach ($this->keys() as $key) {
+            votes::cast($key, 1);
+        }
+        votes::close_due();
+        $this->assertSame('open', $DB->get_field('local_oksigeniamarandu_vpoll', 'status', ['id' => $poll['id']]));
+        $DB->set_field('local_oksigeniamarandu_vpoll', 'timeclose', time() - 1, ['id' => $poll['id']]);
+        votes::close_due();
+        $this->assertSame([0, 3], json_decode($DB->get_field(
+            'local_oksigeniamarandu_vpoll',
+            'results',
+            ['id' => $poll['id']]
+        ), true));
+    }
+
+    /**
      * A ballot Meta does not take leaves no key; the person can get one later, but never a second one.
      */
     public function test_a_refused_ballot_can_be_sent_again_once(): void {

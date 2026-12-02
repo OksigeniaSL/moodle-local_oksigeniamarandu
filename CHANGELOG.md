@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.83.2 (2026-12-02)
+
+- Each vote chooses whether it gives its result as soon as everybody with a ballot voted (ticked unless changed) or waits
+  for its closing time; `votes::open(..., $early)`. The open votes say which: «Closes on …, or earlier if everybody
+  votes». Those opened before keep closing early.
+
 ## 0.83.1 (2026-12-02)
 
 - Once a vote closed, the link of each ballot shows its totals (each option with its votes and its bar, how many voted

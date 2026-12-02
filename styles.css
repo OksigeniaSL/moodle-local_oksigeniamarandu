@@ -8084,3 +8084,7 @@ body.oks-a11y-pause .local-oksigeniamarandu-dash .mrd-confetti {
     border-radius: 0.45rem;
     background: var(--bs-primary, #2563a8);
 }
+
+.local-oksigeniamarandu-votes .mrd-votes-early {
+    margin-top: 0.5rem;
+}

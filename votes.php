@@ -55,7 +55,8 @@ if ($action !== '' && confirm_sesskey()) {
                 optional_param('question', '', PARAM_TEXT),
                 optional_param_array('options', [], PARAM_TEXT),
                 $date ? $date->getTimestamp() : 0,
-                (int)$USER->id
+                (int)$USER->id,
+                (bool)optional_param('early', 0, PARAM_BOOL)
             );
             $message = get_string('votes:opened', $component, $result['sent']);
             if ($result['unsent']) {
@@ -146,7 +147,11 @@ if ($groupids) {
     foreach ($polls as $poll) {
         $item = ['id' => (int)$poll->id, 'group' => $canopen[$poll->groupid]->name, 'question' => $poll->question];
         if ($poll->status === 'open') {
-            $item['closes'] = get_string('votes:ballot:closes', $component, votes::when((int)$poll->timeclose));
+            $item['closes'] = get_string(
+                $poll->early ? 'votes:closesearly' : 'votes:ballot:closes',
+                $component,
+                votes::when((int)$poll->timeclose)
+            );
             $item['participation'] = get_string(
                 'votes:participation',
                 $component,

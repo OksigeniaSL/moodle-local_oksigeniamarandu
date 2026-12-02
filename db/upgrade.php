@@ -830,6 +830,16 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123114, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123116) {
+        // A vote can wait for its time even when everybody voted; those opened before closed early, and still do.
+        $table = new xmldb_table('local_oksigeniamarandu_vpoll');
+        $field = new xmldb_field('early', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'timeclosed');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026123116, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

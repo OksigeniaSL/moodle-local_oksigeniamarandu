@@ -95,6 +95,10 @@
             </fieldset>
             <label for="mrd-votes-closes">{{#str}} votes:close, local_oksigeniamarandu {{/str}}</label>
             <input type="datetime-local" id="mrd-votes-closes" name="closes" value="{{closes}}" min="{{minclose}}" class="form-control mrd-votes-when" required>
+            <div class="form-check mrd-votes-early">
+                <input type="checkbox" class="form-check-input" id="mrd-votes-early" name="early" value="1" checked>
+                <label class="form-check-label" for="mrd-votes-early">{{#str}} votes:early, local_oksigeniamarandu {{/str}}</label>
+            </div>
             <p class="mrd-votes-hint">{{#str}} votes:openhelp, local_oksigeniamarandu {{/str}}</p>
             <button type="submit" class="btn btn-primary">{{#str}} votes:openbutton, local_oksigeniamarandu {{/str}}</button>
         </form>

@@ -370,10 +370,19 @@ class votes {
      * @param array $options The options, two at least.
      * @param int $timeclose When it closes.
      * @param int $openedby The account that opens it.
+     * @param bool $early Whether it closes, with its result, as soon as everybody with a ballot voted; if not, it waits for
+     *                    its time.
      * @return array id, sent and unsent (names of the people Meta did not take, with the reason).
      * @throws \moodle_exception If something of the vote is not right, or no ballot left.
      */
-    public static function open(int $groupid, string $question, array $options, int $timeclose, int $openedby): array {
+    public static function open(
+        int $groupid,
+        string $question,
+        array $options,
+        int $timeclose,
+        int $openedby,
+        bool $early = true
+    ): array {
         global $DB;
         $question = \core_text::substr(trim(preg_replace('/\s+/u', ' ', $question)), 0, 500);
         $options = self::clean_options($options);
@@ -395,7 +404,7 @@ class votes {
         $pollid = (int)$DB->insert_record('local_oksigeniamarandu_vpoll', (object)['groupid' => $groupid,
             'question' => $question, 'options' => json_encode($options), 'timeclose' => $timeclose,
             'openedby' => $openedby, 'status' => 'open', 'electorate' => 0, 'unsent' => 0, 'voted' => 0,
-            'resultsent' => 0, 'timecreated' => time(), 'timeclosed' => 0]);
+            'resultsent' => 0, 'timecreated' => time(), 'timeclosed' => 0, 'early' => $early ? 1 : 0]);
         $values = [self::param($group->name), self::param($question), self::param(self::when($timeclose))];
         $sent = 0;
         $unsent = [];
@@ -611,7 +620,8 @@ class votes {
     }
 
     /**
-     * Closes the votes whose time is up, or where everybody with a ballot voted, and sends the result to the group.
+     * Closes the votes whose time is up, or where everybody with a ballot voted (unless the vote waits for its time), and
+     * sends the result to the group.
      */
     public static function close_due(): void {
         global $DB;
@@ -619,7 +629,7 @@ class votes {
                   FROM {local_oksigeniamarandu_vpoll} p
                  WHERE p.status = 'open'
                        AND (p.timeclose <= :now
-                            OR (p.electorate > 0 AND p.electorate <= (SELECT COUNT(1)
+                            OR (p.early = 1 AND p.electorate > 0 AND p.electorate <= (SELECT COUNT(1)
                                                                       FROM {local_oksigeniamarandu_vballot} b
                                                                      WHERE b.pollid = p.id)))";
         foreach ($DB->get_records_sql($sql, ['now' => time()]) as $poll) {

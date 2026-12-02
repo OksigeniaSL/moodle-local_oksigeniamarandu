@@ -30,7 +30,7 @@ namespace local_oksigeniamarandu\local;
  */
 class calendar {
     /** Days with class (Monday to Friday) and when each post goes, until the site says others. */
-    public const DEFAULTS = ['classdays' => '1,2,3,4,5', 'weekhour' => '08:00', 'evehour' => '18:00'];
+    public const DEFAULTS = ['classdays' => '1,2,3,4,5', 'weekhour' => '08:00', 'evehour' => '18:00', 'weeklyhour' => '18:00'];
 
     /** The kinds of post of the calendar. */
     public const WEEK = 'week';
@@ -49,6 +49,9 @@ class calendar {
 
     /** How long before Monday «This week» is prepared: from Friday. */
     private const WEEKAHEAD = 3 * DAYSECS;
+
+    /** How many weeks ahead it looks for the next week with class, for «The week»: a long holiday is about three. */
+    private const WEEKS = 5;
 
     /** The most repetitions of an event it follows. */
     private const MAXREPEATS = 500;
@@ -102,7 +105,8 @@ class calendar {
         }
         $events = self::events($today->getTimestamp(), $today->getTimestamp() + (self::HORIZON + 8) * DAYSECS);
 
-        if ($now >= $monday->getTimestamp() - self::WEEKAHEAD) {
+        // With «The week» of the channel, its events go in it: no «This week» of their own.
+        if (!weekly::is_on() && $now >= $monday->getTimestamp() - self::WEEKAHEAD) {
             $key = self::WEEK . '-' . $monday->format('Ymd');
             $lines = self::week($events, $monday->getTimestamp());
             if ($lines) {
@@ -357,12 +361,13 @@ class calendar {
      * The lines of «This week»: each event from Monday to Sunday, with its day and, if it has one, its time.
      *
      * @param \stdClass[] $events The events.
-     * @param int $monday The start of Monday.
+     * @param int $monday The start of Monday, or of the first day to tell.
+     * @param int $days How many days it tells: 7 from Monday; fewer to end on Sunday from another day.
      * @return string[]
      */
-    public static function week(array $events, int $monday): array {
+    public static function week(array $events, int $monday, int $days = 7): array {
         $first = self::ymd($monday);
-        $last = self::ymd(self::shift($monday, 6));
+        $last = self::ymd(self::shift($monday, max(1, $days) - 1));
         usort($events, function ($a, $b) {
             return [$a->start, $a->name] <=> [$b->start, $b->name];
         });
@@ -409,6 +414,56 @@ class calendar {
                 'text' => $event->name];
         }
         return $items;
+    }
+
+    /**
+     * The next «The week» of the channel: of this week or of the next ones, the first one with a day with class whose eve,
+     * at the hour of «The week», is still to come. A week without class (a holiday) has none. Without a calendar, the days
+     * with class are the ones the site says.
+     *
+     * @param int $now The time.
+     * @return \stdClass|null With monday and first (Y-m-d: its Monday and its first day with class), at (when it goes, the
+     *                        eve of its first day with class), start (the start of that day) and lines (the events from that
+     *                        day to Sunday, as week() says them); null if none of the next weeks has class.
+     */
+    public static function next_week(int $now): ?\stdClass {
+        $today = self::ymd($now);
+        $monday = self::next_ymd($today, 1 - (int)self::date_of($today)->format('N'));
+        $events = self::events(
+            self::date_of($monday)->getTimestamp(),
+            self::date_of(self::next_ymd($monday, 7 * self::WEEKS))->getTimestamp()
+        );
+        $off = self::days_off($events);
+        for ($i = 0; $i < self::WEEKS; $i++, $monday = self::next_ymd($monday, 7)) {
+            $first = null;
+            for ($j = 0, $day = $monday; $j < 7 && $first === null; $j++, $day = self::next_ymd($day)) {
+                if (self::class_day($day) && !isset($off[$day])) {
+                    $first = $day;
+                }
+            }
+            if ($first === null) {
+                continue;
+            }
+            $at = self::at(self::date_of(self::next_ymd($first, -1)), 'weeklyhour');
+            if ($at <= $now) {
+                continue;
+            }
+            $start = self::date_of($first)->getTimestamp();
+            return (object)['monday' => $monday, 'first' => $first, 'at' => $at, 'start' => $start,
+                'lines' => self::week($events, $start, 8 - (int)self::date_of($first)->format('N'))];
+        }
+        return null;
+    }
+
+    /**
+     * The Monday of the week of a time, in the zone of the site.
+     *
+     * @param int $time The time.
+     * @return string Y-m-d.
+     */
+    public static function monday(int $time): string {
+        $day = self::ymd($time);
+        return self::next_ymd($day, 1 - (int)self::date_of($day)->format('N'));
     }
 
     /**

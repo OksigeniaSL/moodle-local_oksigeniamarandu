@@ -128,6 +128,8 @@ function local_oksigeniamarandu_oksigeniamarandu_posts(): array {
     return [
         'news' => ['review' => false],
         'week' => ['card' => 'this_week'],
+        // One message a week with everything, for a site that switches it on: it brings what is already reviewed.
+        'weekly' => ['review' => false],
         'dayoff' => ['card' => 'no_class'],
         'weather' => ['card' => 'weather'],
         'sky_iss' => ['card' => 'sky'],

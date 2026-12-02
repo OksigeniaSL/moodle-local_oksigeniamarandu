@@ -109,7 +109,7 @@ class watext {
      * The text of a post of the channel for WhatsApp: the title in bold, the lines as a list, the text and, at the end,
      * the link of its button after its label, which is how a button of Telegram goes in WhatsApp.
      *
-     * @param array $content The content of the post: title, lines and text (as channel::clean() leaves them).
+     * @param array $content The content of the post: title, lines, text and sections (as channel::clean() leaves them).
      * @param string $link Where its button goes; empty without a button.
      * @param string $label The label of the button.
      * @return string
@@ -136,6 +136,22 @@ class watext {
         $paragraphs = array_filter(array_map('trim', (array)($content['text'] ?? [])), 'strlen');
         if ($paragraphs) {
             $add(implode("\n", $paragraphs));
+        }
+        foreach ((array)($content['sections'] ?? []) as $section) {
+            $heading = trim((string)($section['title'] ?? ''));
+            $body = array_merge(
+                array_map(function (string $line): string {
+                    return "\u{2022} " . $line;
+                }, array_filter(array_map('trim', (array)($section['lines'] ?? [])), 'strlen')),
+                array_filter(array_map('trim', (array)($section['text'] ?? [])), 'strlen')
+            );
+            if ($heading === '' && !$body) {
+                continue;
+            }
+            $offset = $add(implode("\n", array_merge(array_filter([$heading], 'strlen'), $body)));
+            if ($heading !== '') {
+                $entities[] = ['type' => 'bold', 'offset' => $offset, 'length' => self::units($heading)];
+            }
         }
         if ($link !== '') {
             $before = "\u{1F449} " . ($label !== '' ? $label . ': ' : '');

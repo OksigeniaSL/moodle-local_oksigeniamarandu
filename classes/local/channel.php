@@ -353,6 +353,8 @@ class channel {
             return 0;
         }
         $now = $now ?? time();
+        // A kind that goes in «The week» waits for it, as a part.
+        $part = weekly::holds($declared->key, $urgent);
         $fields = [
             'content' => json_encode($content),
             'urgent' => (int)$urgent,
@@ -364,7 +366,7 @@ class channel {
             $source = ['component' => $component, 'kind' => $kind, 'sourcekey' => $key];
             $waiting = $DB->get_record_select(
                 self::TABLE,
-                "component = :component AND kind = :kind AND sourcekey = :sourcekey AND status IN ('review', 'ready')",
+                "component = :component AND kind = :kind AND sourcekey = :sourcekey AND status IN ('review', 'ready', 'part')",
                 $source,
                 '*',
                 IGNORE_MULTIPLE
@@ -376,9 +378,15 @@ class channel {
                 if (!$changed) {
                     unset($update['content']);
                 }
-                // Changed after it was reviewed or sent to review: it is reviewed again, and the old buttons do nothing.
-                // What each reviewer got of it stays until the new review goes, which takes its place (process()).
-                if ($changed && ($waiting->status === 'review' || $policy === 'review')) {
+                if ($part) {
+                    $update += ['status' => 'part', 'timereview' => null];
+                } else if ($waiting->status === 'part') {
+                    // The week of the channel was switched off while it waited: it goes by itself, as the site says.
+                    $update += ['status' => $policy === 'auto' ? 'ready' : 'review', 'timereview' => null,
+                        'token' => self::new_token()];
+                } else if ($changed && ($waiting->status === 'review' || $policy === 'review')) {
+                    // Changed after it was reviewed or sent to review: it is reviewed again, and the old buttons do nothing.
+                    // What each reviewer got of it stays until the new review goes, which takes its place (process()).
                     $update += ['status' => 'review', 'timereview' => null, 'decidedby' => null,
                         'timedecided' => null, 'token' => self::new_token()];
                 }
@@ -386,7 +394,13 @@ class channel {
                 work::changed();
                 return (int)$waiting->id;
             }
-            if ($DB->record_exists(self::TABLE, $source + ['status' => 'published'])) {
+            if (
+                $DB->record_exists_select(
+                    self::TABLE,
+                    "component = :component AND kind = :kind AND sourcekey = :sourcekey AND status IN ('published', 'merged')",
+                    $source
+                )
+            ) {
                 return 0;
             }
             // What could not go out does not come back as it was: only if it changed. What a person said no to comes back only
@@ -404,7 +418,7 @@ class channel {
             'component' => $component,
             'kind' => $kind,
             'sourcekey' => $key,
-            'status' => $policy === 'auto' ? 'ready' : 'review',
+            'status' => $part ? 'part' : ($policy === 'auto' ? 'ready' : 'review'),
             'token' => self::new_token(),
             'timecreated' => $now,
         ]));
@@ -426,7 +440,7 @@ class channel {
         $count = 0;
         $posts = $DB->get_records(self::TABLE, ['component' => $component, 'kind' => $kind, 'sourcekey' => $key]);
         foreach ($posts as $post) {
-            if (in_array($post->status, ['review', 'ready'], true)) {
+            if (in_array($post->status, ['review', 'ready', 'part'], true)) {
                 $DB->update_record(self::TABLE, (object)['id' => $post->id, 'status' => 'cancelled', 'timemodified' => time()]);
                 $count++;
             } else if ($post->status === 'published' && !$waitingonly) {
@@ -449,12 +463,12 @@ class channel {
      */
     public static function clean(array $content): array {
         global $CFG;
-        $parts = ['title', 'image', 'animation', 'card', 'lines', 'text', 'url', 'label', 'utm', 'ai'];
+        $parts = ['title', 'image', 'animation', 'card', 'lines', 'text', 'sections', 'url', 'label', 'utm', 'ai'];
         $unknown = array_diff(array_keys($content), $parts);
         if ($unknown) {
             throw new \coding_exception('A post has no ' . implode(', ', $unknown));
         }
-        $clean = rich::clean(array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text'])));
+        $clean = rich::clean(array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections'])));
         if (empty($clean['title']) && empty($clean['text'])) {
             throw new \coding_exception('A post needs a title or a text');
         }
@@ -589,6 +603,9 @@ class channel {
                 $DB->update_record(self::TABLE, (object)['id' => $post->id, 'status' => 'published', 'messageid' => $messageid,
                     'error' => null, 'timepublished' => $now, 'timemodified' => $now]);
                 $counts['published']++;
+                if ($post->component === self::COMPONENT && $post->kind === weekly::KIND) {
+                    weekly::published($post, $now);
+                }
                 self::whatsapp('published', $post, null, $now);
             } catch (api_exception $e) {
                 if (self::channel_error($e)) {
@@ -1244,7 +1261,7 @@ class channel {
      * @return array
      */
     private static function rich(array $content): array {
-        return array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text']));
+        return array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections']));
     }
 
     /**
@@ -1304,6 +1321,15 @@ class channel {
             }, (array)($content['lines'] ?? []))),
             implode("\n", (array)($content['text'] ?? [])),
         ], 'strlen');
+        foreach ((array)($content['sections'] ?? []) as $section) {
+            $parts[] = implode("\n", array_merge(
+                array_filter([(string)($section['title'] ?? '')], 'strlen'),
+                array_map(function ($line) {
+                    return '• ' . $line;
+                }, (array)($section['lines'] ?? [])),
+                (array)($section['text'] ?? [])
+            ));
+        }
         return implode("\n\n", $parts);
     }
 

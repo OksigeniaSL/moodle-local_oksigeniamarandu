@@ -1266,6 +1266,11 @@ class api {
         if (!$post) {
             return null;
         }
+        // A post that goes in «The week» of the channel: waiting for it, or in it.
+        $weekly = local\weekly::state($post);
+        if ($weekly !== null) {
+            return $weekly + ['expires' => $post->timeexpires ? (int)$post->timeexpires : null];
+        }
         $time = null;
         if (in_array($post->status, ['review', 'ready'], true)) {
             $time = local\channel::goes_at($post, time());
@@ -1320,7 +1325,8 @@ class api {
             $stats[] = [
                 'key' => $post->sourcekey,
                 'kind' => $post->kind,
-                'status' => $post->status,
+                // What went in «The week» counts as published with it, and what waits for it as ready.
+                'status' => $post->status === 'merged' ? 'published' : ($post->status === 'part' ? 'ready' : $post->status),
                 'timepublished' => $post->timepublished ? (int)$post->timepublished : null,
                 'clicks' => (int)$post->clicks,
                 'reactions' => $reactions,

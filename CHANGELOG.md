@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.84.0 (2026-12-02)
+
+- «The week» of the channel of Telegram: one message a week for a site that wants its channel for information only. It
+  goes on the eve of the first day with class of the week, at 18:00 (`weeklyhour`): on Sunday, or on the last day of a
+  long weekend, as the calendar says; a week without class has none. It brings the agenda of the week, the one written
+  for it (`cli/channel.php --agenda-file`) or the events of the calendar from its first day with class, and then each
+  post of the kinds the site puts in it (`--weekly-parts`), with its heading, as text. Those posts do not go by
+  themselves: they wait as `part` and are `merged` once it is out; `api::channel_state()` and `api::channel_stats()` say
+  `ready` and `published` for them. Urgent posts still go by themselves, and «This week» of the calendar is not
+  prepared while it is on.
+- Rich messages and the posts of the channel take `sections`, each with its title, lines and text: in Telegram, a
+  heading and its list; in the text of the channel of WhatsApp, a title in bold.
+- `cli/channel.php`: what each kind of post does (`--kinds`), «The week» and its agenda, and `--status` with the next one
+  as it would go.
+
 ## 0.83.3 (2026-12-02)
 
 - The menu of an area outside the platform takes a `welcome`: what a chat reads when it joins by a code of that area,

@@ -17,6 +17,7 @@
 namespace local_oksigeniamarandu\task;
 
 use local_oksigeniamarandu\local\calendar;
+use local_oksigeniamarandu\local\weekly;
 
 /**
  * Prepares the posts of the calendar of the site for the channel of Telegram: «This week» and «No class tomorrow».
@@ -36,12 +37,16 @@ class channel_calendar extends \core\task\scheduled_task {
     }
 
     /**
-     * Prepares them; without a channel or a calendar, nothing.
+     * Prepares them, and «The week» if the site has it; without a channel or a calendar, nothing.
      */
     public function execute() {
         $counts = calendar::prepare();
         if (array_sum($counts)) {
             mtrace('Marandu, the calendar of the channel: ' . json_encode($counts));
+        }
+        $counts = weekly::prepare();
+        if (array_sum($counts)) {
+            mtrace('Marandu, the week of the channel: ' . json_encode($counts));
         }
     }
 }

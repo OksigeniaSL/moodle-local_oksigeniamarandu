@@ -53,20 +53,25 @@ class rich {
     /** How long a paragraph can be. */
     private const PARAGRAPH_LENGTH = 1000;
 
+    /** How many sections a card keeps, each with its heading, its list and its text. */
+    private const MAX_SECTIONS = 6;
+
     /**
      * Checks the parts of a card and leaves them ready to keep in the queue.
      *
      * @param array $rich Any of: title (text); image (a URL of this site with a PNG or a JPEG, which Marandu reads and
      *                    uploads, so that it works on a site Telegram cannot reach); lines (texts of a list); text (a text,
-     *                    or several, each line a paragraph); style of the button (primary, danger or success). For WhatsApp,
-     *                    caption (a text with the marks of WhatsApp, up to 4096 characters: the message to forward, under
-     *                    the image) and video (a URL of this site with an MP4, which goes instead of the image there).
+     *                    or several, each line a paragraph); sections (each with its title, lines and text, after the
+     *                    rest, such as the agenda and the menu of a week); style of the button (primary, danger or
+     *                    success). For WhatsApp, caption (a text with the marks of WhatsApp, up to 4096 characters: the
+     *                    message to forward, under the image) and video (a URL of this site with an MP4, which goes
+     *                    instead of the image there).
      * @return array The clean parts; empty if nothing is left to show.
      * @throws \coding_exception With a part it does not know, an image or a video of another site or a style it does not know.
      */
     public static function clean(array $rich): array {
         global $CFG;
-        $unknown = array_diff(array_keys($rich), ['title', 'image', 'lines', 'text', 'style', 'caption', 'video']);
+        $unknown = array_diff(array_keys($rich), ['title', 'image', 'lines', 'text', 'sections', 'style', 'caption', 'video']);
         if ($unknown) {
             throw new \coding_exception('A rich message has no ' . implode(', ', $unknown));
         }
@@ -93,6 +98,7 @@ class rich {
             'image' => $image,
             'lines' => self::plain_list((array)($rich['lines'] ?? []), self::MAX_LINES, self::LINE_LENGTH),
             'text' => self::plain_list($paragraphs, self::MAX_PARAGRAPHS, self::PARAGRAPH_LENGTH),
+            'sections' => self::sections((array)($rich['sections'] ?? [])),
             'caption' => \core_text::substr(trim((string)($rich['caption'] ?? '')), 0, 4096),
             'video' => $video,
         ]);
@@ -126,6 +132,19 @@ class rich {
         }
         foreach ($rich['text'] ?? [] as $paragraph) {
             $blocks[] = ['type' => 'paragraph', 'text' => $paragraph];
+        }
+        foreach ($rich['sections'] ?? [] as $section) {
+            if (!empty($section['title'])) {
+                $blocks[] = ['type' => 'heading', 'text' => $section['title'], 'size' => 3];
+            }
+            if (!empty($section['lines'])) {
+                $blocks[] = ['type' => 'list', 'items' => array_map(function ($line) {
+                    return ['blocks' => [['type' => 'paragraph', 'text' => $line]]];
+                }, $section['lines'])];
+            }
+            foreach ($section['text'] ?? [] as $paragraph) {
+                $blocks[] = ['type' => 'paragraph', 'text' => $paragraph];
+            }
         }
         if ($url !== null) {
             $button = ['text' => $label, 'url' => $url];
@@ -226,6 +245,32 @@ class rich {
      */
     private static function plain($text, int $length): string {
         return \core_text::substr(trim(strip_tags((string)$text)), 0, $length);
+    }
+
+    /**
+     * The sections of a card, clean: each with its title, lines and text; those with nothing to show are left out.
+     *
+     * @param array $sections The sections.
+     * @return array
+     */
+    private static function sections(array $sections): array {
+        $clean = [];
+        foreach (array_slice(array_values($sections), 0, self::MAX_SECTIONS) as $section) {
+            $section = (array)$section;
+            $paragraphs = [];
+            foreach ((array)($section['text'] ?? []) as $text) {
+                $paragraphs = array_merge($paragraphs, preg_split('/\R+/u', (string)$text));
+            }
+            $one = array_filter([
+                'title' => self::plain($section['title'] ?? '', 256),
+                'lines' => self::plain_list((array)($section['lines'] ?? []), self::MAX_LINES, self::LINE_LENGTH),
+                'text' => self::plain_list($paragraphs, self::MAX_PARAGRAPHS, self::PARAGRAPH_LENGTH),
+            ]);
+            if (!empty($one['lines']) || !empty($one['text'])) {
+                $clean[] = $one;
+            }
+        }
+        return $clean;
     }
 
     /**

@@ -181,6 +181,29 @@ final class outside_test extends \advanced_testcase {
     }
 
     /**
+     * Joining by a code of an area with its own welcome reads that welcome, not the one of the site, which speaks of every
+     * notice; an area without one, or a code of another kind, keeps the one of the site.
+     */
+    public function test_welcome(): void {
+        set_config('confirmcards', 0, 'local_oksigeniamarandu');
+        outside::set_menu('llaves', self::MENU);
+        $code = api::invite('local_oksigeniamarandu', 109, null, 'llaves');
+        $this->assertNull(outside::welcome($code));
+        $plain = $this->write('7001', '/start ' . $code, 1);
+        $this->assertStringNotContainsString('tarjeta', $plain['text']);
+
+        $welcome = 'Desde aquí te llegarán los avisos de tu tarjeta: cuándo deja de abrir y lo que pidas. Nada más.';
+        outside::set_menu('llaves', ['welcome' => $welcome] + self::MENU);
+        $code = api::invite('local_oksigeniamarandu', 110, null, 'llaves');
+        $this->assertSame($welcome, outside::welcome($code));
+        $answer = $this->write('7002', '/start ' . $code, 2);
+        $this->assertSame(['method' => 'sendMessage', 'chat_id' => '7002', 'text' => $welcome], $answer);
+        $this->assertNull(outside::welcome(api::invite('core', 0, 2)));
+        $this->expectException(\invalid_parameter_exception::class);
+        outside::set_menu('llaves', ['welcome' => str_repeat('a', 1001)] + self::MENU);
+    }
+
+    /**
      * The command, or the word, opens the menu for a chat joined to the area, and only for it; what it writes that nobody
      * takes gets the menu too.
      */

@@ -61,6 +61,23 @@ class outside {
     }
 
     /**
+     * What a chat reads when it joins by a code of an area whose menu has a welcome: only what that area sends, instead
+     * of the welcome of the site, which speaks of every notice.
+     *
+     * @param string $code The code it joined with, as Marandu keeps it.
+     * @return string|null The welcome; null if the code is not of an area, or its area has none.
+     */
+    public static function welcome(string $code): ?string {
+        global $DB;
+        $link = $DB->get_record(consent::LINKS, ['code' => $code, 'component' => self::COMPONENT]);
+        if (!$link || (string)$link->area === '') {
+            return null;
+        }
+        $welcome = trim((string)(self::menu((string)$link->area)['welcome'] ?? ''));
+        return $welcome === '' ? null : $welcome;
+    }
+
+    /**
      * The menus of every area that has one.
      *
      * @return array By area.
@@ -83,9 +100,10 @@ class outside {
      * Puts the menu of an area, or takes it away.
      *
      * @param string $area The area.
-     * @param array|null $menu command, title, text, prefix, buttons (rows of text and data or url), wait, textafter and
-     *                         photo_b64 (a PNG or a JPEG in base64: the menu goes as that photo, with its text below);
-     *                         null to take it away.
+     * @param array|null $menu command, title, text, prefix, buttons (rows of text and data or url), wait, textafter,
+     *                         photo_b64 (a PNG or a JPEG in base64: the menu goes as that photo, with its text below) and
+     *                         welcome (what a chat reads when it joins by a code of the area, instead of the welcome of
+     *                         the site); null to take it away.
      * @return array|null The menu as it was kept.
      * @throws \invalid_parameter_exception If something of it is not right, saying what.
      */
@@ -146,8 +164,12 @@ class outside {
                 throw new \invalid_parameter_exception('text: with a photo, 1024 characters at most');
             }
         }
+        $welcome = trim((string)($menu['welcome'] ?? ''));
+        if (\core_text::strlen($welcome) > 1000) {
+            throw new \invalid_parameter_exception('welcome: 1000 characters at most');
+        }
         $clean = ['command' => $command, 'title' => $title, 'text' => $text, 'prefix' => $prefix, 'buttons' => $buttons,
-            'wait' => $wait, 'textafter' => $after, 'photo' => self::keep_photo($area, $photo)];
+            'wait' => $wait, 'textafter' => $after, 'photo' => self::keep_photo($area, $photo), 'welcome' => $welcome];
         set_config(self::SETTING . $area, json_encode($clean, JSON_UNESCAPED_UNICODE), self::COMPONENT);
         return $clean;
     }

@@ -272,7 +272,13 @@ class telegram {
         $text = trim((string)$message['text']);
         if (preg_match('/^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{1,64}))?$/', $text, $parts)) {
             $code = isset($parts[1]) ? strtoupper(str_replace(['-', '_'], '', $parts[1])) : null;
-            return self::reply($address, consent::optin_from_message($address, $code, $detail, $name), $api);
+            $result = consent::optin_from_message($address, $code, $detail, $name);
+            $welcome = $result === 'optin' && $code !== null ? outside::welcome($code) : null;
+            if ($welcome !== null) {
+                // Joined by a code of an area with its own welcome (the keys of the doors, say): only what that area sends.
+                return ['method' => 'sendMessage', 'chat_id' => self::chat($address), 'text' => $welcome];
+            }
+            return self::reply($address, $result, $api);
         }
         if (preg_match('/^\/(\w{1,32})(?:@\w+)?(?:\s|$)/u', $text, $parts)) {
             // A command of the menu, in any language of the site, or of the menu of an area the chat is joined to (the

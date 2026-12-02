@@ -90,11 +90,13 @@ and the notices to that item reach it. The answer is always JSON.
 
 The menu of an area (--area alone), on Telegram, for the chats joined to it:
 --menu-file=PATH     Puts it (- for the standard input), as JSON: {command, title, text, prefix, buttons, wait,
-                     textafter}. command (llaves) and title (Llaves) open it; text goes above its buttons, rows of
+                     textafter, welcome}. command (llaves) and title (Llaves) open it; text goes above its buttons, rows of
                      {text, data} with data starting with prefix (oke:), 64 bytes at most, or {text, url}; wait is the
                      note a press shows (empty for none); after a button in textafter, what the person writes in the
                      next 15 minutes goes to the tray too. With photo_b64 (a PNG or a JPEG in base64, 10 MB at most;
                      text, 1024 characters at most) the menu goes as that photo with its text below, uploaded once.
+                     welcome (1000 characters at most) is what a chat reads when it joins by a code of the area,
+                     instead of the welcome of the site, which speaks of every notice.
                      The chats get the command in the menu of their own chat: {menu, chats}.
 --menu               The menu it has: {menu}.
 --menu-remove        Takes it away: {removed, chats}.

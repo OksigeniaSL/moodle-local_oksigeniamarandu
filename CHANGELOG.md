@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.83.3 (2026-12-02)
+
+- The menu of an area outside the platform takes a `welcome`: what a chat reads when it joins by a code of that area,
+  instead of the welcome of the site, which speaks of every notice of the organisation. A chat joined by a code of an
+  area only ever got that area's notices; now its welcome says so too.
+
 ## 0.83.2 (2026-12-02)
 
 - Each vote chooses whether it gives its result as soon as everybody with a ballot voted (ticked unless changed) or waits

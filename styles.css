@@ -1721,6 +1721,92 @@
     }
 }
 
+/* The ballot of a vote of a group: the options as big rows to tap, the one chosen in the colour of the site. */
+.local-oksigeniamarandu-alta .mrd-vote-options {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-options > div {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-option {
+    position: relative;
+    display: block;
+    margin: 0;
+    cursor: pointer;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-option input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-option span {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 3.5rem;
+    padding: 0.6rem 1rem;
+    border: 2px solid var(--mrd-line-strong);
+    border-radius: 1.25rem;
+    background: var(--mrd-bg);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-option span::before {
+    content: "";
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--mrd-line-strong);
+    border-radius: 50%;
+    background: var(--mrd-bg);
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-option input:checked + span {
+    border-color: var(--mrd-blue);
+    background: var(--mrd-blue-soft);
+    color: var(--mrd-blue-text);
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-option input:checked + span::before {
+    border: 7px solid var(--mrd-blue);
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-option input:focus-visible + span {
+    outline: 3px solid var(--mrd-blue-line);
+    outline-offset: 2px;
+}
+
+.local-oksigeniamarandu-alta [data-cast]:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-error {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--mrd-red-line);
+    border-radius: 1rem;
+    background: var(--mrd-red-soft);
+    color: var(--mrd-red-text);
+    font-size: 15px;
+    text-align: center;
+}
+
+.local-oksigeniamarandu-alta .mrd-vote-secret {
+    text-align: center;
+}
+
 /* Last, so that it wins: what is hidden stays hidden whatever its display. */
 .local-oksigeniamarandu-wizard [hidden],
 .local-oksigeniamarandu-alta [hidden],
@@ -7801,4 +7887,157 @@ body.oks-a11y-pause .local-oksigeniamarandu-dash .mrd-confetti {
     padding: 8px 12px;
     border-radius: 10px;
     background: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+/* The page of the votes of the groups: cards in the colours of the theme, the totals of a closed vote as bars. */
+.local-oksigeniamarandu-votes {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.local-oksigeniamarandu-votes h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.35rem;
+}
+
+.local-oksigeniamarandu-votes h3 {
+    margin: 0.15rem 0 0.5rem;
+    font-size: 1.15rem;
+}
+
+.local-oksigeniamarandu-votes h4 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-lead {
+    margin: 0;
+    color: var(--bs-secondary-color, #5f6b76);
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-card {
+    margin: 0 0 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 1rem;
+    background: var(--bs-body-bg, #fff);
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-form label,
+.local-oksigeniamarandu-votes .mrd-votes-form legend {
+    margin: 0.5rem 0 0;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-form fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.5rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-when {
+    width: auto;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-form .btn {
+    align-self: flex-start;
+    margin-top: 0.5rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-hint,
+.local-oksigeniamarandu-votes .mrd-votes-meta {
+    margin: 0;
+    color: var(--bs-secondary-color, #5f6b76);
+    font-size: 0.95rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-count {
+    margin: 0.5rem 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-missing li,
+.local-oksigeniamarandu-votes .mrd-votes-people li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0;
+    border-top: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-who {
+    flex: 1 1 14rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-row .form-control {
+    flex: 1 1 12rem;
+    width: auto;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-tools {
+    justify-content: space-between;
+    margin-top: 1rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-group summary {
+    cursor: pointer;
+    font-size: 1.1rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0.5rem 0;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-results > div {
+    display: grid;
+    grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-results dt {
+    font-weight: 400;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-results dd {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.local-oksigeniamarandu-votes .mrd-votes-bar {
+    display: block;
+    min-width: 4px;
+    height: 0.9rem;
+    border-radius: 0.45rem;
+    background: var(--bs-primary, #2563a8);
 }

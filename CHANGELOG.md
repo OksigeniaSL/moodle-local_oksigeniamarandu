@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.83.0 (2026-12-02)
+
+- Anonymous votes of small groups by WhatsApp: a board, a council, a staff meeting. A new page, «Votes», for whoever
+  sets up the groups (the capability `local/oksigeniamarandu:votes`) and for the people marked to open the votes of
+  their group: a group has people with a name and a mobile, with an account of the site or without one. A vote has a
+  question, its options (for, against and abstain unless changed) and when it closes. Opening it sends each person a
+  ballot by WhatsApp with a link of their own that votes once, from the mobile, without signing in. The page shows how
+  many voted, who got no ballot (with a button to send it) and closes the vote now; it closes on its own when its time
+  is up or everybody voted, and the result goes to the whole group by WhatsApp.
+- Nobody can tell what anybody voted, not even with the database in hand: the key of each link travels only in the
+  message, after the # of the address (the browser never sends it to the web server, so it stays out of its logs); the
+  site keeps one hash of it next to whom it went, and the ballot another hash, which the first cannot give, with the
+  option and nothing else; who voted is not written anywhere (the participation is the number of ballots), and on
+  closing only the totals stay.
+- The ballots and results can go out from another number of the same WhatsApp account: `cli/vote.php --phone=ID`. The
+  two templates (`vote_invite` and `vote_outcome` unless named otherwise) go to Meta with
+  `cli/vote.php --create-templates`, in the language of the site.
+
 ## 0.82.0 (2026-11-30)
 
 - What a person of the team answers in a conversation reaches the plugins that listen, the same way as what the contact

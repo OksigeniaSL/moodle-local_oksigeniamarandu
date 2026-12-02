@@ -75,7 +75,7 @@ final class provider_test extends provider_testcase {
             'local_oksigeniamarandu_bulk', 'local_oksigeniamarandu_teamconv', 'local_oksigeniamarandu_teammsg',
             'local_oksigeniamarandu_teamread', 'local_oksigeniamarandu_mail', 'local_oksigeniamarandu_mailbad',
             'local_oksigeniamarandu_mailout', 'mailjet', 'proposalreceiver', 'local_oksigeniamarandu_note',
-            'local_oksigeniamarandu_help'],
+            'local_oksigeniamarandu_help', 'local_oksigeniamarandu_vmember', 'local_oksigeniamarandu_vpoll'],
             $names
         );
     }

@@ -1,0 +1,261 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oksigeniamarandu/votes
+    @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    The votes of the groups: a new one, the open ones with how many voted, the closed ones with their totals and, for
+    whoever sets them up, the groups with their people.
+
+    Context variables required for this template:
+    * sesskey, actionurl - Where the forms post.
+    * notconfigured - WhatsApp is not connected.
+    * hascanopen, canopen, onegroup, firstgroup, firstgroupname - The groups where the person opens votes.
+    * options, extraoptions - The options of a new vote, and the empty boxes for more.
+    * closes, minclose - When a new vote closes unless changed, and the earliest it can.
+    * hasopen, open - The open votes: id, group, question, closes, participation, hasmissing, missing.
+    * hasclosed, closed - The closed votes: group, question, closedat, participation, rows (label, n, width).
+    * manage, nogroups, groups - The groups: id, name, count, expanded, empty, people, query, results, noresults.
+
+    Example context (json):
+    {
+        "sesskey": "abc",
+        "actionurl": "https://example.com/local/oksigeniamarandu/votes.php",
+        "notconfigured": false,
+        "hascanopen": true,
+        "canopen": [{"id": 1, "name": "Junta directiva"}],
+        "onegroup": true,
+        "firstgroup": 1,
+        "firstgroupname": "Junta directiva",
+        "options": [{"value": "A favor"}, {"value": "En contra"}, {"value": "Abstención"}],
+        "extraoptions": [{"n": 1}],
+        "closes": "2026-12-04T14:00",
+        "minclose": "2026-12-02T12:05",
+        "hasopen": true,
+        "open": [{"id": 3, "group": "Junta directiva", "question": "¿Aprobamos el presupuesto?",
+            "closes": "Se cierra el jueves, 4 de diciembre de 2026, 14:00", "participation": "Han votado 4 de 9",
+            "hasmissing": true, "missing": [{"memberid": 7, "name": "Luis Medina"}]}],
+        "hasclosed": true,
+        "closed": [{"group": "Junta directiva", "question": "¿Cambiamos la fecha de la reunión?",
+            "closedat": "Se cerró el lunes, 1 de diciembre de 2026, 20:00", "participation": "Han votado 8 de 9",
+            "rows": [{"label": "A favor", "n": 6, "width": 100}, {"label": "En contra", "n": 2, "width": 33}]}],
+        "manage": true,
+        "nogroups": false,
+        "groups": [{"id": 1, "name": "Junta directiva", "count": 1, "expanded": true, "empty": false, "query": "",
+            "people": [{"id": 7, "name": "Luis Medina", "phone": "+34600000000", "account": true, "canopen": true}],
+            "results": [], "noresults": false}]
+    }
+}}
+<div class="local-oksigeniamarandu-votes">
+    {{#notconfigured}}
+    <div class="alert alert-warning">{{#str}} votes:notconfigured, local_oksigeniamarandu {{/str}}</div>
+    {{/notconfigured}}
+    <p class="mrd-votes-lead">{{#str}} votes:anonymity, local_oksigeniamarandu {{/str}}</p>
+
+    {{#hascanopen}}
+    <section class="mrd-votes-card" aria-labelledby="mrd-votes-new">
+        <h2 id="mrd-votes-new">{{#str}} votes:new, local_oksigeniamarandu {{/str}}</h2>
+        <form method="post" action="{{actionurl}}" class="mrd-votes-form">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="open">
+            {{#onegroup}}
+            <input type="hidden" name="groupid" value="{{firstgroup}}">
+            <p class="mrd-votes-meta">{{#str}} votes:group, local_oksigeniamarandu {{/str}}: <strong>{{firstgroupname}}</strong></p>
+            {{/onegroup}}
+            {{^onegroup}}
+            <label for="mrd-votes-group">{{#str}} votes:group, local_oksigeniamarandu {{/str}}</label>
+            <select id="mrd-votes-group" name="groupid" class="form-select custom-select">
+                {{#canopen}}<option value="{{id}}">{{name}}</option>{{/canopen}}
+            </select>
+            {{/onegroup}}
+            <label for="mrd-votes-question">{{#str}} votes:question, local_oksigeniamarandu {{/str}}</label>
+            <textarea id="mrd-votes-question" name="question" class="form-control" rows="2" maxlength="500" required aria-describedby="mrd-votes-qhint"></textarea>
+            <p class="mrd-votes-hint" id="mrd-votes-qhint">{{#str}} votes:questionhint, local_oksigeniamarandu {{/str}}</p>
+            <fieldset>
+                <legend>{{#str}} votes:options, local_oksigeniamarandu {{/str}}</legend>
+                <div class="mrd-votes-options">
+                    {{#options}}<input type="text" name="options[]" value="{{value}}" class="form-control" maxlength="60" aria-label="{{value}}">{{/options}}
+                    {{#extraoptions}}<input type="text" name="options[]" value="" class="form-control" maxlength="60" placeholder="{{#str}} votes:addoption, local_oksigeniamarandu {{/str}}" aria-label="{{#str}} votes:addoption, local_oksigeniamarandu {{/str}}">{{/extraoptions}}
+                </div>
+            </fieldset>
+            <label for="mrd-votes-closes">{{#str}} votes:close, local_oksigeniamarandu {{/str}}</label>
+            <input type="datetime-local" id="mrd-votes-closes" name="closes" value="{{closes}}" min="{{minclose}}" class="form-control mrd-votes-when" required>
+            <p class="mrd-votes-hint">{{#str}} votes:openhelp, local_oksigeniamarandu {{/str}}</p>
+            <button type="submit" class="btn btn-primary">{{#str}} votes:openbutton, local_oksigeniamarandu {{/str}}</button>
+        </form>
+    </section>
+    {{/hascanopen}}
+
+    {{#hasopen}}
+    <section aria-labelledby="mrd-votes-open">
+        <h2 id="mrd-votes-open">{{#str}} votes:open, local_oksigeniamarandu {{/str}}</h2>
+        {{#open}}
+        <article class="mrd-votes-card">
+            <p class="mrd-votes-meta">{{group}}</p>
+            <h3>{{question}}</h3>
+            <p class="mrd-votes-meta">{{closes}}</p>
+            <p class="mrd-votes-count">{{participation}}</p>
+            {{#hasmissing}}
+            <div class="mrd-votes-missing">
+                <h4>{{#str}} votes:withoutballot, local_oksigeniamarandu {{/str}}</h4>
+                <ul class="list-unstyled">
+                    {{#missing}}
+                    <li>
+                        <span>{{name}}</span>
+                        <form method="post" action="{{actionurl}}">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="action" value="sendmissing">
+                            <input type="hidden" name="pollid" value="{{id}}">
+                            <input type="hidden" name="memberid" value="{{memberid}}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">{{#str}} votes:sendmissing, local_oksigeniamarandu {{/str}}</button>
+                        </form>
+                    </li>
+                    {{/missing}}
+                </ul>
+            </div>
+            {{/hasmissing}}
+            <form method="post" action="{{actionurl}}" data-confirm="{{#str}} votes:closenowconfirm, local_oksigeniamarandu {{/str}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="action" value="closenow">
+                <input type="hidden" name="pollid" value="{{id}}">
+                <button type="submit" class="btn btn-outline-secondary">{{#str}} votes:closenow, local_oksigeniamarandu {{/str}}</button>
+            </form>
+        </article>
+        {{/open}}
+    </section>
+    {{/hasopen}}
+
+    {{#hasclosed}}
+    <section aria-labelledby="mrd-votes-closed">
+        <h2 id="mrd-votes-closed">{{#str}} votes:closed, local_oksigeniamarandu {{/str}}</h2>
+        {{#closed}}
+        <article class="mrd-votes-card">
+            <p class="mrd-votes-meta">{{group}}</p>
+            <h3>{{question}}</h3>
+            <dl class="mrd-votes-results">
+                {{#rows}}
+                <div>
+                    <dt>{{label}}</dt>
+                    <dd><span class="mrd-votes-bar" style="width: {{width}}%"></span><strong>{{n}}</strong></dd>
+                </div>
+                {{/rows}}
+            </dl>
+            <p class="mrd-votes-meta">{{participation}}</p>
+            <p class="mrd-votes-meta">{{closedat}}</p>
+        </article>
+        {{/closed}}
+    </section>
+    {{/hasclosed}}
+    {{^hasopen}}{{^hasclosed}}{{#hascanopen}}
+    <p class="mrd-votes-meta">{{#str}} votes:nothing, local_oksigeniamarandu {{/str}}</p>
+    {{/hascanopen}}{{/hasclosed}}{{/hasopen}}
+
+    {{#manage}}
+    <section aria-labelledby="mrd-votes-groups">
+        <h2 id="mrd-votes-groups">{{#str}} votes:groups, local_oksigeniamarandu {{/str}}</h2>
+        {{#nogroups}}<p class="mrd-votes-meta">{{#str}} votes:nogroups, local_oksigeniamarandu {{/str}}</p>{{/nogroups}}
+        {{#groups}}
+        <details class="mrd-votes-card mrd-votes-group" {{#expanded}}open{{/expanded}}>
+            <summary><strong>{{name}}</strong> <span class="mrd-votes-meta">({{count}})</span></summary>
+            <h3 class="sr-only">{{#str}} votes:people, local_oksigeniamarandu {{/str}}</h3>
+            {{#empty}}<p class="mrd-votes-meta">{{#str}} votes:emptygroup, local_oksigeniamarandu {{/str}}</p>{{/empty}}
+            <ul class="list-unstyled mrd-votes-people">
+                {{#people}}
+                <li>
+                    <span class="mrd-votes-who"><strong>{{name}}</strong> <span class="mrd-votes-meta">{{phone}}</span>{{#account}} <span class="badge bg-secondary">{{#str}} votes:account, local_oksigeniamarandu {{/str}}</span>{{/account}}</span>
+                    {{#account}}
+                    <form method="post" action="{{actionurl}}">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}">
+                        <input type="hidden" name="action" value="canopen">
+                        <input type="hidden" name="groupid" value="{{groupid}}">
+                        <input type="hidden" name="memberid" value="{{id}}">
+                        <input type="hidden" name="on" value="{{^canopen}}1{{/canopen}}{{#canopen}}0{{/canopen}}">
+                        <button type="submit" class="btn btn-sm {{#canopen}}btn-primary{{/canopen}}{{^canopen}}btn-outline-secondary{{/canopen}}" aria-pressed="{{#canopen}}true{{/canopen}}{{^canopen}}false{{/canopen}}">{{#str}} votes:canopen, local_oksigeniamarandu {{/str}}</button>
+                    </form>
+                    {{/account}}
+                    <form method="post" action="{{actionurl}}">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}">
+                        <input type="hidden" name="action" value="removeperson">
+                        <input type="hidden" name="groupid" value="{{groupid}}">
+                        <input type="hidden" name="memberid" value="{{id}}">
+                        <button type="submit" class="btn btn-sm btn-link">{{#str}} votes:remove, local_oksigeniamarandu {{/str}}</button>
+                    </form>
+                </li>
+                {{/people}}
+            </ul>
+            <p class="mrd-votes-hint">{{#str}} votes:canopenhint, local_oksigeniamarandu {{/str}}</p>
+
+            <h4>{{#str}} votes:addperson, local_oksigeniamarandu {{/str}}</h4>
+            <form method="post" action="{{actionurl}}" class="mrd-votes-row">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="action" value="addperson">
+                <input type="hidden" name="groupid" value="{{id}}">
+                <input type="text" name="name" class="form-control" required maxlength="120" placeholder="{{#str}} votes:name, local_oksigeniamarandu {{/str}}" aria-label="{{#str}} votes:name, local_oksigeniamarandu {{/str}}">
+                <input type="tel" name="phone" class="form-control" required maxlength="32" placeholder="{{#str}} votes:mobile, local_oksigeniamarandu {{/str}}" aria-label="{{#str}} votes:mobile, local_oksigeniamarandu {{/str}}">
+                <button type="submit" class="btn btn-secondary">{{#str}} votes:add, local_oksigeniamarandu {{/str}}</button>
+            </form>
+            <form method="get" action="{{actionurl}}" class="mrd-votes-row">
+                <input type="hidden" name="g" value="{{id}}">
+                <input type="search" name="q" value="{{query}}" class="form-control" placeholder="{{#str}} votes:search, local_oksigeniamarandu {{/str}}" aria-label="{{#str}} votes:fromaccount, local_oksigeniamarandu {{/str}}">
+                <button type="submit" class="btn btn-outline-secondary">{{#str}} votes:find, local_oksigeniamarandu {{/str}}</button>
+            </form>
+            {{#noresults}}<p class="mrd-votes-meta">{{#str}} noresults {{/str}}</p>{{/noresults}}
+            <ul class="list-unstyled mrd-votes-people">
+                {{#results}}
+                <li>
+                    <span class="mrd-votes-who"><strong>{{name}}</strong> <span class="mrd-votes-meta">{{email}}</span>{{^phone}} <span class="mrd-votes-meta">({{#str}} votes:noprofilephone, local_oksigeniamarandu {{/str}})</span>{{/phone}}</span>
+                    {{#phone}}
+                    <form method="post" action="{{actionurl}}">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}">
+                        <input type="hidden" name="action" value="adduser">
+                        <input type="hidden" name="groupid" value="{{groupid}}">
+                        <input type="hidden" name="userid" value="{{id}}">
+                        <button type="submit" class="btn btn-sm btn-secondary">{{#str}} votes:add, local_oksigeniamarandu {{/str}}</button>
+                    </form>
+                    {{/phone}}
+                </li>
+                {{/results}}
+            </ul>
+
+            <div class="mrd-votes-row mrd-votes-tools">
+                <form method="post" action="{{actionurl}}" class="mrd-votes-row">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <input type="hidden" name="action" value="rename">
+                    <input type="hidden" name="groupid" value="{{id}}">
+                    <input type="text" name="name" value="{{name}}" class="form-control" required maxlength="120" aria-label="{{#str}} votes:groupname, local_oksigeniamarandu {{/str}}">
+                    <button type="submit" class="btn btn-outline-secondary">{{#str}} votes:rename, local_oksigeniamarandu {{/str}}</button>
+                </form>
+                <form method="post" action="{{actionurl}}" data-confirm="{{#str}} votes:deletegroupconfirm, local_oksigeniamarandu {{/str}}">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <input type="hidden" name="action" value="deletegroup">
+                    <input type="hidden" name="groupid" value="{{id}}">
+                    <button type="submit" class="btn btn-link text-danger">{{#str}} votes:deletegroup, local_oksigeniamarandu {{/str}}</button>
+                </form>
+            </div>
+        </details>
+        {{/groups}}
+        <form method="post" action="{{actionurl}}" class="mrd-votes-card mrd-votes-row">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="creategroup">
+            <label for="mrd-votes-newgroup" class="sr-only">{{#str}} votes:groupname, local_oksigeniamarandu {{/str}}</label>
+            <input type="text" id="mrd-votes-newgroup" name="name" class="form-control" required maxlength="120" placeholder="{{#str}} votes:newgroup, local_oksigeniamarandu {{/str}}">
+            <button type="submit" class="btn btn-secondary">{{#str}} votes:creategroup, local_oksigeniamarandu {{/str}}</button>
+        </form>
+    </section>
+    {{/manage}}
+</div>

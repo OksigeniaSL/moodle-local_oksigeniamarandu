@@ -1,0 +1,76 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oksigeniamarandu/vote_ballot
+    @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    The ballot of a vote of a group, on the mobile, without an account. It opens empty: js/vote.js reads the key after
+    the # of the address, asks for the vote and shows one of the screens. The same look as the page where a family joins
+    the notices.
+
+    Context variables required for this template:
+    * sitename, initials - The organization.
+    * actionurl - Where the page asks.
+    * confirm - The words of the button, with %s for the option.
+    * closes - When it closes, with %s for the day.
+
+    Example context (json):
+    {
+        "sitename": "Colegio Ejemplo",
+        "initials": "CE",
+        "actionurl": "https://example.com/local/oksigeniamarandu/vote.php",
+        "confirm": "Votar «%s»",
+        "closes": "Se cierra el %s"
+    }
+}}
+<div class="local-oksigeniamarandu-alta mrd-vote" data-mrd-vote data-action="{{actionurl}}" data-confirm="{{confirm}}" data-closes="{{closes}}" data-already="{{#str}} votes:ballot:already, local_oksigeniamarandu {{/str}}" data-sending="{{#str}} votes:ballot:sending, local_oksigeniamarandu {{/str}}" data-choose="{{#str}} votes:ballot:choose, local_oksigeniamarandu {{/str}}">
+    <div class="mrd-centre"><span class="mrd-crest" aria-hidden="true">{{initials}}</span>{{sitename}}</div>
+
+    <section class="mrd-screen" data-screen="loading" aria-live="polite">
+        <div class="mrd-hero" aria-hidden="true"><span class="mrd-spin"></span></div>
+        <p class="mrd-note">{{#str}} votes:ballot:loading, local_oksigeniamarandu {{/str}}</p>
+    </section>
+
+    <section class="mrd-screen" data-screen="gone" hidden>
+        <div class="mrd-hero mrd-broken" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 14.5 7 17a3 3 0 0 1-4.2-4.2L5.5 10"/><path d="M14.5 9.5 17 7a3 3 0 0 0-4.2-4.2L10 5.5"/><path d="M4 4l2 2M18 18l2 2M15 21v-2M3 9h2M21 15h-2M9 3v2"/></svg></div>
+        <h1>{{#str}} votes:ballot:gone, local_oksigeniamarandu {{/str}}</h1>
+        <p class="mrd-note">{{#str}} votes:ballot:gonetext, local_oksigeniamarandu {{/str}}</p>
+    </section>
+
+    <section class="mrd-screen" data-screen="ballot" hidden>
+        <p class="mrd-for" data-field="group"></p>
+        <h1 data-field="question"></h1>
+        <p class="mrd-note" data-field="closes"></p>
+        <fieldset class="mrd-vote-options">
+            <legend class="sr-only">{{#str}} votes:ballot:choose, local_oksigeniamarandu {{/str}}</legend>
+            <div data-field="options"></div>
+        </fieldset>
+        <button type="button" class="mrd-big mrd-primary" data-cast disabled></button>
+        <p class="mrd-vote-error" data-field="error" role="alert" hidden>{{#str}} votes:ballot:error, local_oksigeniamarandu {{/str}}</p>
+        <p class="mrd-small mrd-vote-secret">{{#str}} votes:ballot:secret, local_oksigeniamarandu {{/str}}</p>
+    </section>
+
+    <section class="mrd-screen" data-screen="done" hidden>
+        <div class="mrd-hero mrd-done" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></div>
+        <h1 data-field="donetitle">{{#str}} votes:ballot:done, local_oksigeniamarandu {{/str}}</h1>
+        <p class="mrd-for" data-field="donequestion"></p>
+        <p class="mrd-note">{{#str}} votes:ballot:donetext, local_oksigeniamarandu {{/str}}</p>
+        <p class="mrd-small mrd-vote-secret">{{#str}} votes:ballot:secret, local_oksigeniamarandu {{/str}}</p>
+    </section>
+
+</div>

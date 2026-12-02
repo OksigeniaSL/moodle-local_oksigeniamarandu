@@ -37,6 +37,10 @@ if (class_exists(\core\hook\navigation\primary_extend::class)) {
         'hook' => \core\hook\navigation\primary_extend::class,
         'callback' => [\local_oksigeniamarandu\local\chat\entry::class, 'primary'],
     ];
+    $callbacks[] = [
+        'hook' => \core\hook\navigation\primary_extend::class,
+        'callback' => [\local_oksigeniamarandu\local\votes::class, 'primary'],
+    ];
 }
 // The notices of the plugins that Moodle turns into a mail, marked for the way of Marandu (Moodle 5.3 and later).
 if (class_exists(\core\hook\email\before_email_to_user::class)) {

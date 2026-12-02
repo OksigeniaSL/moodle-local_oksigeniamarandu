@@ -1687,6 +1687,7 @@ $string['oksigeniamarandu:inbox'] = 'Ask what the site knows of a WhatsApp numbe
 $string['oksigeniamarandu:proposals'] = 'Read and close the proposals of improvement';
 $string['oksigeniamarandu:propose'] = 'Propose an improvement of a tool';
 $string['oksigeniamarandu:share'] = 'Send work of the class to the Telegram channel';
+$string['oksigeniamarandu:votes'] = 'Set up the groups that vote and open any of their votes';
 $string['panel'] = 'Notices panel';
 $string['panel:and'] = ' and ';
 $string['panel:blocked:account'] = 'Stopped: Meta does not let it send';
@@ -2030,6 +2031,13 @@ $string['privacy:metadata:teamread:userid'] = 'The person.';
 $string['privacy:metadata:telegram'] = 'The notices go out through the bot of the site on Telegram.';
 $string['privacy:metadata:telegram:chat'] = 'The chat of the person on Telegram';
 $string['privacy:metadata:telegram:message'] = 'The text of the notice, with its link';
+$string['privacy:metadata:vmember'] = 'The people of the groups that vote: a name and a mobile, with an account of the site or without one. What each one voted is not kept anywhere.';
+$string['privacy:metadata:vmember:canopen'] = 'Whether they open the votes of their group.';
+$string['privacy:metadata:vmember:name'] = 'Their name.';
+$string['privacy:metadata:vmember:phone'] = 'Their mobile, where the ballots and the results go.';
+$string['privacy:metadata:vmember:userid'] = 'Their account, if they have one.';
+$string['privacy:metadata:vpoll'] = 'The votes of the groups.';
+$string['privacy:metadata:vpoll:openedby'] = 'Who opened the vote.';
 $string['privacy:metadata:waid'] = 'The number behind each identifier WhatsApp gives, to know who writes when WhatsApp does not give the number.';
 $string['privacy:metadata:waid:phone'] = 'The number.';
 $string['privacy:metadata:waid:waid'] = 'The identifier.';
@@ -2296,6 +2304,7 @@ $string['task:sendmail'] = 'Send the mails that wait';
 $string['task:sendqueue'] = 'Send the WhatsApp notices';
 $string['task:spendrefresh'] = 'Read what WhatsApp costs this month';
 $string['task:synctemplates'] = 'Send to Meta the new or changed templates, and ask how they are';
+$string['task:votes'] = 'Close the votes that are due and send their result';
 $string['telegram:bot'] = 'The bot';
 $string['telegram:change'] = 'Change the bot';
 $string['telegram:checking'] = 'Checking with Telegram…';
@@ -2410,6 +2419,96 @@ $string['telegram:track:join'] = 'Join from your phone';
 $string['telegram:track:test'] = 'Try it';
 $string['templates:problem:edge'] = 'It starts or ends with a value ({{1}}), and Meta refuses those templates. It does not go: whoever makes the plugin has to change it.';
 $string['templates:problem:numbers'] = 'Its values are not numbered in a row from {{1}}, and Meta refuses it. It does not go: whoever makes the plugin has to change it.';
+$string['votes:account'] = 'With an account';
+$string['votes:add'] = 'Add';
+$string['votes:addoption'] = 'Add an option';
+$string['votes:addperson'] = 'Add a person';
+$string['votes:anonymity'] = 'Nobody can see what each person voted: neither whoever opens the vote nor whoever administers the site. Only the votes are counted.';
+$string['votes:badclose'] = 'It closes between five minutes and thirty days from now.';
+$string['votes:badphone'] = 'That mobile cannot be one: write it with its country code, such as +34 600 000 000.';
+$string['votes:ballot:already'] = 'You already voted';
+$string['votes:ballot:change'] = 'Choose another';
+$string['votes:ballot:choose'] = 'Choose an option';
+$string['votes:ballot:closes'] = 'Closes on {$a}';
+$string['votes:ballot:confirm'] = 'Vote «{$a}»';
+$string['votes:ballot:done'] = 'Vote saved';
+$string['votes:ballot:donetext'] = 'The result will reach you by WhatsApp when the vote closes.';
+$string['votes:ballot:error'] = 'The vote could not be saved. Check the connection and try again.';
+$string['votes:ballot:gone'] = 'This link no longer works';
+$string['votes:ballot:gonetext'] = 'The vote has closed, or the link is incomplete. If it is still open, open the link again from the WhatsApp message.';
+$string['votes:ballot:loading'] = 'Opening your ballot…';
+$string['votes:ballot:retry'] = 'Try again';
+$string['votes:ballot:secret'] = 'Your vote is kept without your name: nobody can see what you voted.';
+$string['votes:ballot:sending'] = 'Saving your vote…';
+$string['votes:ballot:title'] = 'Your ballot';
+$string['votes:canopen'] = 'Opens votes';
+$string['votes:canopenhint'] = 'Only people with an account open votes.';
+$string['votes:close'] = 'Closes';
+$string['votes:closed'] = 'Closed';
+$string['votes:closedat'] = 'Closed on {$a}';
+$string['votes:closenow'] = 'Close now';
+$string['votes:closenowconfirm'] = 'Close it now? Whoever has not voted will not be able to.';
+$string['votes:creategroup'] = 'Create the group';
+$string['votes:deletegroup'] = 'Remove the group';
+$string['votes:deletegroupconfirm'] = 'Remove the group, its people and its closed votes?';
+$string['votes:emptygroup'] = 'Nobody yet. Add the people who vote, with their mobile.';
+$string['votes:exgroup'] = 'Board';
+$string['votes:exquestion'] = 'Do we approve the budget for next year?';
+$string['votes:extotals'] = 'For: 6, Against: 2, Abstain: 1';
+$string['votes:find'] = 'Look for';
+$string['votes:fromaccount'] = 'From an account of the site';
+$string['votes:group'] = 'Group';
+$string['votes:groupname'] = 'Name of the group';
+$string['votes:groups'] = 'Groups';
+$string['votes:mobile'] = 'Mobile';
+$string['votes:name'] = 'Name';
+$string['votes:new'] = 'New vote';
+$string['votes:newgroup'] = 'New group';
+$string['votes:nogroups'] = 'There are no groups yet. Create the first one below.';
+$string['votes:nomembers'] = 'The group has nobody yet.';
+$string['votes:nonesent'] = 'No ballot could leave by WhatsApp: {$a}';
+$string['votes:nophone'] = '{$a} has no mobile in their profile: add them with their name and mobile.';
+$string['votes:noprofilephone'] = 'no mobile in the profile';
+$string['votes:noquestion'] = 'Write the question.';
+$string['votes:notconfigured'] = 'WhatsApp is not connected, and the ballots go by WhatsApp.';
+$string['votes:nothing'] = 'No votes yet.';
+$string['votes:open'] = 'Open';
+$string['votes:openbutton'] = 'Open and send the ballots';
+$string['votes:opened'] = 'Ballots sent: {$a}.';
+$string['votes:openhelp'] = 'Each person of the group gets their own link by WhatsApp, also you if you are in it.';
+$string['votes:optabstain'] = 'Abstain';
+$string['votes:optagainst'] = 'Against';
+$string['votes:optfor'] = 'For';
+$string['votes:options'] = 'Options';
+$string['votes:participation'] = '{$a->voted} of {$a->total} voted';
+$string['votes:people'] = 'People';
+$string['votes:question'] = 'Question';
+$string['votes:questionhint'] = 'As it will reach everybody: «Do we approve…?»';
+$string['votes:remove'] = 'Remove';
+$string['votes:rename'] = 'Change the name';
+$string['votes:search'] = 'Name, mail or username';
+$string['votes:sendmissing'] = 'Send their ballot';
+$string['votes:sentmissing'] = 'Ballot sent to {$a}.';
+$string['votes:title'] = 'Votes';
+$string['votes:toomany'] = 'A group has {$a} people at most.';
+$string['votes:tplbutton'] = 'Vote';
+$string['votes:tplopen'] = 'Your vote is pending
+
+Group: {{1}}
+Question: {{2}}
+Deadline: {{3}}
+
+The button opens your ballot, which is personal and good for one vote.';
+$string['votes:tplresult'] = 'Result of a vote
+
+Group: {{1}}
+Question: {{2}}
+Result: {{3}}
+Turnout: {{4}} of {{5}}
+
+Thank you for taking part.';
+$string['votes:unsent'] = 'They did not leave for: {$a}';
+$string['votes:withoutballot'] = 'Without a ballot';
 $string['wachannel'] = 'WhatsApp channel';
 $string['wachannel:add'] = 'Add someone else';
 $string['wachannel:add_desc'] = 'Their username or their email. Added with «Save».';

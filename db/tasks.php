@@ -127,4 +127,14 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '*',
     ],
+    [
+        // The votes of the groups: those whose time is up, or where everybody voted, close and send their result.
+        'classname' => 'local_oksigeniamarandu\task\votes_close',
+        'blocking' => 0,
+        'minute' => '*',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];

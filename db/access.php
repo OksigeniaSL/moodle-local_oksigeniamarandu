@@ -81,4 +81,12 @@ $capabilities = [
         'contextlevel' => CONTEXT_SYSTEM,
         'archetypes' => ['manager' => CAP_ALLOW],
     ],
+    // Set up the groups that vote (their people and who opens votes) and open or close any of their votes. The people
+    // marked in a group open the votes of that group without it.
+    'local/oksigeniamarandu:votes' => [
+        'riskbitmask' => RISK_PERSONAL | RISK_SPAM,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => ['manager' => CAP_ALLOW],
+    ],
 ];

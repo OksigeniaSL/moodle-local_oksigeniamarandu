@@ -255,6 +255,15 @@ class provider implements
             'category' => 'privacy:metadata:mailout:category',
             'timecreated' => 'privacy:metadata:mailout:timecreated',
         ], 'privacy:metadata:mailout');
+        $collection->add_database_table('local_oksigeniamarandu_vmember', [
+            'name' => 'privacy:metadata:vmember:name',
+            'phone' => 'privacy:metadata:vmember:phone',
+            'userid' => 'privacy:metadata:vmember:userid',
+            'canopen' => 'privacy:metadata:vmember:canopen',
+        ], 'privacy:metadata:vmember');
+        $collection->add_database_table('local_oksigeniamarandu_vpoll', [
+            'openedby' => 'privacy:metadata:vpoll:openedby',
+        ], 'privacy:metadata:vpoll');
         $collection->add_external_location_link('mailjet', [
             'email' => 'privacy:metadata:mailjet:email',
             'message' => 'privacy:metadata:mailjet:message',
@@ -296,6 +305,8 @@ class provider implements
             || $DB->record_exists(notes::TABLE, ['userid' => $userid])
             || $DB->record_exists(notes::HELP, ['userid' => $userid])
             || $DB->record_exists(mailer::TABLE, ['userid' => $userid])
+            || $DB->record_exists('local_oksigeniamarandu_vmember', ['userid' => $userid])
+            || $DB->record_exists('local_oksigeniamarandu_vpoll', ['openedby' => $userid])
         ) {
             $contextlist->add_system_context();
         }
@@ -332,6 +343,8 @@ class provider implements
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . notes::TABLE . '} WHERE userid > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . notes::HELP . '} WHERE userid > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . mailer::TABLE . '} WHERE userid > 0', []);
+        $userlist->add_from_sql('userid', 'SELECT userid FROM {local_oksigeniamarandu_vmember} WHERE userid > 0', []);
+        $userlist->add_from_sql('openedby', 'SELECT openedby FROM {local_oksigeniamarandu_vpoll} WHERE openedby > 0', []);
     }
 
     /**
@@ -514,6 +527,9 @@ class provider implements
         $DB->delete_records(mailer::BAD);
         $DB->delete_records(optout::TABLE);
         $DB->delete_records(outside::TABLE);
+        $DB->set_field_select('local_oksigeniamarandu_vmember', 'userid', 0, 'userid > 0');
+        $DB->set_field_select('local_oksigeniamarandu_vmember', 'canopen', 0, 'canopen > 0');
+        $DB->set_field_select('local_oksigeniamarandu_vpoll', 'openedby', 0, 'openedby > 0');
     }
 
     /**
@@ -558,6 +574,10 @@ class provider implements
         $DB->delete_records(viewer::SEEN, ['userid' => $userid]);
         $DB->delete_records(reminders::TABLE, ['userid' => $userid]);
         $DB->delete_records(scheduled::TABLE, ['userid' => $userid]);
+        // In the groups that vote, the person stays (their name and mobile are what the group gave), without the account.
+        $DB->set_field('local_oksigeniamarandu_vmember', 'canopen', 0, ['userid' => $userid]);
+        $DB->set_field('local_oksigeniamarandu_vmember', 'userid', 0, ['userid' => $userid]);
+        $DB->set_field('local_oksigeniamarandu_vpoll', 'openedby', 0, ['openedby' => $userid]);
         // The board: what they put goes, with who saw it; and whether they saw the rest.
         foreach ($DB->get_fieldset_select(board::TABLE, 'id', 'authorid = ?', [$userid]) as $boardid) {
             $DB->delete_records(board::TO, ['boardid' => $boardid]);

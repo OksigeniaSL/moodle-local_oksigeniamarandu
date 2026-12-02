@@ -818,6 +818,18 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123111, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123114) {
+        // Anonymous votes of small groups by WhatsApp: the groups, their people, the votes, who got a ballot, and the
+        // ballots, kept apart from anybody.
+        $file = __DIR__ . '/install.xml';
+        foreach (['vgroup', 'vmember', 'vpoll', 'vkey', 'vballot'] as $name) {
+            if (!$dbman->table_exists('local_oksigeniamarandu_' . $name)) {
+                $dbman->install_one_table_from_xmldb_file($file, 'local_oksigeniamarandu_' . $name);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026123114, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

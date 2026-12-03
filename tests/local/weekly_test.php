@@ -231,6 +231,66 @@ final class weekly_test extends \advanced_testcase {
     }
 
     /**
+     * A line of three dashes ends the agenda and the line after it is the footer, the last line of the message after the
+     * menu, in Telegram and in WhatsApp; «--- whatsapp», only in WhatsApp; without the line, no footer.
+     */
+    public function test_footer(): void {
+        global $DB;
+        $this->menu($this->time_of('2026-10-31 09:00'));
+        $article = 'Artículo del mes: Dormir bien https://example.org/sueno';
+        $lines = weekly::set_agenda(
+            '2026-11-02',
+            "Miércoles 4: reunión de familias\n---\n\n" . $article . "\nNo cabe",
+            $this->time_of('2026-10-31 09:00')
+        );
+        $this->assertSame(['Miércoles 4: reunión de familias'], $lines);
+        $this->assertSame(['text' => $article, 'whatsapp' => false], weekly::footer('2026-11-02'));
+        weekly::prepare($this->time_of('2026-10-31 09:00'));
+        $post = $DB->get_record(channel::TABLE, ['kind' => weekly::KIND]);
+        $content = json_decode($post->content, true);
+        $this->assertSame($article, $content['footer']);
+        $this->assertArrayNotHasKey('wafooter', $content);
+
+        // In Telegram, the last paragraph, before the button of the menu.
+        $bot = $this->bot();
+        $this->assertSame(1, channel::process($bot, $this->time_of('2026-11-02 18:00'))['published']);
+        $sent = array_values(array_filter($bot->calls, function ($call) {
+            return $call[0] === 'sendRichMessage';
+        }));
+        $blocks = $sent[0][1]['rich_message']['blocks'];
+        $this->assertSame(['type' => 'paragraph', 'text' => $article], $blocks[count($blocks) - 2]);
+        $this->assertSame('buttons', $blocks[count($blocks) - 1]['type']);
+
+        // In WhatsApp, after the link of the menu.
+        $text = watext::post($content, 'https://example.org/m', 'Ver el menú');
+        $this->assertStringEndsWith("Ver el menú: https://example.org/m\n\n" . $article, $text);
+
+        // Only for WhatsApp.
+        weekly::set_agenda(
+            '2026-11-16',
+            "Miércoles 18: feria del libro\n--- WhatsApp\n" . $article,
+            $this->time_of('2026-11-12 09:00')
+        );
+        $this->assertSame(['text' => $article, 'whatsapp' => true], weekly::footer('2026-11-16'));
+        weekly::prepare($this->time_of('2026-11-13 09:00'));
+        $content = json_decode($DB->get_field(channel::TABLE, 'content', ['kind' => weekly::KIND,
+            'sourcekey' => 'weekly-20261116']), true);
+        $this->assertArrayNotHasKey('footer', $content);
+        $this->assertSame($article, $content['wafooter']);
+        $rich = rich::blocks(channel::clean($content), null, null, '');
+        $this->assertStringNotContainsString('sueno', json_encode($rich));
+        $this->assertStringEndsWith("\n\n" . $article, watext::post(channel::clean($content)));
+
+        // The agenda again, without the line: no footer.
+        weekly::set_agenda('2026-11-16', 'Miércoles 18: feria del libro', $this->time_of('2026-11-13 10:00'));
+        $this->assertNull(weekly::footer('2026-11-16'));
+        weekly::prepare($this->time_of('2026-11-13 10:00'));
+        $content = json_decode($DB->get_field(channel::TABLE, 'content', ['kind' => weekly::KIND,
+            'sourcekey' => 'weekly-20261116']), true);
+        $this->assertArrayNotHasKey('wafooter', $content);
+    }
+
+    /**
      * A week without class has no «The week»: the next one goes on the eve of the next week with class, and the menu of
      * the week without class expires with it.
      */

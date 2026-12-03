@@ -62,7 +62,8 @@ class rich {
      * @param array $rich Any of: title (text); image (a URL of this site with a PNG or a JPEG, which Marandu reads and
      *                    uploads, so that it works on a site Telegram cannot reach); lines (texts of a list); text (a text,
      *                    or several, each line a paragraph); sections (each with its title, lines and text, after the
-     *                    rest, such as the agenda and the menu of a week); style of the button (primary, danger or
+     *                    rest, such as the agenda and the menu of a week); footer (a last line, after the sections,
+     *                    such as the article of the month); style of the button (primary, danger or
      *                    success). For WhatsApp, caption (a text with the marks of WhatsApp, up to 4096 characters: the
      *                    message to forward, under the image) and video (a URL of this site with an MP4, which goes
      *                    instead of the image there).
@@ -71,7 +72,10 @@ class rich {
      */
     public static function clean(array $rich): array {
         global $CFG;
-        $unknown = array_diff(array_keys($rich), ['title', 'image', 'lines', 'text', 'sections', 'style', 'caption', 'video']);
+        $unknown = array_diff(
+            array_keys($rich),
+            ['title', 'image', 'lines', 'text', 'sections', 'footer', 'style', 'caption', 'video']
+        );
         if ($unknown) {
             throw new \coding_exception('A rich message has no ' . implode(', ', $unknown));
         }
@@ -99,6 +103,7 @@ class rich {
             'lines' => self::plain_list((array)($rich['lines'] ?? []), self::MAX_LINES, self::LINE_LENGTH),
             'text' => self::plain_list($paragraphs, self::MAX_PARAGRAPHS, self::PARAGRAPH_LENGTH),
             'sections' => self::sections((array)($rich['sections'] ?? [])),
+            'footer' => self::plain($rich['footer'] ?? '', self::PARAGRAPH_LENGTH),
             'caption' => \core_text::substr(trim((string)($rich['caption'] ?? '')), 0, 4096),
             'video' => $video,
         ]);
@@ -109,7 +114,7 @@ class rich {
     }
 
     /**
-     * The blocks of a card, in the order they are read: title, image, list, text and button.
+     * The blocks of a card, in the order they are read: title, image, list, text, sections, footer and button.
      *
      * @param array $rich The clean parts.
      * @param string|null $media The photo as Telegram takes it (a file_id or attach://name); null without one.
@@ -145,6 +150,10 @@ class rich {
             foreach ($section['text'] ?? [] as $paragraph) {
                 $blocks[] = ['type' => 'paragraph', 'text' => $paragraph];
             }
+        }
+        if (!empty($rich['footer'])) {
+            // Telegram makes a link of an address in it.
+            $blocks[] = ['type' => 'paragraph', 'text' => $rich['footer']];
         }
         if ($url !== null) {
             $button = ['text' => $label, 'url' => $url];

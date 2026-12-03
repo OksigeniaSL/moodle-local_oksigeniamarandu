@@ -106,10 +106,12 @@ class watext {
     }
 
     /**
-     * The text of a post of the channel for WhatsApp: the title in bold, the lines as a list, the text and, at the end,
-     * the link of its button after its label, which is how a button of Telegram goes in WhatsApp.
+     * The text of a post of the channel for WhatsApp: the title in bold, the lines as a list, the text, the link of its
+     * button after its label, which is how a button of Telegram goes in WhatsApp, and, at the end, its footer (the one for
+     * both channels and the one only for WhatsApp).
      *
-     * @param array $content The content of the post: title, lines, text and sections (as channel::clean() leaves them).
+     * @param array $content The content of the post: title, lines, text, sections, footer and wafooter (as channel::clean()
+     *                       leaves them).
      * @param string $link Where its button goes; empty without a button.
      * @param string $label The label of the button.
      * @return string
@@ -157,6 +159,12 @@ class watext {
             $before = "\u{1F449} " . ($label !== '' ? $label . ': ' : '');
             $entities[] = ['type' => 'url', 'offset' => $add($before . $link) + self::units($before),
                 'length' => self::units($link)];
+        }
+        foreach (['footer', 'wafooter'] as $key) {
+            $footer = trim((string)($content[$key] ?? ''));
+            if ($footer !== '') {
+                $add($footer);
+            }
         }
         return self::from_entities($text, $entities);
     }

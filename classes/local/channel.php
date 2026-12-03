@@ -463,12 +463,13 @@ class channel {
      */
     public static function clean(array $content): array {
         global $CFG;
-        $parts = ['title', 'image', 'animation', 'card', 'lines', 'text', 'sections', 'url', 'label', 'utm', 'ai'];
+        $parts = ['title', 'image', 'animation', 'card', 'lines', 'text', 'sections', 'footer', 'wafooter', 'url', 'label', 'utm',
+            'ai'];
         $unknown = array_diff(array_keys($content), $parts);
         if ($unknown) {
             throw new \coding_exception('A post has no ' . implode(', ', $unknown));
         }
-        $clean = rich::clean(array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections'])));
+        $clean = rich::clean(array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections', 'footer'])));
         if (empty($clean['title']) && empty($clean['text'])) {
             throw new \coding_exception('A post needs a title or a text');
         }
@@ -492,6 +493,11 @@ class channel {
         }
         if (!empty($content['ai'])) {
             $clean['ai'] = true;
+        }
+        // A last line only for the text of the channel of WhatsApp.
+        $wafooter = \core_text::substr(trim(strip_tags((string)($content['wafooter'] ?? ''))), 0, 1000);
+        if ($wafooter !== '') {
+            $clean['wafooter'] = $wafooter;
         }
         return $clean;
     }
@@ -1261,7 +1267,7 @@ class channel {
      * @return array
      */
     private static function rich(array $content): array {
-        return array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections']));
+        return array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections', 'footer']));
     }
 
     /**
@@ -1308,7 +1314,7 @@ class channel {
     }
 
     /**
-     * The text under an animation: the title, then the lines and the text.
+     * The text under an animation: the title, then the lines, the text, the sections and the footer.
      *
      * @param array $content The content of the post.
      * @return string
@@ -1330,7 +1336,8 @@ class channel {
                 (array)($section['text'] ?? [])
             ));
         }
-        return implode("\n\n", $parts);
+        $parts[] = trim((string)($content['footer'] ?? ''));
+        return implode("\n\n", array_filter($parts, 'strlen'));
     }
 
     /**

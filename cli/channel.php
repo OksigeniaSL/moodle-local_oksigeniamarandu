@@ -64,7 +64,9 @@ Options:
 --weekly-parts=LIST    The kinds that go in it, comma separated (component/kind), in the order they come.
 --weekly-hour=HH:MM    Its hour on the eve (18:00 if not said).
 --agenda-file=PATH     The agenda of a week, a line for each thing, from PATH; - reads it from the standard input; an
-                       empty file goes back to the events of the calendar.
+                       empty file goes back to the events of the calendar. A line of three dashes ends the agenda and
+                       the line after it is the footer of the message, after the menu (such as the article of the
+                       month); with «--- whatsapp», only in the text of the channel of WhatsApp.
 --week=YYYY-MM-DD      Any day of the week of --agenda-file; the week of the next «The week» if not said.
 --status               Shows the kinds and their rule, and the next «The week» as it would go.
 -h, --help             This help.
@@ -156,6 +158,8 @@ try {
         }
         $lines = weekly::set_agenda($monday, $agenda);
         mtrace('Agenda of the week of ' . $monday . ': ' . ($lines ? count($lines) . ' lines' : 'the calendar'));
+        $footer = weekly::footer($monday);
+        mtrace('Footer: ' . ($footer === null ? 'none' : $footer['text'] . ($footer['whatsapp'] ? ' (only WhatsApp)' : '')));
     }
     if (!$nothing) {
         $counts = weekly::prepare();

@@ -46,6 +46,12 @@ class weekly {
     /** How many sections it has at most, with the agenda. */
     private const MAX_SECTIONS = 6;
 
+    /** How long its footer can be: one line, so that the message does not grow. */
+    private const FOOTER_LENGTH = 300;
+
+    /** The line that ends the agenda and starts its footer; with «whatsapp» after it, a footer only for WhatsApp. */
+    private const SEPARATOR = '/^\s*-{3,}\s*(whatsapp)?\s*$/iu';
+
     /**
      * Whether the channel goes with «The week».
      *
@@ -129,7 +135,10 @@ class weekly {
 
     /**
      * The agenda a person wrote for a week, which goes instead of the events of the calendar. Each line is an item; a
-     * first line with the title of the agenda, and the marks of a list, are left out.
+     * first line with the title of the agenda, and the marks of a list, are left out. A line of three dashes ends the
+     * agenda: the line after it is its footer, the last line of the message, after the parts (such as the article of the
+     * month); «--- whatsapp» makes it a footer only for the text of the channel of WhatsApp. Without that line, the week
+     * has no footer.
      *
      * @param string $monday The Monday of the week, Y-m-d.
      * @param string $text The agenda; empty to go back to the calendar.
@@ -139,26 +148,60 @@ class weekly {
     public static function set_agenda(string $monday, string $text, ?int $now = null): array {
         $heading = self::plain(get_string('channel:cal:weektitle', self::COMPONENT));
         $lines = [];
+        $footer = null;
         foreach (preg_split('/\R/u', $text) as $line) {
+            if ($footer === null && preg_match(self::SEPARATOR, (string)$line, $match)) {
+                $footer = ['text' => '', 'whatsapp' => !empty($match[1])];
+                continue;
+            }
+            if ($footer !== null) {
+                // One line: what comes after it is left out.
+                $footer['text'] = $footer['text'] !== '' ? $footer['text']
+                    : \core_text::substr(clean_param(trim((string)$line), PARAM_TEXT), 0, self::FOOTER_LENGTH);
+                continue;
+            }
             $line = trim(preg_replace('/^\s*(?:[-*\x{2022}\x{00B7}\x{2013}]\s*)/u', '', (string)$line));
             if ($line === '' || (!$lines && self::plain($line) === $heading)) {
                 continue;
             }
             $lines[] = clean_param($line, PARAM_TEXT);
         }
+        // Only the weeks still to come are kept.
+        $since = calendar::monday(($now ?? time()) - WEEKSECS);
+        $keep = function (array $weeks) use ($since): array {
+            return array_filter($weeks, function ($day) use ($since) {
+                return $day >= $since;
+            }, ARRAY_FILTER_USE_KEY);
+        };
         $agendas = self::agendas();
         if ($lines) {
             $agendas[$monday] = $lines;
         } else {
             unset($agendas[$monday]);
         }
-        // Only the weeks still to come are kept.
-        $since = calendar::monday(($now ?? time()) - WEEKSECS);
-        $agendas = array_filter($agendas, function ($day) use ($since) {
-            return $day >= $since;
-        }, ARRAY_FILTER_USE_KEY);
-        set_config('channelweeklyagenda', json_encode($agendas, JSON_UNESCAPED_UNICODE), self::COMPONENT);
+        set_config('channelweeklyagenda', json_encode($keep($agendas), JSON_UNESCAPED_UNICODE), self::COMPONENT);
+        $footers = self::footers();
+        if ($footer !== null && $footer['text'] !== '') {
+            $footers[$monday] = $footer;
+        } else {
+            unset($footers[$monday]);
+        }
+        set_config('channelweeklyfooter', json_encode($keep($footers), JSON_UNESCAPED_UNICODE), self::COMPONENT);
         return $lines;
+    }
+
+    /**
+     * The footer written for a week, if there is one.
+     *
+     * @param string $monday The Monday of the week, Y-m-d.
+     * @return array|null With text and whatsapp (true if it goes only in the text of the channel of WhatsApp).
+     */
+    public static function footer(string $monday): ?array {
+        $footer = self::footers()[$monday] ?? null;
+        if (!is_array($footer) || trim((string)($footer['text'] ?? '')) === '') {
+            return null;
+        }
+        return ['text' => trim((string)$footer['text']), 'whatsapp' => !empty($footer['whatsapp'])];
     }
 
     /**
@@ -273,7 +316,8 @@ class weekly {
     }
 
     /**
-     * Its content: the title, the agenda and each part of its week, with the button of the first part that has one.
+     * Its content: the title, the agenda and each part of its week, with the button of the first part that has one, and
+     * the footer of the week, if it has one (wafooter if it goes only in the text of the channel of WhatsApp).
      *
      * @param \stdClass $next The week, as calendar::next_week() gives it.
      * @return array|null Null if it has nothing to say.
@@ -305,12 +349,14 @@ class weekly {
         if (!$sections) {
             return null;
         }
+        $footer = self::footer($next->monday);
+        $footer = $footer === null ? [] : [($footer['whatsapp'] ? 'wafooter' : 'footer') => $footer['text']];
         return ['title' => self::title(), 'sections' => array_slice($sections, 0, self::MAX_SECTIONS)] + array_filter(
             $button,
             function ($value) {
                 return $value !== '';
             }
-        );
+        ) + $footer;
     }
 
     /**
@@ -393,6 +439,16 @@ class weekly {
     private static function agendas(): array {
         $agendas = json_decode((string)get_config(self::COMPONENT, 'channelweeklyagenda'), true);
         return is_array($agendas) ? $agendas : [];
+    }
+
+    /**
+     * The footers written, by Monday.
+     *
+     * @return array
+     */
+    private static function footers(): array {
+        $footers = json_decode((string)get_config(self::COMPONENT, 'channelweeklyfooter'), true);
+        return is_array($footers) ? $footers : [];
     }
 
     /**

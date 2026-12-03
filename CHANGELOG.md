@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.85.0 (2026-12-03)
+
+- `api::join_implied()`: a plugin joins a number for one item with the permission it has (a person who gave their
+  number to be written to and has not said no), without waiting for a send to many. It joins as implied, without any
+  welcome; `notify()` reaches it with what the line may write first to in a day and its quality, as a send to many, and
+  `send_text()` once it writes. It says why not: invalid, optout, declined, nomarketing, nowhatsapp or off.
+- A number joined by permission that Meta says has no WhatsApp (131026, such as a landline) is no longer joined, its
+  plugins hear it by `marandu_optout` with `nowhatsapp` as where it was said, and it is not joined by permission again
+  until it joins by itself or writes. Whoever joined by themselves stays as they are.
+
+## 0.84.1 (2026-12-03)
+
+- «The week» can end with a footer line after the menu, such as the article of the month: in the agenda file, a line
+  `---` and the footer below it; `--- whatsapp` puts it only in the text for the channel of WhatsApp.
+
 ## 0.84.0 (2026-12-02)
 
 - «The week» of the channel of Telegram: one message a week for a site that wants its channel for information only. It

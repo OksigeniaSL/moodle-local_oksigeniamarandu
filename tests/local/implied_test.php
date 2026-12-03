@@ -28,9 +28,11 @@ use local_oksigeniamarandu\api;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oksigeniamarandu\local\implied
  * @covers     \local_oksigeniamarandu\local\bulk
+ * @covers     \local_oksigeniamarandu\local\consent
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(implied::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(bulk::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(consent::class)]
 final class implied_test extends \advanced_testcase {
     /** The plugin of the tests. */
     private const C = 'local_oksigeniamarandu';
@@ -292,6 +294,88 @@ final class implied_test extends \advanced_testcase {
 
         $this->expectException(\coding_exception::class);
         api::bulk_request(self::C, self::N, [$this->item(4), $this->item(5)], (int)$asker->id, 'Muestra', '', true);
+    }
+
+    /**
+     * One number joined for one item with the permission of its plugin, without a send: notify() writes first to it with
+     * what the line allows, send_text() waits until it writes, and a landline is no longer joined, its plugin hears it,
+     * it is not joined again and comes back when it writes. Whoever joined by themselves stays joined.
+     */
+    public function test_join_one(): void {
+        global $DB;
+        require_once(__DIR__ . '/../fixtures/listening_plugin.php');
+        require_once(__DIR__ . '/../fixtures/listening_plugin_lib.php');
+        listening_plugin::forget();
+        $why = 'example:phone';
+        consent::optin_from_message('34600000001', api::invite(self::C, 1), 'join');
+        consent::optout('34600000003', 'keyword', 'test');
+        $DB->set_field(consent::CONTACTS, 'lastinbound', time() - 3 * DAYSECS, []);
+        $this->assertSame('invalid', api::join_implied(self::C, 4, '600 000 004', $why));
+        $this->assertSame('optout', api::join_implied(self::C, 3, '+34600000003', $why));
+        $this->assertSame('', api::join_implied(self::C, 1, '+34600000001', $why));
+        $this->assertSame('', api::join_implied(self::C, 2, '0034 600 000 002', $why));
+        $this->assertSame('', api::join_implied(self::C, 2, '+34600000002', $why));
+        $this->assertEmpty($DB->get_field(consent::CONTACTS, 'implied', ['phone' => '34600000001']));
+        $contact = $DB->get_record(consent::CONTACTS, ['phone' => '34600000002']);
+        $this->assertSame(['active', $why], [$contact->status, $contact->implied]);
+        $this->assertSame(1, $DB->count_records(consent::LINKS, ['contactid' => $contact->id, 'component' => self::C]));
+        $this->assertSame(1, $DB->count_records(consent::LOG, ['contactid' => $contact->id, 'action' => 'implied']));
+        $this->assertSame($why, api::item_channels(self::C, 2)['whatsapp']['implied']);
+        // Nothing of the welcome of who joins by themselves.
+        $this->assertCount(0, \core\task\manager::get_adhoc_tasks('\\local_oksigeniamarandu\\task\\send_reply'));
+
+        // A text of the plugin waits until the number writes: outside the 24 hours, never first.
+        $this->assertSame('closed', api::send_text(self::C, 2, 'Hola')[0]['status']);
+
+        // A notice goes with its template, as to anybody joined; while the line is not green, it waits.
+        $api = $this->api();
+        set_config('linequality', 'YELLOW', self::C);
+        set_config('linetime', time(), self::C);
+        api::notify(self::C, self::N, ['Jornada', 'jueves'], null, 2);
+        api::notify(self::C, self::N, ['Jornada', 'jueves'], null, 1);
+        queue::process($api);
+        $this->assertSame(['34600000001'], $api->sent);
+        $this->assertSame('quality', $DB->get_field(queue::TABLE, 'error', ['itemid' => 2, 'status' => 'queued']));
+        set_config('linequality', 'GREEN', self::C);
+        $DB->set_field(queue::TABLE, 'timeretry', null, []);
+        queue::process($api);
+        $this->assertSame(['34600000001', '34600000002'], $api->sent);
+
+        // What the line may write first to in a day counts for it too: a new number waits for room.
+        set_config('linelimit', 2, self::C);
+        $this->assertSame('', api::join_implied(self::C, 5, '+34600000005', $why));
+        api::notify(self::C, self::N, ['Jornada', 'jueves'], null, 5);
+        queue::process($api);
+        $this->assertCount(2, $api->sent);
+        $this->assertSame('limit', $DB->get_field(queue::TABLE, 'error', ['itemid' => 5, 'status' => 'queued']));
+        set_config('linelimit', 0, self::C);
+
+        // Meta says the number has no WhatsApp: it is no longer joined and its plugin hears it, once.
+        $wamids = $DB->get_records_menu(queue::TABLE, ['status' => 'sent'], 'id ASC', 'itemid, wamid');
+        queue::status($wamids[2], 'failed', 'Message undeliverable', 131026);
+        queue::status($wamids[2], 'failed', 'Message undeliverable', 131026);
+        $contact = $DB->get_record(consent::CONTACTS, ['phone' => '34600000002']);
+        $this->assertSame('pending', $contact->status);
+        $this->assertEmpty($contact->implied);
+        $this->assertSame($why, $DB->get_field(consent::LOG, 'source', ['contactid' => $contact->id, 'action' => 'nowhatsapp']));
+        $this->assertSame([[2, 'whatsapp', true, 'nowhatsapp', 'all']], listening_plugin::$numberout);
+        $this->assertSame('nowhatsapp', api::join_implied(self::C, 2, '+34600000002', $why));
+        $this->assertSame('nowhatsapp', api::join_implied(self::C, 6, '+34600000002', $why));
+        $this->assertSame(0, api::notify(self::C, self::N, ['Jornada', 'jueves'], null, 2));
+
+        // Whoever joined by themselves is not touched: only their notice failed.
+        queue::status($wamids[1], 'failed', 'Message undeliverable', 131026);
+        $this->assertSame('active', $DB->get_field(consent::CONTACTS, 'status', ['phone' => '34600000001']));
+        $this->assertCount(1, listening_plugin::$numberout);
+
+        // It writes after all (an old WhatsApp): it can be joined again.
+        $DB->set_field(consent::CONTACTS, 'lastinbound', time() + 1, ['id' => $contact->id]);
+        $this->assertSame('', api::join_implied(self::C, 2, '+34600000002', $why));
+        $this->assertSame('active', $DB->get_field(consent::CONTACTS, 'status', ['id' => $contact->id]));
+
+        // A site without WhatsApp joins nobody.
+        unset_config('phonenumberid', self::C);
+        $this->assertSame('off', api::join_implied(self::C, 7, '+34600000007', $why));
     }
 
     /**

@@ -408,6 +408,9 @@ class queue {
         } else {
             self::finish($row, $now, 'failed', $kind, null, $e->getMessage(), $e->metacode);
             $counts['failed']++;
+            if ($e->metacode !== null && in_array((int)$e->metacode, implied::NOWHATSAPP, true)) {
+                consent::no_whatsapp((int)$contact->id, (int)$e->metacode);
+            }
         }
     }
 
@@ -668,6 +671,10 @@ class queue {
         $DB->update_record(self::TABLE, (object)(['id' => $row->id] + $change));
         if ($change['status'] === 'failed' && $row->status !== 'failed') {
             self::tell_plugin($row, 'failed', (string)$change['error']);
+            if ($code !== null && in_array($code, implied::NOWHATSAPP, true)) {
+                // A landline given to be written to: it is no longer joined by permission.
+                consent::no_whatsapp((int)$row->contactid, $code);
+            }
         }
     }
 

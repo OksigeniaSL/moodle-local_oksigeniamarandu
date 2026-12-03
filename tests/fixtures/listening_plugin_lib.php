@@ -126,6 +126,27 @@ function local_oksigeniamarandu_marandu_mail_event(string $email, string $event,
 }
 
 /**
+ * A number or chat of one of its items said no, came back, or cannot be written to.
+ *
+ * @param int $itemid The item.
+ * @param string $channel whatsapp or telegram.
+ * @param bool $out Whether it is out.
+ * @param string $source Where it was said.
+ * @param int $time When.
+ * @param string $scope all, or a plugin.
+ */
+function local_oksigeniamarandu_marandu_optout(
+    int $itemid,
+    string $channel,
+    bool $out,
+    string $source,
+    int $time,
+    string $scope
+): void {
+    listening_plugin::$numberout[] = [$itemid, $channel, $out, $source, $scope];
+}
+
+/**
  * An address left one kind of its mails, or every kind, or came back.
  *
  * @param string $email

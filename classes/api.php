@@ -421,14 +421,49 @@ class api {
     }
 
     /**
+     * Joins a number for one item with the permission your plugin has, as a send to many does with its numbers
+     * (bulk_phones()), without waiting for a send: a person who gave their number to be written to and has not said no.
+     * The number joins as implied, without any welcome; one already joined only gets the item too. From then on, notify()
+     * reaches it as anybody joined, with what the line may write first to in a day and its quality, as a send to many;
+     * send_text() reaches it once it writes, inside the 24 hours. Its «no», any word of leaving or a «no» to a question to
+     * join stop it, and so does Meta saying the number has no WhatsApp (a landline): your plugin hears each by
+     * marandu_optout, the last one with nowhatsapp as where it was said, and the number is not joined again by permission
+     * until it joins by itself or writes. Calling it again for the same number and item changes nothing.
+     *
+     * @param string $component The plugin of the item, such as local_oksigeniaeguahe.
+     * @param int $itemid The item, such as a household.
+     * @param string $phone The number, with the + or 00 of its country.
+     * @param string $source The permission, such as eguahe:phone.
+     * @param string $area The kind of item.
+     * @return string Empty if it is joined; invalid, optout, declined, nomarketing, nowhatsapp, or off (the site has no
+     *                WhatsApp).
+     */
+    public static function join_implied(
+        string $component,
+        int $itemid,
+        string $phone,
+        string $source,
+        string $area = ''
+    ): string {
+        if (!cloud_api::is_configured()) {
+            return 'off';
+        }
+        $number = local\phone::normalise($phone);
+        if ($number === null) {
+            return 'invalid';
+        }
+        return local\implied::join('+' . $number, $component, self::area($area), $itemid, $source);
+    }
+
+    /**
      * What happened to each item of a send to many: whether it went, reached the phone or was read, by which channel,
      * and why not. Read receipts come only from people who let WhatsApp send them.
      *
      * @param int $id The send.
      * @return array Each with itemid, status (queued, waiting, sent, delivered, read, failed, nowhatsapp or skipped), time
-     *               (of that status), why (optout, declined, invalid, nomarketing, quiet, limit, quality, approval, expired,
-     *               rejected, cancelled, nobody, or the code of Meta when it failed), channel (whatsapp, telegram or empty)
-     *               and implied (written to by your permission, without the number having joined).
+     *               (of that status), why (optout, declined, invalid, nomarketing, nowhatsapp, quiet, limit, quality,
+     *               approval, expired, rejected, cancelled, nobody, or the code of Meta when it failed), channel (whatsapp,
+     *               telegram or empty) and implied (written to by your permission, without the number having joined).
      */
     public static function bulk_items(int $id): array {
         return local\bulk::items($id);

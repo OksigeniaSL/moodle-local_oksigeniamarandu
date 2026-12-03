@@ -49,6 +49,9 @@ class listening_plugin {
     /** @var array The ways out of its mails it heard: the address, the kind and whether it left. */
     public static $optout = [];
 
+    /** @var array The «no» of its numbers it heard: the item, the channel, whether it is out, where and what it covers. */
+    public static $numberout = [];
+
     /**
      * Forgets everything.
      */
@@ -61,5 +64,6 @@ class listening_plugin {
         self::$chatfails = false;
         self::$mail = [];
         self::$optout = [];
+        self::$numberout = [];
     }
 }

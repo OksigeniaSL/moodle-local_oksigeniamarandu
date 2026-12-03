@@ -471,6 +471,34 @@ class consent {
     }
 
     /**
+     * A number joined with the permission of a plugin that Meta says cannot get WhatsApp, such as a landline: it is no
+     * longer joined, and the plugins it was joined for hear it by marandu_optout, with nowhatsapp as where it was said. It
+     * is not joined by permission again until it joins by itself or writes (implied::unreachable()). Whoever joined by
+     * themselves stays as they are: their failed notice is all their plugin hears.
+     *
+     * @param int $contactid The contact.
+     * @param int $code What Meta said.
+     * @return bool Whether it changed.
+     */
+    public static function no_whatsapp(int $contactid, int $code): bool {
+        global $DB;
+        $contact = $DB->get_record(self::CONTACTS, ['id' => $contactid]);
+        if (!$contact || $contact->status !== 'active' || empty($contact->implied)) {
+            return false;
+        }
+        $now = time();
+        $source = (string)$contact->implied;
+        $contact->status = 'pending';
+        $contact->implied = null;
+        $contact->timemodified = $now;
+        $DB->update_record(self::CONTACTS, $contact);
+        $DB->insert_record(self::LOG, (object)['contactid' => $contact->id, 'action' => implied::UNREACHABLE,
+            'source' => \core_text::substr($source, 0, 100), 'detail' => 'meta:' . $code, 'timecreated' => $now]);
+        self::tell($contact, true, implied::UNREACHABLE);
+        return true;
+    }
+
+    /**
      * Puts or takes away what a contact said no to: everything (all) or the notices of a plugin, with its proof.
      *
      * @param \stdClass $contact The contact, updated in place.

@@ -42,6 +42,9 @@ class implied {
     /** What Meta says when a number cannot get the message, such as a landline or a number without WhatsApp. */
     public const NOWHATSAPP = [131026];
 
+    /** What the log and the plugins hear when a number joined with the permission of its plugin has no WhatsApp. */
+    public const UNREACHABLE = 'nowhatsapp';
+
     /** What Meta says when it holds back a marketing message to keep people from getting too many. */
     public const METALIMIT = [131049];
 
@@ -66,11 +69,12 @@ class implied {
     }
 
     /**
-     * Why a number cannot be written to by a plugin: it said no to everything, to that plugin or to its question to join.
+     * Why a number cannot be written to by a plugin: it said no to everything, to that plugin or to its question to join,
+     * or Meta said it has no WhatsApp.
      *
      * @param \stdClass|null $contact The contact of the number, if the site has it.
      * @param string $component The plugin.
-     * @return string Empty if it can; optout, declined or nomarketing.
+     * @return string Empty if it can; optout, declined, nomarketing or nowhatsapp.
      */
     public static function why_not(?\stdClass $contact, string $component): string {
         global $DB;
@@ -79,6 +83,9 @@ class implied {
         }
         if ($contact->status === 'optedout') {
             return 'optout';
+        }
+        if (self::unreachable($contact)) {
+            return self::UNREACHABLE;
         }
         $row = $DB->get_record(consent::OPTOUTS, ['contactid' => $contact->id, 'scope' => $component]);
         if ($row) {
@@ -99,7 +106,7 @@ class implied {
      * @param string $area The kind of item.
      * @param int $itemid The item.
      * @param string $source The permission, such as eguahe:invite.
-     * @return string Empty if it is joined; invalid, optout, declined or nomarketing.
+     * @return string Empty if it is joined; invalid, optout, declined, nomarketing or nowhatsapp.
      */
     public static function join(string $phone, string $component, string $area, int $itemid, string $source): string {
         global $DB;
@@ -123,6 +130,32 @@ class implied {
         }
         consent::link_asked($contact, (object)['component' => $component, 'area' => $area, 'itemid' => $itemid]);
         return '';
+    }
+
+    /**
+     * Whether Meta said that a number joined with the permission of a plugin has no WhatsApp, and nothing changed since:
+     * it has not joined by itself and has not written. Meta gives the same answer to a number with an old WhatsApp, which
+     * comes back as soon as it writes.
+     *
+     * @param \stdClass $contact The contact.
+     * @return bool
+     */
+    public static function unreachable(\stdClass $contact): bool {
+        global $DB;
+        if ($contact->status !== 'pending') {
+            return false;
+        }
+        $last = $DB->get_records_select(
+            consent::LOG,
+            "contactid = :contactid AND action IN ('implied', 'optin', 'optout', :unreachable)",
+            ['contactid' => $contact->id, 'unreachable' => self::UNREACHABLE],
+            'timecreated DESC, id DESC',
+            'id, action, timecreated',
+            0,
+            1
+        );
+        $last = reset($last);
+        return $last && $last->action === self::UNREACHABLE && (int)$contact->lastinbound < (int)$last->timecreated;
     }
 
     /**

@@ -338,10 +338,10 @@ class bulk {
      *
      * @param int $id The send.
      * @return array Each with itemid, status (queued, waiting, sent, delivered, read, failed, nowhatsapp or skipped),
-     *               time (of that status; 0 if none), why (optout, declined, invalid, nomarketing, quiet, limit, quality,
-     *               approval, expired, rejected, cancelled, plugin (its plugin said it no longer goes), nobody or what
-     *               Meta said), channel (whatsapp, telegram or empty) and implied (written to by the permission of the
-     *               plugin).
+     *               time (of that status; 0 if none), why (optout, declined, invalid, nomarketing, nowhatsapp, quiet,
+     *               limit, quality, approval, expired, rejected, cancelled, plugin (its plugin said it no longer goes),
+     *               nobody or what Meta said), channel (whatsapp, telegram or empty) and implied (written to by the
+     *               permission of the plugin).
      */
     public static function items(int $id): array {
         global $DB;

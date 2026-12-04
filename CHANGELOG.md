@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.87.1 (2026-12-04)
+
+- `cli/mail.php --status` with a mailbox set left the line of the month empty: it said «Month: , waiting for the quota »
+  instead of the mails of the month.
+
 ## 0.87.0 (2026-12-04)
 
 - The answers to the mails of a tool with an address of its own: Marandu reads its mailbox by IMAP every five

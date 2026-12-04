@@ -330,10 +330,10 @@ if ($options['status'] || !$nothing) {
     foreach (settings::senders() as $component => [$email, $sendername]) {
         echo 'Sender of ' . $component . ': ' . $email . ' (' . $sendername . "), always by Mailjet\n";
     }
-    foreach (inbox::all() as $component => $state) {
-        echo 'Mailbox of ' . $component . ': ' . $state['user'] . ' at ' . $state['host'] . ', from '
-            . userdate($state['since'], '%d-%m-%Y') . ', ' . $state['count'] . ' answers, last read '
-            . ($state['read'] ? userdate($state['read']) : 'never') . ($state['error'] !== '' ? ' (' . $state['error'] . ')' : '')
+    foreach (inbox::all() as $component => $box) {
+        echo 'Mailbox of ' . $component . ': ' . $box['user'] . ' at ' . $box['host'] . ', from '
+            . userdate($box['since'], '%d-%m-%Y') . ', ' . $box['count'] . ' answers, last read '
+            . ($box['read'] ? userdate($box['read']) : 'never') . ($box['error'] !== '' ? ' (' . $box['error'] . ')' : '')
             . "\n";
     }
     echo 'Microsoft: ' . (settings::microsoft_way() === 'site' ? 'by the mail of the site, ' . settings::warm()

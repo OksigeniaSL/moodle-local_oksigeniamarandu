@@ -33,7 +33,7 @@
             {"action": {"actionurl": "https://losarces.example/avisos", "actiontext": "Ver mis avisos"} }
         ],
         "signature": {"signoff": "Un saludo,", "signer": "Secretaría", "signrole": "Colegio Los Arces"},
-        "contact": "Calle de los Arces 14, Valle Alto", "reason": "Te llega porque tienes cuenta en la plataforma.",
+        "contactlines": ["Calle de los Arces 14, Valle Alto"], "reason": "Te llega porque tienes cuenta en la plataforma.",
         "unsub": {"unsuburl": "https://losarces.example/baja", "unsubtext": "Darme de baja",
             "unsubhint": "¿Prefieres no recibir estos correos?"}
     }
@@ -73,7 +73,8 @@
 {{/items}}
 {{#note}}
 
-{{#notetitle}}{{{notetitle}}} {{/notetitle}}{{{notetext}}}
+{{#notetitle}}{{{notetitle}}}
+{{/notetitle}}{{{notetext}}}
 {{/note}}
 {{#code}}
 
@@ -106,10 +107,13 @@
 {{/signature}}
 
 --
-{{{brand.name}}}{{#brand.site}} · {{{brand.siteurl}}}{{/brand.site}}
-{{#contact}}
-{{{contact}}}
-{{/contact}}
+{{{brand.name}}}
+{{#brand.site}}
+{{{brand.siteurl}}}
+{{/brand.site}}
+{{#contactlines}}
+{{{.}}}
+{{/contactlines}}
 {{#reason}}
 
 {{{reason}}}

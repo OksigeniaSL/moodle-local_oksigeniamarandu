@@ -474,7 +474,7 @@ class page {
      * @param string $component
      * @return string
      */
-    private static function plugin_name(string $component): string {
+    public static function plugin_name(string $component): string {
         if ($component === '') {
             return '';
         }

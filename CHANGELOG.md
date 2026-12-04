@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.87.3 (2026-12-04)
+
+- A mailbox of a tool that cannot be read for half an hour is told, once, to whoever is told of the limits (the
+  warnings of «Quiet hours and limits»), with what the server says; and once more when it is read again. Meanwhile the
+  answers wait in the mailbox and are read as soon as it opens.
+- The common look of the mails, as in its last version: a note stands out by a tinted ground with even corners, not by a
+  rule on one side, and in the plain text its title goes on a line of its own; in the foot, the site goes under the
+  name of the centre and each way to reach it on its own line, without middle dots.
+
 ## 0.87.2 (2026-12-04)
 
 - The text of an answer read from the mailbox of a tool leaves out the signature too: it ends at the line that is

@@ -35,6 +35,22 @@ final class letter {
     public const PLATE = 48;
 
     /**
+     * The ways to reach the centre, one per line: a list, or a string whose parts are joined with « · » or new lines.
+     * A run of data with middle dots reads as machine-made; in the foot each one goes on its own line.
+     *
+     * @param string|array $contact
+     * @return string[]
+     */
+    public static function contactlines($contact): array {
+        $parts = is_array($contact) ? $contact : preg_split('/\s+·\s+|\R/u', (string)$contact);
+        return array_values(array_filter(array_map(function ($x) {
+            return trim((string)$x);
+        }, $parts), function ($x) {
+            return $x !== '';
+        }));
+    }
+
+    /**
      * Everything one mail needs.
      *
      * The brand: name; unit (who writes inside the centre: «Secretaría», «Comedor»); site and siteurl; colours, the
@@ -43,8 +59,8 @@ final class letter {
      *
      * The mail: lang; dir (ltr or rtl); subject; preheader; heading; hello; blocks (as in mail.html.mst; a picture
      * brings picturebytes, picturealt, picturecaption, pictureframe and, if smaller, picturewidth, in place of its
-     * cid); signature (signoff, signer, signrole); contact; reason; unsub (unsuburl, unsubtext, unsubhint: only in
-     * mails to many);
+     * cid); signature (signoff, signer, signrole); contact (a list, or a string: each part on its own line); reason;
+     * unsub (unsuburl, unsubtext, unsubhint: only in mails to many);
      * hero (bytes, alt and brand: a picture across the top, over the band; with brand, the picture already carries
      * the brand, and the band is left out); sample.
      *
@@ -143,7 +159,8 @@ final class letter {
             'hello' => (string)($mail['hello'] ?? ''),
             'blocks' => $blocks,
             'signature' => !empty($mail['signature']['signer']) ? $mail['signature'] : false,
-            'contact' => (string)($mail['contact'] ?? ''),
+            'contact' => implode("\n", self::contactlines($mail['contact'] ?? '')),
+            'contactlines' => self::contactlines($mail['contact'] ?? ''),
             'reason' => (string)($mail['reason'] ?? ''),
             'unsub' => $unsub,
             'sample' => (string)($mail['sample'] ?? ''),
@@ -177,7 +194,8 @@ final class letter {
      *
      * By day the paper is white and the band is the main colour as it is, with white or black letters, whichever reads.
      * The title and the links take the first colour of the brand that reads on the paper (4.5:1), or the main one
-     * darkened until it does; the bullets and the rule of a note, the next colour of the brand that shows (3:1). The
+     * darkened until it does; the bullets and the ground of a note (a tint), the next colour of the brand that shows
+     * (3:1). The
      * page around the card is a neutral grey in the elements' own styles (a program that darkens the mail by itself
      * turns a tinted paper into mud) and the wall of the brand, a white with a tenth of its colour, for the programs
      * that say they are light.
@@ -215,6 +233,8 @@ final class letter {
             'band' => $main,
             'bandink' => self::on($main),
             'soft' => $soft,
+            // A note stands out by a ground of its own, tinted with the next colour of the brand, never by a rule on one side.
+            'notesoft' => self::mix($card, $accent, 0.12),
             'ink' => self::mix('#1C1C21', $title, 0.12),
             'ink2' => $ink2,
             'title' => $title,
@@ -233,6 +253,7 @@ final class letter {
         $ngrounds = [$ncard, $nsoft];
         $button = self::button($main, $ncard);
         $nink2 = self::towards(self::mix('#B3B3BB', $deep, 0.10), '#FFFFFF', $ngrounds, 4.5);
+        $naccent = self::towards($accent, '#FFFFFF', $ngrounds, 3);
         $night = [
             'page' => self::mix('#0C0C10', $deep, 0.18),
             'wall' => self::mix('#0C0C10', $deep, 0.18),
@@ -240,11 +261,12 @@ final class letter {
             'band' => $main,
             'bandink' => self::on($main),
             'soft' => $nsoft,
+            'notesoft' => self::mix($ncard, $naccent, 0.16),
             'ink' => self::mix('#F1F1F3', $deep, 0.05),
             'ink2' => $nink2,
             'title' => self::towards(self::mix('#FFFFFF', $main, 0.25), '#FFFFFF', $ngrounds, 7),
             'link' => self::towards($main, '#FFFFFF', $ngrounds, 4.5),
-            'accent' => self::towards($accent, '#FFFFFF', $ngrounds, 3),
+            'accent' => $naccent,
             'button' => $button,
             'buttonink' => self::on($button),
             'line' => self::mix($ncard, '#FFFFFF', 0.14),

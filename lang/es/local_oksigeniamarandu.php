@@ -1389,6 +1389,7 @@ $string['list:search'] = 'Buscar por número o nombre';
 $string['list:shown'] = '{$a->shown} de {$a->total}';
 $string['list:unlinked'] = 'Aún sin vincular';
 $string['mail:action:channel'] = 'Revisar la conexión';
+$string['mail:action:mailbox'] = 'Ver la dirección de cada herramienta';
 $string['mail:action:mailjet'] = 'Revisar Mailjet';
 $string['mail:action:month'] = 'Ver el cupo del mes';
 $string['mail:bad'] = 'Direcciones que no reciben';
@@ -1430,6 +1431,16 @@ $string['mail:home:default'] = 'Ahora, el del correo del sitio.';
 $string['mail:home:error'] = 'Escribe dominios, como ejemplo.org.';
 $string['mail:home:help'] = 'Salen por el correo del sitio, desde {$a}; también sus subdominios. Escribe el dominio y pulsa Intro.';
 $string['mail:home:remove'] = 'Quitar {$a}';
+$string['mail:inbox:back:body'] = 'Marandu vuelve a leer el buzón {$a->user}. Las respuestas que llegaron mientras tanto ya están en {$a->tool}.
+
+{$a->url}';
+$string['mail:inbox:back:subject'] = '{$a->site}: el buzón de {$a->tool} se lee otra vez';
+$string['mail:inbox:stopped:body'] = 'Marandu no consigue abrir el buzón {$a->user} desde {$a->since}. Lo que dice el servidor: {$a->error}.
+
+Mientras tanto, las respuestas a {$a->tool} se quedan en el buzón y no llegan a la herramienta. No se pierden: en cuanto se abra, Marandu las lee todas. Lo más habitual es que se haya cambiado o quitado la contraseña de aplicación del buzón.
+
+{$a->url}';
+$string['mail:inbox:stopped:subject'] = '{$a->site}: el buzón de {$a->tool} lleva media hora sin leerse';
 $string['mail:keys'] = 'Claves';
 $string['mail:keys:error'] = 'Hacen falta las dos.';
 $string['mail:keys:help'] = 'Están en la cuenta de Mailjet, con las claves de la API. Se guardan cifradas.';

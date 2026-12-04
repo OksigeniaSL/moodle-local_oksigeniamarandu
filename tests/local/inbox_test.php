@@ -242,6 +242,50 @@ final class inbox_test extends \advanced_testcase {
     }
 
     /**
+     * A mailbox that fails for half an hour is told once to whoever is told of the limits, and once when it is read
+     * again; a failure that passes sooner is not told.
+     */
+    public function test_stopped(): void {
+        set_config('capemail', 'jefa@example.org', self::C);
+        $sink = $this->redirectEmails();
+        $this->assertSame('', inbox::set(self::C, 'imap.example.org:993', 'cocina@example.org', 'abcd', self::NOW, self::NOW));
+        $start = self::NOW + 300;
+
+        // It fails, and it passes before the half hour: nobody hears it.
+        $this->fail = 'timeout';
+        inbox::read($start);
+        $this->fail = null;
+        inbox::read($start + 600);
+        $this->assertCount(0, $sink->get_messages());
+
+        // It fails for half an hour: told once.
+        $this->fail = 'AUTHENTICATIONFAILED';
+        inbox::read($start + 900);
+        inbox::read($start + 900 + inbox::STOPPED - 1);
+        $this->assertCount(0, $sink->get_messages());
+        inbox::read($start + 900 + inbox::STOPPED);
+        inbox::read($start + 900 + inbox::STOPPED + 300);
+        $messages = $sink->get_messages();
+        $this->assertCount(1, $messages);
+        $this->assertSame('jefa@example.org', $messages[0]->to);
+        $this->assertStringContainsString('has not been read for half an hour', $messages[0]->subject);
+        $body = quoted_printable_decode($messages[0]->body);
+        $this->assertStringContainsString('AUTHENTICATIONFAILED', $body);
+        $this->assertStringContainsString('cocina@example.org', $body);
+
+        // Read again: told once more, and a new failure starts its own half hour.
+        $this->fail = null;
+        inbox::read($start + 900 + inbox::STOPPED + 600);
+        inbox::read($start + 900 + inbox::STOPPED + 900);
+        $messages = $sink->get_messages();
+        $this->assertCount(2, $messages);
+        $this->assertStringContainsString('is read again', $messages[1]->subject);
+        $this->fail = 'timeout';
+        inbox::read($start + 900 + inbox::STOPPED + 1200);
+        $this->assertCount(2, $sink->get_messages());
+    }
+
+    /**
      * The answer without what it quotes, as the common programs write it.
      */
     public function test_fresh(): void {

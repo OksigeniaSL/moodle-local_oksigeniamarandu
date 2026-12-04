@@ -35,6 +35,9 @@ class inbox {
     /** The most mails read from one mailbox in one pass; the rest, in the next. */
     public const MOST = 200;
 
+    /** How long a mailbox may fail before whoever is told of the limits hears it. */
+    public const STOPPED = 30 * MINSECS;
+
     /** The plugin. */
     private const C = 'local_oksigeniamarandu';
 
@@ -140,6 +143,7 @@ class inbox {
             [$count, $error, $state] = self::read_one($component, $state, $password, $now);
             $state['read'] = $now;
             $state['error'] = $error;
+            $state = self::watch($component, $state, $now);
             // Kept for each mailbox at once: another may take a while.
             $states = self::states();
             if (isset($states[$component])) {
@@ -149,6 +153,59 @@ class inbox {
             $out[$component] = $error !== '' ? $error : $count;
         }
         return $out;
+    }
+
+    /**
+     * Whoever is told of the limits hears it once when a mailbox has failed for half an hour, and once when it is read
+     * again: nobody else looks at it, and the answers would wait unseen.
+     *
+     * @param string $component
+     * @param array $state As read now, with its error.
+     * @param int $now
+     * @return array The state, with since when it fails and whether that was told.
+     */
+    private static function watch(string $component, array $state, int $now): array {
+        if ($state['error'] === '') {
+            if (!empty($state['warned'])) {
+                self::warn($component, $state, 'back', $now);
+            }
+            unset($state['failsince'], $state['warned']);
+            return $state;
+        }
+        $state['failsince'] = (int)($state['failsince'] ?? 0) ?: $now;
+        if (empty($state['warned']) && $now - $state['failsince'] >= self::STOPPED) {
+            self::warn($component, $state, 'stopped', $now);
+            $state['warned'] = $now;
+        }
+        return $state;
+    }
+
+    /**
+     * Tells whoever is told of the limits how a mailbox goes.
+     *
+     * @param string $component
+     * @param array $state
+     * @param string $what stopped or back.
+     * @param int $now
+     */
+    private static function warn(string $component, array $state, string $what, int $now): void {
+        $a = (object)[
+            'site' => settings::from()[1],
+            'tool' => page::plugin_name($component),
+            'user' => $state['user'],
+            'error' => $state['error'],
+            'since' => userdate((int)($state['failsince'] ?? $now), get_string('strftimedatetimeshort', 'langconfig')),
+            'url' => (new \moodle_url('/local/oksigeniamarandu/mail.php', [], 'mrd-senders'))->out(false),
+        ];
+        foreach (\local_oksigeniamarandu\local\limits::emails() as $email) {
+            mailer::warn(
+                $email,
+                get_string('mail:inbox:' . $what . ':subject', self::C, $a),
+                get_string('mail:inbox:' . $what . ':body', self::C, $a),
+                get_string('mail:action:mailbox', self::C),
+                $now
+            );
+        }
     }
 
     /**

@@ -1389,6 +1389,7 @@ $string['list:search'] = 'Search by number or name';
 $string['list:shown'] = '{$a->shown} of {$a->total}';
 $string['list:unlinked'] = 'Not linked yet';
 $string['mail:action:channel'] = 'Check the connection';
+$string['mail:action:mailbox'] = 'See the address of each tool';
 $string['mail:action:mailjet'] = 'Check Mailjet';
 $string['mail:action:month'] = 'See the quota of the month';
 $string['mail:bad'] = 'Addresses that do not receive';
@@ -1430,6 +1431,16 @@ $string['mail:home:default'] = 'For now, that of the mail of the site.';
 $string['mail:home:error'] = 'Write domains, such as example.org.';
 $string['mail:home:help'] = 'They go by the mail of the site, from {$a}; also their subdomains. Write the domain and press Enter.';
 $string['mail:home:remove'] = 'Remove {$a}';
+$string['mail:inbox:back:body'] = 'Marandu reads the mailbox {$a->user} again. The answers that arrived meanwhile are already in {$a->tool}.
+
+{$a->url}';
+$string['mail:inbox:back:subject'] = '{$a->site}: the mailbox of {$a->tool} is read again';
+$string['mail:inbox:stopped:body'] = 'Marandu cannot open the mailbox {$a->user} since {$a->since}. What the server says: {$a->error}.
+
+Meanwhile the answers to {$a->tool} stay in the mailbox and do not reach the tool. They are not lost: as soon as it opens, Marandu reads them all. Most often the app password of the mailbox was changed or removed.
+
+{$a->url}';
+$string['mail:inbox:stopped:subject'] = '{$a->site}: the mailbox of {$a->tool} has not been read for half an hour';
 $string['mail:keys'] = 'Keys';
 $string['mail:keys:error'] = 'Both are needed.';
 $string['mail:keys:help'] = 'They are in the account of Mailjet, with the keys of the API. They are kept encrypted.';

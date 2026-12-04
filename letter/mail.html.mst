@@ -41,8 +41,8 @@
     * logo - logocid, logowidth, logoheight, wordmark (the logo already says the name); or false
     * hero - herocid, herowidth, heroheight, heroalt: a picture across the top, over the band; herobrand, when the
       picture already carries the brand (a greeting with the logo drawn in), and then it goes without the band; or false
-    * colours, dark - the colours by day and at night: page, wall, card, band, bandink, soft, ink, ink2, title, link,
-      accent, button, buttonink, line, border
+    * colours, dark - the colours by day and at night: page, wall, card, band, bandink, soft, notesoft, ink, ink2, title,
+      link, accent, button, buttonink, line, border
     * hasstripe, stripe, stripetop - the stripe of the brand, only with two colours or more: n, colour, night. Under the
       band goes stripetop, without the main colour, which is the band's; the whole stripe goes at the foot, and under a
       picture that carries the brand
@@ -50,10 +50,11 @@
     * blocks - one key each, in the order given:
         paragraph (text; plines, set by letter.php: its lines, line and br) · rich (runs: run, bold) · subheading (text) · data (rows: label, value) · items (texts) ·
         note (notetitle, notetext) · code (text: a code to type by hand) · picture (picturecid, picturewidth, pictureheight, picturealt, picturecaption, pictureframe) ·
-        action (actionurl, actiontext) · link (linkbefore, linkurl, linktext; linkbare, set by mail.php when the text
+        action (actionurl, actiontext) · link (linkbefore, linkurl, linktext; linkbare, set by letter.php when the text
         is the address) · small (text)
     * signature - signoff, signer, signrole; or false
-    * contact, reason - the foot: how to reach the centre (address, telephone, mail), why this mail arrives
+    * contactlines, reason - the foot: how to reach the centre (address, telephone, mail), one per line, set by
+        letter.php from contact; why this mail arrives
     * unsub - unsuburl, unsubtext, unsubhint: only in mails to many, with List-Unsubscribe in the headers; or false
     * sample - a line under the card, only in samples; or empty
 
@@ -65,10 +66,10 @@
             "siteurl": "https://losarces.example"},
         "logo": {"logocid": "logo", "logowidth": 44, "logoheight": 44, "wordmark": false}, "hero": false,
         "colours": {"page": "#F3F4F6", "wall": "#E9EFED", "card": "#FFFFFF", "band": "#1F5A4E", "bandink": "#FFFFFF",
-            "soft": "#F1F5F4", "ink": "#1E2523", "ink2": "#57605E", "title": "#1F5A4E", "link": "#1F5A4E",
+            "soft": "#F1F5F4", "notesoft": "#E9EFED", "ink": "#1E2523", "ink2": "#57605E", "title": "#1F5A4E", "link": "#1F5A4E",
             "accent": "#1F5A4E", "button": "#1F5A4E", "buttonink": "#FFFFFF", "line": "#D2DEDB", "border": "#B9C2C0"},
         "dark": {"page": "#0F1715", "wall": "#0F1715", "card": "#16201E", "band": "#1F5A4E", "bandink": "#FFFFFF",
-            "soft": "#1F2927", "ink": "#EFF1F1", "ink2": "#B1B9B7", "title": "#D3E1DE", "link": "#8FC2B6",
+            "soft": "#1F2927", "notesoft": "#1D3330", "ink": "#EFF1F1", "ink2": "#B1B9B7", "title": "#D3E1DE", "link": "#8FC2B6",
             "accent": "#5E9D8F", "button": "#5E9D8F", "buttonink": "#0B0B0F", "line": "#323B39", "border": "#55605D"},
         "hasstripe": true,
         "stripe": [{"n": 1, "colour": "#1F5A4E", "night": "#5E9D8F"}, {"n": 2, "colour": "#E0A526", "night": "#E0A526"}],
@@ -89,7 +90,7 @@
             {"small": "Si no has sido tú, quita el número desde tu cuenta."}
         ],
         "signature": {"signoff": "Un saludo,", "signer": "Secretaría", "signrole": "Colegio Los Arces"},
-        "contact": "Calle de los Arces 14, Valle Alto · +34 900 000 014",
+        "contactlines": ["Calle de los Arces 14, Valle Alto", "+34 900 000 014"],
         "reason": "Te llega porque tienes cuenta en la plataforma del Colegio Los Arces.",
         "unsub": {"unsuburl": "https://losarces.example/baja", "unsubtext": "Darme de baja",
             "unsubhint": "¿Prefieres no recibir estos correos?"},
@@ -147,7 +148,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
     .om-ink2 { color: {{dark.ink2}} !important; }
     .om-title { color: {{dark.title}} !important; }
     .om-link { color: {{dark.link}} !important; }
-    .om-note { border-color: {{dark.accent}} !important; }
+    .om-note { background-color: {{dark.notesoft}} !important; }
     .om-bullet { background-color: {{dark.accent}} !important; }
     .om-btn { background-color: {{dark.button}} !important; }
     .om-btn-a { color: {{dark.buttonink}} !important; }
@@ -161,6 +162,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsb] .om-page { background-color: {{dark.page}} !important; }
 [data-ogsb] .om-card { background-color: {{dark.card}} !important; }
 [data-ogsb] .om-soft { background-color: {{dark.soft}} !important; }
+[data-ogsb] .om-note { background-color: {{dark.notesoft}} !important; }
 [data-ogsc] .om-ink { color: {{dark.ink}} !important; }
 [data-ogsc] .om-ink2 { color: {{dark.ink2}} !important; }
 [data-ogsc] .om-title { color: {{dark.title}} !important; }
@@ -237,7 +239,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 {{/items.0}}
 {{#note}}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:4px 0 20px;"><tr>
-<td class="om-soft om-note" bgcolor="{{colours.soft}}" style="padding:14px 18px;background-color:{{colours.soft}};border-{{start}}:4px solid {{colours.accent}};border-radius:4px 10px 10px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<td class="om-note" bgcolor="{{colours.notesoft}}" style="padding:14px 18px;background-color:{{colours.notesoft}};border-radius:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 {{#notetitle}}<p class="om-ink" style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45;font-weight:700;color:{{colours.ink}};">{{notetitle}}</p>{{/notetitle}}
 <p class="om-ink" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:{{colours.ink}};">{{#nlines}}{{line}}{{#br}}<br>{{/br}}{{/nlines}}{{^nlines}}{{notetext}}{{/nlines}}</p>
 </td></tr></table>
@@ -277,8 +279,8 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 <tr><td class="om-pad" style="padding:18px 40px 0;font-size:0;line-height:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;"><tr><td class="om-line om-gap" height="1" bgcolor="{{colours.line}}" style="height:1px;padding:0;background-color:{{colours.line}};font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>
 {{/hasstripe}}
 <tr><td class="om-pad" style="padding:18px 40px 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-<p class="om-ink2" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:{{colours.ink2}};"><strong class="om-title" style="font-weight:700;color:{{colours.title}};">{{brand.name}}</strong>{{#brand.site}} · <a class="om-link" href="{{brand.siteurl}}" target="_blank" style="color:{{colours.link}};text-decoration:none;">{{brand.site}}</a>{{/brand.site}}</p>
-{{#contact}}<p class="om-ink2" style="margin:2px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:{{colours.ink2}};">{{contact}}</p>{{/contact}}
+<p class="om-ink2" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:{{colours.ink2}};"><strong class="om-title" style="font-weight:700;color:{{colours.title}};">{{brand.name}}</strong>{{#brand.site}}<br><a class="om-link" href="{{brand.siteurl}}" target="_blank" style="color:{{colours.link}};text-decoration:none;">{{brand.site}}</a>{{/brand.site}}</p>
+{{#contactlines}}<p class="om-ink2" style="margin:2px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:{{colours.ink2}};">{{.}}</p>{{/contactlines}}
 {{#reason}}<p class="om-ink2" style="margin:12px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.55;color:{{colours.ink2}};">{{reason}}</p>{{/reason}}
 {{#unsub}}<p class="om-ink2" style="margin:10px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.55;color:{{colours.ink2}};">{{unsubhint}} <a class="om-baja" href="{{unsuburl}}" target="_blank" style="display:inline-block;margin:2px 0;padding:5px 12px;border:1px solid {{colours.border}};border-radius:6px;font-weight:700;color:{{colours.link}};text-decoration:none;">{{unsubtext}}</a></p>{{/unsub}}
 </td></tr>

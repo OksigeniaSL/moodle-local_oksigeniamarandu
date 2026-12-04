@@ -52,12 +52,16 @@ class listening_plugin {
     /** @var array The «no» of its numbers it heard: the item, the channel, whether it is out, where and what it covers. */
     public static $numberout = [];
 
+    /** @var array The answers to its mails it heard, as Marandu tells them. */
+    public static $mailin = [];
+
     /**
      * Forgets everything.
      */
     public static function forget(): void {
         self::$heard = [];
         self::$item = null;
+        self::$mailin = [];
         self::$answers = [];
         self::$chat = [];
         self::$chatout = [];

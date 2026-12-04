@@ -1,0 +1,265 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_oksigeniamarandu\local\mail;
+
+use local_oksigeniamarandu\api;
+use local_oksigeniamarandu\local\listening_plugin;
+
+/**
+ * The answers to the mails of a tool, read from its mailbox: only what arrived from its day, once each, matched to the
+ * last mail of the tool to that address, without what they quote, and told to the tool.
+ *
+ * @package    local_oksigeniamarandu
+ * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_oksigeniamarandu\local\mail\inbox
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(inbox::class)]
+final class inbox_test extends \advanced_testcase {
+    /** The plugin, which listens here as a tool. */
+    private const C = 'local_oksigeniamarandu';
+
+    /** A Friday of December at 19:00, in Madrid. */
+    private const NOW = 1796407200;
+
+    /** @var array The mails of the mailbox, by number. */
+    public array $messages = [];
+
+    /** @var int The number the server gives the inbox. */
+    public int $validity = 7;
+
+    /** @var string|null What goes wrong when it opens. */
+    public ?string $fail = null;
+
+    /** @var array The logins: host, user and password. */
+    public array $logins = [];
+
+    /**
+     * A mailbox in memory.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->setTimezone('Europe/Madrid');
+        require_once(__DIR__ . '/../fixtures/listening_plugin.php');
+        require_once(__DIR__ . '/../fixtures/listening_plugin_lib.php');
+        listening_plugin::forget();
+        $test = $this;
+        inbox::fake_for_tests(function (string $host, string $user, string $password) use ($test) {
+            $test->logins[] = [$host, $user, $password];
+            return new class ($test) {
+                /** @var inbox_test */
+                private $test;
+
+                /**
+                 * The mailbox of a test.
+                 *
+                 * @param inbox_test $test
+                 */
+                public function __construct($test) {
+                    $this->test = $test;
+                }
+
+                /**
+                 * Opens, or says why not.
+                 *
+                 * @return string|null
+                 */
+                public function open(): ?string {
+                    return $this->test->fail;
+                }
+
+                /**
+                 * Its number.
+                 *
+                 * @return int
+                 */
+                public function validity(): int {
+                    return $this->test->validity;
+                }
+
+                /**
+                 * From a day on.
+                 *
+                 * @param int $time
+                 * @return int[]
+                 */
+                public function since(int $time): array {
+                    return array_keys(array_filter($this->test->messages, fn($mail) => $mail['time'] >= $time));
+                }
+
+                /**
+                 * After one.
+                 *
+                 * @param int $uid
+                 * @return int[]
+                 */
+                public function after(int $uid): array {
+                    return array_values(array_filter(array_keys($this->test->messages), fn($one) => $one > $uid));
+                }
+
+                /**
+                 * One.
+                 *
+                 * @param int $uid
+                 * @return array|null
+                 */
+                public function message(int $uid): ?array {
+                    return $this->test->messages[$uid] ?? null;
+                }
+
+                /**
+                 * Closes.
+                 */
+                public function close(): void {
+                }
+            };
+        });
+    }
+
+    /**
+     * The mailbox of the tests goes.
+     */
+    protected function tearDown(): void {
+        inbox::fake_for_tests(null);
+        parent::tearDown();
+    }
+
+    /**
+     * A mail of the mailbox.
+     *
+     * @param int $uid
+     * @param string $email
+     * @param string $text
+     * @param int $time
+     * @param array $more
+     * @return array
+     */
+    private function mail(int $uid, string $email, string $text, int $time, array $more = []): array {
+        return $more + ['uid' => $uid, 'messageid' => 'm' . $uid . '@example.com', 'email' => $email, 'name' => 'Ana Pérez',
+            'subject' => 'Re: El comedor', 'time' => $time, 'text' => $text, 'html' => '', 'files' => [], 'auto' => false];
+    }
+
+    /**
+     * Opened before kept; read from its day, once each, matched, without what it quotes, and told; read again from
+     * where it stopped; the server numbering again does not bring them twice; and what goes wrong is kept.
+     */
+    public function test_read(): void {
+        global $DB;
+        $sink = $this->redirectEmails();
+        // The tool wrote to Ana yesterday.
+        $this->assertSame('site', api::mail('ana@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C,
+            'ref' => 'welcome']));
+        $sink->close();
+        $sent = $DB->get_record(mailer::TABLE, ['email' => 'ana@example.com']);
+        $DB->set_field(mailer::TABLE, 'timesent', self::NOW - DAYSECS, ['id' => $sent->id]);
+        $day = usergetmidnight(self::NOW);
+        $gmail = "Sí, se queda al comedor.\nGracias.\n\nEl vie, 4 dic 2026 a las 18:00, Colegio (<\n"
+            . "avisos@example.net>) escribió:\n> Hola\n> ¿Se queda?";
+        $this->messages = [
+            3 => $this->mail(3, 'luis@example.com', 'De antes', $day - HOURSECS),
+            5 => $this->mail(5, 'Ana@Example.com', $gmail, self::NOW - 600, ['files' => ['informe.pdf']]),
+            6 => $this->mail(6, 'bob@example.com', 'Estoy de vacaciones.', self::NOW - 300, ['auto' => true]),
+        ];
+
+        // A mailbox that does not open keeps nothing.
+        $this->fail = 'AUTHENTICATIONFAILED';
+        $this->assertSame('AUTHENTICATIONFAILED', inbox::set(
+            self::C,
+            'imap.example.org:993',
+            'cocina@example.org',
+            'abcd efgh',
+            self::NOW,
+            self::NOW
+        ));
+        $this->assertSame([], inbox::all());
+
+        // It opens: kept, with the password without spaces, and read at once from its day.
+        $this->fail = null;
+        $this->assertSame('', inbox::set(
+            self::C,
+            'imap.example.org:993',
+            'cocina@example.org',
+            "abcd efgh\n",
+            self::NOW,
+            self::NOW
+        ));
+        $this->assertSame('abcdefgh', end($this->logins)[2]);
+        $this->assertCount(2, listening_plugin::$mailin);
+        [$ana, $bob] = listening_plugin::$mailin;
+        $this->assertSame('ana@example.com', $ana['email']);
+        $this->assertSame("Sí, se queda al comedor.\nGracias.", $ana['text']);
+        $this->assertStringContainsString('> ¿Se queda?', $ana['full']);
+        $this->assertSame(['welcome', (int)$sent->id, ['informe.pdf'], false], [$ana['ref'], $ana['mailid'], $ana['files'],
+            $ana['auto']]);
+        $this->assertSame(['', 0, true], [$bob['ref'], $bob['mailid'], $bob['auto']]);
+        $state = inbox::all()[self::C];
+        $this->assertSame([2, '', $day], [$state['count'], $state['error'], $state['since']]);
+        $this->assertStringNotContainsString('abcdefgh', (string)get_config(self::C, 'mailinboxes'));
+
+        // Again: nothing new; then one more.
+        $this->assertSame([self::C => 0], inbox::read(self::NOW + 300));
+        $this->messages[9] = $this->mail(9, 'eva@example.com', 'Una duda', self::NOW + 400);
+        $this->assertSame([self::C => 1], inbox::read(self::NOW + 600));
+        // The server numbers them again: what is kept is not kept twice.
+        $this->validity = 8;
+        $this->messages[10] = $this->mail(10, 'rosa@example.com', 'Otra', self::NOW + 700);
+        $this->assertSame([self::C => 1], inbox::read(self::NOW + 900));
+        $this->assertCount(4, listening_plugin::$mailin);
+        $this->assertSame(
+            ['rosa@example.com', 'eva@example.com', 'bob@example.com', 'ana@example.com'],
+            array_column(api::mail_answers(self::C), 'email')
+        );
+        $this->assertCount(2, api::mail_answers(self::C, self::NOW));
+
+        // What goes wrong is kept, and nothing is lost.
+        $this->fail = 'timeout';
+        $this->assertSame([self::C => 'timeout'], inbox::read(self::NOW + 1200));
+        $this->assertSame('timeout', inbox::all()[self::C]['error']);
+        $this->fail = null;
+        $this->assertSame([self::C => 0], inbox::read(self::NOW + 1500));
+        $this->assertSame('', inbox::all()[self::C]['error']);
+
+        // Not read any more; what was read stays.
+        inbox::remove(self::C);
+        $this->assertSame([], inbox::all());
+        $this->assertSame([], inbox::read(self::NOW + 1800));
+        $this->assertCount(4, api::mail_answers(self::C));
+    }
+
+    /**
+     * The answer without what it quotes, as the common programs write it.
+     */
+    public function test_fresh(): void {
+        $this->assertSame('Vale.', inbox::fresh("Vale.\n\nOn Fri, 4 Dec 2026 at 18:00, School <a@example.net> wrote:\n> Hi"));
+        $this->assertSame('Vale.', inbox::fresh("Vale.\n\n-----Original Message-----\nFrom: School"));
+        $this->assertSame("Vale.\nUn saludo,\nAna", inbox::fresh("Vale.\nUn saludo,\nAna\n\n________________________________\n"
+            . "De: Colegio <a@example.net>\nEnviado: viernes"));
+        $this->assertSame("Vale.\nAna", inbox::fresh("Vale.\nAna\nDe: Colegio <a@example.net>\nEnviado: viernes, 4 de diciembre"));
+        $this->assertSame("De: mi parte, sí.", inbox::fresh("De: mi parte, sí."));
+    }
+
+    /**
+     * The address of a tool and the way, for the tools.
+     */
+    public function test_sender(): void {
+        $this->assertNull(api::mail_sender('mod_forum'));
+        $this->assertSame('site', api::mail_way());
+        settings::set_sender('mod_forum', 'cocina@example.org', 'Cocina');
+        $this->assertSame(['cocina@example.org', 'Cocina'], api::mail_sender('mod_forum'));
+    }
+}

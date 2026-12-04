@@ -828,5 +828,31 @@
         <INDEX NAME="pollid" UNIQUE="false" FIELDS="pollid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_oksigeniamarandu_mailin" COMMENT="The answers to the mails of a tool with an address of its own, read from its mailbox">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="component" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="The tool whose mailbox it is"/>
+        <FIELD NAME="messageid" TYPE="char" LENGTH="200" NOTNULL="false" SEQUENCE="false" COMMENT="The Message-ID of the answer, so that it is kept once"/>
+        <FIELD NAME="email" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Who writes"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="subject" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="body" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The whole text"/>
+        <FIELD NAME="fresh" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The text without what it quotes"/>
+        <FIELD NAME="files" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The names of the attachments, in JSON"/>
+        <FIELD NAME="auto" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="A machine wrote it"/>
+        <FIELD NAME="mailid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The last mail of the tool to that address"/>
+        <FIELD NAME="ref" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="What the tool called that mail"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timesent" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="When it was written"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="When it was read"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="componenttime" UNIQUE="false" FIELDS="component, timesent"/>
+        <INDEX NAME="componentmessage" UNIQUE="false" FIELDS="component, messageid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

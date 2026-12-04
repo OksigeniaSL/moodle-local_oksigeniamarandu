@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.87.0 (2026-12-04)
+
+- The answers to the mails of a tool with an address of its own: Marandu reads its mailbox by IMAP every five
+  minutes, only reading (nothing is marked as read nor moved, so whoever reads that mailbox sees each answer as new
+  still), with the client Moodle carries for its incoming mail. Each answer is kept once, matched to the last mail of
+  that tool to that address, and told to the tool in `<plugin>_marandu_mail_in(array $mail)`: id, email, name, subject,
+  text (without what it quotes), full, time, ref, userid and mailid (of that mail), files (the names of the
+  attachments) and auto (a machine wrote it, such as an answer of holidays). The first time it reads from the day it is
+  given. `cli/mail.php --inbox=TOOL --inbox-host=HOST:PORT --inbox-user=USER --inbox-password-file=PATH|-
+  --inbox-since=YYYY-MM-DD` (it opens the mailbox before keeping anything), `--inbox-off` and `--inbox-read`; the page
+  «Mail» says how each mailbox goes.
+- `api::mail_sender()`, `api::mail_way()` and `api::mail_answers()`.
+
 ## 0.86.0 (2026-12-04)
 
 - A tool can write from an address of its own on the domain authenticated in Mailjet, such as kitchen@ for the meals:

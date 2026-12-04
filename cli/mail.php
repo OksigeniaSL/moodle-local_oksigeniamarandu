@@ -29,6 +29,7 @@ require_once($CFG->libdir . '/clilib.php');
 
 use local_oksigeniamarandu\local\mail\check;
 use local_oksigeniamarandu\local\mail\events;
+use local_oksigeniamarandu\local\mail\inbox;
 use local_oksigeniamarandu\local\mail\mailer;
 use local_oksigeniamarandu\local\mail\page;
 use local_oksigeniamarandu\local\mail\quota;
@@ -64,6 +65,13 @@ use local_oksigeniamarandu\local\mail\settings;
     'sender' => null,
     'sender-name' => '',
     'tool' => '',
+    'inbox' => '',
+    'inbox-host' => '',
+    'inbox-user' => '',
+    'inbox-password-file' => '',
+    'inbox-since' => '',
+    'inbox-off' => false,
+    'inbox-read' => false,
 ], ['h' => 'help']);
 
 if ($unrecognised) {
@@ -77,7 +85,8 @@ $nothing = $options['keys-file'] === '' && $options['from'] === null && $options
     && $options['test'] === '' && !$options['events'] && !$options['release'] && $options['forget'] === ''
     && $options['ms-way'] === null && $options['ms-domains'] === null && $options['ms-warm'] === null
     && $options['site-cap'] === null && $options['way-for'] === '' && $options['send-test'] === ''
-    && $options['site-from'] === null && $options['sender'] === null;
+    && $options['site-from'] === null && $options['sender'] === null && $options['inbox'] === ''
+    && !$options['inbox-read'];
 if ($options['help'] || ($nothing && !$options['status'])) {
     echo "The way of the mails of the tools: the addresses of home by the mail of the site; the rest by the mail of the
 site or by Mailjet, from the authenticated domain of the organization.
@@ -118,6 +127,15 @@ Options:
                      TOOL= alone takes it away: the tool writes from the address of the organization again.
 --sender-name=TEXT   With --sender, its name; empty for that of the organization.
 --tool=COMPONENT     With --way-for, --send-test or --test, as if that tool sent it.
+--inbox=TOOL         Reads the mailbox of a tool by IMAP every five minutes, only reading (nothing is marked as read),
+                     and tells its tool each answer. With:
+  --inbox-host=HOST:PORT     Its server, such as imap.example.org:993 (993 is SSL; any other port, STARTTLS).
+  --inbox-user=USER          Its user, most often the address.
+  --inbox-password-file=PATH Its password (of an application, if the account asks for a second step) in PATH; - reads it
+                             from the standard input. Kept encrypted and never shown.
+  --inbox-since=YYYY-MM-DD   The first time, it reads from that day on (today if not given).
+  --inbox-off                Stops reading it; what was read stays.
+--inbox-read         Reads every mailbox now, and says how many answers it kept.
 --status             Shows how it is.
 -h, --help           This help.
 
@@ -221,6 +239,40 @@ if ($options['sender'] !== null) {
         echo 'Sender of ' . $tool . ': ' . implode(' ', settings::sender($tool)) . "\n";
     }
 }
+if ($options['inbox'] !== '') {
+    $box = clean_param(trim((string)$options['inbox']), PARAM_COMPONENT);
+    if ($box === '' || $box === $c) {
+        cli_error('--inbox is a tool, such as local_oksigeniameals.');
+    }
+    if ($options['inbox-off']) {
+        inbox::remove($box);
+        echo 'Mailbox of ' . $box . ": not read any more\n";
+    } else {
+        $file = (string)$options['inbox-password-file'];
+        $password = $file === '-' ? stream_get_contents(STDIN) : ($file !== '' ? @file_get_contents($file) : '');
+        $since = time();
+        if ($options['inbox-since'] !== '') {
+            $zone = \core_date::get_server_timezone_object();
+            $date = \DateTime::createFromFormat('!Y-m-d', trim((string)$options['inbox-since']), $zone);
+            if (!$date) {
+                cli_error('--inbox-since is a day, such as 2026-12-04.');
+            }
+            $since = $date->getTimestamp();
+        }
+        $error = inbox::set($box, (string)$options['inbox-host'], (string)$options['inbox-user'], (string)$password, $since);
+        if ($error !== '') {
+            cli_error('The mailbox of ' . $box . ' did not open: ' . $error . '. Nothing was kept.');
+        }
+        $state = inbox::all()[$box];
+        echo 'Mailbox of ' . $box . ': ' . $state['user'] . ' at ' . $state['host'] . ', read from '
+            . userdate($state['since'], '%d-%m-%Y') . '; answers kept: ' . $state['count'] . "\n";
+    }
+}
+if ($options['inbox-read']) {
+    foreach (inbox::read() as $component => $result) {
+        echo 'Mailbox of ' . $component . ': ' . (is_int($result) ? $result . ' new answers' : 'not read (' . $result . ')') . "\n";
+    }
+}
 $tool = $options['tool'] !== '' ? clean_param((string)$options['tool'], PARAM_COMPONENT) : '';
 $own = null;
 if ($options['test-file'] !== '') {
@@ -277,6 +329,12 @@ if ($options['status'] || !$nothing) {
     echo 'By the mail of the site, from: ' . (settings::site_from() ?: 'the no-reply address of the site') . "\n";
     foreach (settings::senders() as $component => [$email, $sendername]) {
         echo 'Sender of ' . $component . ': ' . $email . ' (' . $sendername . "), always by Mailjet\n";
+    }
+    foreach (inbox::all() as $component => $state) {
+        echo 'Mailbox of ' . $component . ': ' . $state['user'] . ' at ' . $state['host'] . ', from '
+            . userdate($state['since'], '%d-%m-%Y') . ', ' . $state['count'] . ' answers, last read '
+            . ($state['read'] ? userdate($state['read']) : 'never') . ($state['error'] !== '' ? ' (' . $state['error'] . ')' : '')
+            . "\n";
     }
     echo 'Microsoft: ' . (settings::microsoft_way() === 'site' ? 'by the mail of the site, ' . settings::warm()
         . ' a day by Mailjet first, up to ' . settings::site_cap() . ' a day' : 'by Mailjet, as the rest') . ' ('

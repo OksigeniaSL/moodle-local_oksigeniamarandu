@@ -166,3 +166,12 @@ function local_oksigeniamarandu_marandu_mail_optout(string $email, string $categ
 function local_oksigeniamarandu_marandu_mail_category_name(string $category): string {
     return $category === 'invitation' ? 'las invitaciones a actos' : '';
 }
+
+/**
+ * An answer to one of its mails, read from its mailbox.
+ *
+ * @param array $mail
+ */
+function local_oksigeniamarandu_marandu_mail_in(array $mail): void {
+    listening_plugin::$mailin[] = $mail;
+}

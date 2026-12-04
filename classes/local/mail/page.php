@@ -364,7 +364,8 @@ class page {
     private static function senders(bool $saved, string $action, array $errors): array {
         global $DB;
         $own = settings::senders();
-        $tools = array_keys($own);
+        $boxes = inbox::all();
+        $tools = array_merge(array_keys($own), array_keys($boxes));
         $sent = $DB->get_fieldset_sql("SELECT DISTINCT component FROM {" . mailer::TABLE . "} WHERE component IS NOT NULL");
         $tools = array_merge($tools, $sent, array_keys(get_plugins_with_function('marandu_mail_event')));
         $rows = [];
@@ -383,6 +384,8 @@ class page {
                 'shown' => $mine ? get_string('mail:senders:apart', self::C, (object)['email' => $mine[0], 'name' => $mine[1]])
                     : get_string('mail:senders:together', self::C, (object)['email' => $from, 'name' => $fromname]),
                 'error' => $errors['sender:' . $component] ?? '',
+                'inbox' => self::inbox_line($boxes[$component] ?? null),
+                'inboxbad' => !empty($boxes[$component]['error']),
             ];
         }
         uasort($rows, fn($a, $b) => strcmp($a['name'], $b['name']));
@@ -393,6 +396,21 @@ class page {
             'tools' => array_values($rows),
             'hastools' => !empty($rows),
         ];
+    }
+
+    /**
+     * What the mailbox of a tool says: whose it is, how many answers it brought and when it was last read.
+     *
+     * @param array|null $box As inbox::all() gives it.
+     * @return string Empty without a mailbox.
+     */
+    private static function inbox_line(?array $box): string {
+        if ($box === null) {
+            return '';
+        }
+        $a = (object)['user' => $box['user'], 'count' => self::number((int)$box['count']), 'error' => $box['error'],
+            'when' => $box['read'] ? self::when((int)$box['read'], time()) : get_string('never')];
+        return get_string($box['error'] !== '' ? 'mail:senders:inboxbad' : 'mail:senders:inbox', self::C, $a);
     }
 
     /**

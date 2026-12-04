@@ -1,0 +1,281 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_oksigeniamarandu\local\mail;
+
+/**
+ * A mailbox read by IMAP, with the client Moodle carries for its incoming mail: only reading, every part with PEEK, so
+ * that nothing is marked as read nor moved, and whoever reads that mailbox sees each mail as new still.
+ *
+ * @package    local_oksigeniamarandu
+ * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class imap_box {
+    /** The folder read. */
+    private const FOLDER = 'INBOX';
+
+    /** The files of the client, in the incoming mail of Moodle. */
+    private const FILES = ['rcube_charset.php', 'rcube_imap_generic.php', 'rcube_message_header.php', 'rcube_mime.php',
+        'rcube_result_index.php', 'rcube_result_thread.php', 'rcube_utils.php'];
+
+    /** @var \rcube_imap_generic|null */
+    private $client = null;
+
+    /** @var string The server and its port. */
+    private string $host;
+
+    /** @var string */
+    private string $user;
+
+    /** @var string */
+    private string $password;
+
+    /**
+     * A mailbox.
+     *
+     * @param string $host The server, with its port after a colon (993 is SSL; any other, STARTTLS).
+     * @param string $user
+     * @param string $password
+     */
+    public function __construct(string $host, string $user, string $password) {
+        $this->host = $host;
+        $this->user = $user;
+        $this->password = $password;
+    }
+
+    /**
+     * Enters the mailbox and opens its inbox.
+     *
+     * @return string|null What went wrong, or null.
+     */
+    public function open(): ?string {
+        global $CFG;
+        $folder = $CFG->dirroot . '/' . $CFG->admin . '/tool/messageinbound/roundcube/';
+        if (!file_exists($folder . 'rcube_imap_generic.php')) {
+            return 'noimap';
+        }
+        foreach (self::FILES as $file) {
+            require_once($folder . $file);
+        }
+        [$host, $port] = array_pad(explode(':', $this->host, 2), 2, '993');
+        $port = (int)$port ?: 993;
+        $this->client = new \rcube_imap_generic();
+        $ok = $this->client->connect($host, $this->user, $this->password, [
+            'port' => $port,
+            'ssl_mode' => $port === 993 ? 'ssl' : 'tls',
+            'auth_type' => 'CHECK',
+            'timeout' => 30,
+        ]);
+        if (!$ok) {
+            return trim((string)$this->client->error) ?: 'connect';
+        }
+        if (!$this->client->select(self::FOLDER)) {
+            return trim((string)$this->client->error) ?: 'inbox';
+        }
+        return null;
+    }
+
+    /**
+     * The number the server gives the inbox: if it changes, the numbers of its mails changed too.
+     *
+     * @return int
+     */
+    public function validity(): int {
+        return (int)($this->client->data['UIDVALIDITY'] ?? 0);
+    }
+
+    /**
+     * The mails that arrived from a day on.
+     *
+     * @param int $time
+     * @return int[] Their numbers.
+     */
+    public function since(int $time): array {
+        return $this->search('SINCE ' . date('j-M-Y', $time));
+    }
+
+    /**
+     * The mails that arrived after one.
+     *
+     * @param int $uid
+     * @return int[] Their numbers.
+     */
+    public function after(int $uid): array {
+        return array_values(array_filter($this->search('UID ' . ($uid + 1) . ':*'), fn($one) => $one > $uid));
+    }
+
+    /**
+     * One mail: who writes, its subject, its date, its text, the names of its attachments and whether a machine wrote it.
+     *
+     * @param int $uid
+     * @return array|null uid, messageid, email, name, subject, time, text, html, files and auto.
+     */
+    public function message(int $uid): ?array {
+        $headers = $this->client->fetchHeaders(self::FOLDER, $uid, true, true, ['MESSAGE-ID', 'AUTO-SUBMITTED',
+            'X-AUTOREPLY', 'X-AUTORESPOND', 'PRECEDENCE']);
+        $header = is_array($headers) ? reset($headers) : null;
+        if (!$header) {
+            return null;
+        }
+        // The words of the headers decoded here: the helpers of the client need the rest of its framework, which Moodle
+        // does not carry.
+        [$name, $email] = self::address((string)$header->from);
+        $parts = ['text' => '', 'html' => '', 'files' => []];
+        if (is_array($header->bodystructure ?? null)) {
+            $this->walk($uid, $header->bodystructure, '', $parts);
+        }
+        $others = array_change_key_case((array)($header->others ?? []), CASE_LOWER);
+        $said = fn(string $name) => \core_text::strtolower(trim(implode(' ', (array)($others[$name] ?? ''))));
+        $auto = ($said('auto-submitted') !== '' && $said('auto-submitted') !== 'no') || $said('x-autoreply') !== ''
+            || $said('x-autorespond') !== '' || in_array($said('precedence'), ['bulk', 'junk', 'auto_reply', 'list'], true)
+            || preg_match('/^(mailer-daemon|postmaster)@/', $email);
+        return [
+            'uid' => $uid,
+            'messageid' => trim((string)($header->messageID ?? ''), " <>\t"),
+            'email' => $email,
+            'name' => $name,
+            'subject' => trim(self::words((string)$header->subject)),
+            'time' => (int)($header->timestamp ?? 0),
+            'text' => $parts['text'],
+            'html' => $parts['html'],
+            'files' => $parts['files'],
+            'auto' => (bool)$auto,
+        ];
+    }
+
+    /**
+     * Leaves the mailbox as it was.
+     */
+    public function close(): void {
+        if ($this->client) {
+            $this->client->closeConnection();
+            $this->client = null;
+        }
+    }
+
+    /**
+     * The numbers of the mails that match.
+     *
+     * @param string $criteria
+     * @return int[]
+     */
+    private function search(string $criteria): array {
+        $result = $this->client->search(self::FOLDER, $criteria, true);
+        return $result ? array_map('intval', $result->get()) : [];
+    }
+
+    /**
+     * Goes through the parts of a mail: the first text and the first HTML that are not attachments, and the names of
+     * the attachments.
+     *
+     * @param int $uid
+     * @param array $part Its structure, as the server gives it.
+     * @param string $section Its number; empty for the whole mail.
+     * @param array $parts text, html and files, filled in.
+     */
+    private function walk(int $uid, array $part, string $section, array &$parts): void {
+        if (isset($part[0]) && is_array($part[0])) {
+            $i = 0;
+            foreach ($part as $child) {
+                if (!is_array($child)) {
+                    break;
+                }
+                $i++;
+                $this->walk($uid, $child, $section === '' ? (string)$i : $section . '.' . $i, $parts);
+            }
+            return;
+        }
+        $section = $section === '' ? '1' : $section;
+        $type = \core_text::strtolower((string)($part[0] ?? ''));
+        $subtype = \core_text::strtolower((string)($part[1] ?? ''));
+        $params = self::params($part[2] ?? []);
+        // A text part carries its lines before its disposition; any other, not.
+        $disposition = $type === 'text' ? ($part[9] ?? null) : ($part[8] ?? null);
+        $dparams = is_array($disposition) ? self::params($disposition[1] ?? []) : [];
+        $name = $dparams['filename'] ?? ($params['name'] ?? '');
+        $attached = is_array($disposition) && \core_text::strtolower((string)($disposition[0] ?? '')) === 'attachment';
+        if ($name !== '' || $attached) {
+            $parts['files'][] = trim(self::words((string)$name)) ?: $type . '/' . $subtype;
+            return;
+        }
+        if ($type !== 'text' || !in_array($subtype, ['plain', 'html'], true) || $parts[$subtype === 'plain' ? 'text' : 'html']) {
+            return;
+        }
+        // With PEEK, so that it is not marked as read; decoded here, as Moodle does with its incoming mail.
+        $fetched = $this->client->fetch(self::FOLDER, $uid, true, ['BODY.PEEK[' . $section . ']']);
+        $one = is_array($fetched) ? reset($fetched) : null;
+        $body = $one ? ($one->bodypart[$section] ?? null) : null;
+        if (!is_string($body)) {
+            return;
+        }
+        $encoding = \core_text::strtolower((string)($part[5] ?? ''));
+        if ($encoding === 'quoted-printable') {
+            $body = quoted_printable_decode($body);
+        } else if ($encoding === 'base64') {
+            $body = (string)base64_decode($body);
+        }
+        $body = \core_text::convert($body, $params['charset'] ?? 'utf-8');
+        $parts[$subtype === 'plain' ? 'text' : 'html'] = clean_param($body, PARAM_RAW);
+    }
+
+    /**
+     * Who writes, from a From header: the name decoded and the address in small letters.
+     *
+     * @param string $raw
+     * @return string[] [name, address]
+     */
+    private static function address(string $raw): array {
+        $raw = trim($raw);
+        if (preg_match('/^(.*)<([^<>]+)>\s*$/s', $raw, $match)) {
+            $name = trim(self::words(trim($match[1])), " \t\"'");
+            $email = trim($match[2]);
+        } else {
+            $name = '';
+            $email = trim($raw, " \t<>");
+        }
+        return [$name, \core_text::strtolower($email)];
+    }
+
+    /**
+     * The encoded words of a header (RFC 2047), in UTF-8.
+     *
+     * @param string $text
+     * @return string
+     */
+    private static function words(string $text): string {
+        if (strpos($text, '=?') === false) {
+            return $text;
+        }
+        $decoded = @iconv_mime_decode($text, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8');
+        return $decoded === false ? $text : $decoded;
+    }
+
+    /**
+     * The parameters of a part, by name in small letters.
+     *
+     * @param mixed $list Name and value, one after the other.
+     * @return array
+     */
+    private static function params($list): array {
+        $out = [];
+        $list = is_array($list) ? array_values($list) : [];
+        for ($i = 0; $i + 1 < count($list); $i += 2) {
+            $out[\core_text::strtolower((string)$list[$i])] = (string)$list[$i + 1];
+        }
+        return $out;
+    }
+}

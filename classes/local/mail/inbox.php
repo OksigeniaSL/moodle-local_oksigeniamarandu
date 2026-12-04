@@ -1,0 +1,386 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_oksigeniamarandu\local\mail;
+
+/**
+ * The answers to the mails of a tool with an address of its own, read from its mailbox by IMAP every few minutes, only
+ * reading: whoever reads that mailbox sees them as new still. Each one is kept, matched to the last mail of that tool to
+ * that address, and told to the tool in <plugin>_marandu_mail_in(array $mail).
+ *
+ * @package    local_oksigeniamarandu
+ * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class inbox {
+    /** The answers kept. */
+    public const TABLE = 'local_oksigeniamarandu_mailin';
+
+    /** What a tool writes in its lib.php to hear its answers. */
+    public const CALLBACK = 'marandu_mail_in';
+
+    /** The most mails read from one mailbox in one pass; the rest, in the next. */
+    public const MOST = 200;
+
+    /** The plugin. */
+    private const C = 'local_oksigeniamarandu';
+
+    /** @var callable|null What the tests give instead of a mailbox: a function of host, user and password. */
+    private static $fake = null;
+
+    /**
+     * Gives the tests a mailbox of their own, or takes it away (null).
+     *
+     * @param callable|null $factory
+     */
+    public static function fake_for_tests(?callable $factory): void {
+        self::$fake = $factory;
+    }
+
+    /**
+     * The mailboxes read, by tool, without their passwords: host, user, since (the day from which it reads), read (when
+     * it was last read), error (what went wrong then, or empty) and count (the answers kept).
+     *
+     * @return array
+     */
+    public static function all(): array {
+        global $DB;
+        $out = [];
+        foreach (self::states() as $component => $state) {
+            $out[$component] = ['host' => (string)$state['host'], 'user' => (string)$state['user'],
+                'since' => (int)$state['since'], 'read' => (int)($state['read'] ?? 0), 'error' => (string)($state['error'] ?? ''),
+                'count' => $DB->count_records(self::TABLE, ['component' => $component])];
+        }
+        return $out;
+    }
+
+    /**
+     * Gives a tool a mailbox to read, once it opens: then reads it at once, from that day on.
+     *
+     * @param string $component
+     * @param string $host The server, with its port after a colon, such as imap.example.org:993.
+     * @param string $user
+     * @param string $password Spaces go out (some show their passwords of applications in groups).
+     * @param int $since From this day on.
+     * @param int|null $now
+     * @return string What went wrong, or empty: then it is kept and read.
+     */
+    public static function set(
+        string $component,
+        string $host,
+        string $user,
+        string $password,
+        int $since,
+        ?int $now = null
+    ): string {
+        $password = preg_replace('/\s+/', '', $password);
+        $host = trim($host);
+        $user = trim($user);
+        if ($component === '' || $host === '' || $user === '' || $password === '') {
+            return 'missing';
+        }
+        $box = self::box($host, $user, $password);
+        $error = $box->open();
+        $box->close();
+        if ($error !== null) {
+            return $error;
+        }
+        $states = self::states();
+        $states[$component] = ['host' => $host, 'user' => $user, 'pass' => \core\encryption::encrypt($password),
+            'since' => usergetmidnight($since, \core_date::get_server_timezone()), 'validity' => 0, 'lastuid' => 0, 'read' => 0,
+            'error' => ''];
+        self::keep($states);
+        self::read($now, $component);
+        return '';
+    }
+
+    /**
+     * Stops reading the mailbox of a tool; what was kept stays.
+     *
+     * @param string $component
+     */
+    public static function remove(string $component): void {
+        $states = self::states();
+        unset($states[$component]);
+        self::keep($states);
+    }
+
+    /**
+     * Reads the mailboxes: what arrived since the last time (the first time, since its day).
+     *
+     * @param int|null $now
+     * @param string $only Only the mailbox of this tool.
+     * @return array By tool: how many it kept, or what went wrong.
+     */
+    public static function read(?int $now = null, string $only = ''): array {
+        $now = $now ?? time();
+        $out = [];
+        foreach (self::states() as $component => $state) {
+            if ($only !== '' && $component !== $only) {
+                continue;
+            }
+            try {
+                $password = \core\encryption::decrypt((string)$state['pass']);
+            } catch (\Throwable $e) {
+                $password = '';
+            }
+            [$count, $error, $state] = self::read_one($component, $state, $password, $now);
+            $state['read'] = $now;
+            $state['error'] = $error;
+            // Kept for each mailbox at once: another may take a while.
+            $states = self::states();
+            if (isset($states[$component])) {
+                $states[$component] = $state;
+                self::keep($states);
+            }
+            $out[$component] = $error !== '' ? $error : $count;
+        }
+        return $out;
+    }
+
+    /**
+     * The answers kept for a tool, the latest first.
+     *
+     * @param string $component
+     * @param int $since Only those that arrived from then on.
+     * @param int $limit
+     * @return array[] As the tool hears them.
+     */
+    public static function answers(string $component, int $since = 0, int $limit = 200): array {
+        global $DB;
+        $rows = $DB->get_records_select(
+            self::TABLE,
+            'component = :component AND timesent >= :since',
+            ['component' => $component, 'since' => $since],
+            'timesent DESC, id DESC',
+            '*',
+            0,
+            $limit
+        );
+        return array_values(array_map(fn($row) => self::mail($row), $rows));
+    }
+
+    /**
+     * The text of an answer without what it quotes: up to the line that says who wrote what comes below, or a quote.
+     *
+     * @param string $text
+     * @return string
+     */
+    public static function fresh(string $text): string {
+        $lines = preg_split('/\R/u', $text);
+        $out = [];
+        $said = '/(escribió|wrote|a écrit|escreveu|schrieb|ha scritto|kirjoitti)\s*:\s*$/iu';
+        foreach ($lines as $i => $line) {
+            $plain = trim($line);
+            $two = $plain . ' ' . trim($lines[$i + 1] ?? '');
+            if (
+                strpos($plain, '>') === 0
+                || preg_match($said, $plain)
+                || (preg_match('/^(el|on|le|em|am|il)\s/iu', $plain) && preg_match($said, $two))
+                || preg_match('/^-{2,}\s*(original message|mensaje original|forwarded message|mensaje reenviado)/iu', $plain)
+                || preg_match('/^_{10,}$/', $plain)
+                || ($out && preg_match('/^(de|from)\s*:\s*\S/iu', $plain) && preg_match(
+                    '/^(enviado|sent|fecha|date)\s*:/iu',
+                    trim($lines[$i + 1] ?? '')
+                ))
+            ) {
+                break;
+            }
+            $out[] = rtrim($line);
+        }
+        return trim(implode("\n", $out));
+    }
+
+    /**
+     * Reads one mailbox.
+     *
+     * @param string $component
+     * @param array $state
+     * @param string $password
+     * @param int $now
+     * @return array [how many it kept, what went wrong or empty, its state]
+     */
+    private static function read_one(string $component, array $state, string $password, int $now): array {
+        if ($password === '') {
+            return [0, 'password', $state];
+        }
+        $box = self::box((string)$state['host'], (string)$state['user'], $password);
+        $error = $box->open();
+        if ($error !== null) {
+            $box->close();
+            return [0, $error, $state];
+        }
+        $count = 0;
+        try {
+            $validity = $box->validity();
+            $last = (int)$state['lastuid'];
+            if ($validity !== (int)$state['validity']) {
+                // The first time, or the server numbered its mails again: from the day on, without what is kept.
+                $uids = $box->since((int)$state['since']);
+                $state['validity'] = $validity;
+                $last = 0;
+            } else {
+                $uids = $box->after($last);
+            }
+            $uids = array_values(array_unique(array_filter(array_map('intval', $uids), fn($uid) => $uid > $last)));
+            sort($uids);
+            $own = settings::sender($component);
+            foreach (array_slice($uids, 0, self::MOST) as $uid) {
+                $mail = $box->message($uid);
+                $state['lastuid'] = $uid;
+                if ($mail === null || ($own && $mail['email'] === \core_text::strtolower($own[0]))) {
+                    continue;
+                }
+                if (self::keep_one($component, $mail, (int)$state['since'], $now)) {
+                    $count++;
+                }
+            }
+        } finally {
+            $box->close();
+        }
+        return [$count, '', $state];
+    }
+
+    /**
+     * Keeps an answer and tells it to its tool, unless it was kept already or arrived before the day.
+     *
+     * @param string $component
+     * @param array $mail As the mailbox gives it.
+     * @param int $since
+     * @param int $now
+     * @return bool Whether it was kept.
+     */
+    private static function keep_one(string $component, array $mail, int $since, int $now): bool {
+        global $DB;
+        $time = (int)$mail['time'] ?: $now;
+        $messageid = \core_text::substr((string)$mail['messageid'], 0, 200);
+        if (
+            $time < $since
+            || ($messageid !== '' && $DB->record_exists(self::TABLE, ['component' => $component, 'messageid' => $messageid]))
+        ) {
+            return false;
+        }
+        $email = \core_text::strtolower(trim((string)$mail['email']));
+        $full = trim((string)$mail['text']);
+        if ($full === '' && trim((string)$mail['html']) !== '') {
+            $full = trim(html_to_text((string)$mail['html'], 0, false));
+        }
+        // The last mail of the tool to that address: what the answer answers, most likely.
+        $sent = $DB->get_records_select(
+            mailer::TABLE,
+            'email = :email AND component = :component AND timesent IS NOT NULL AND timesent <= :time',
+            ['email' => $email, 'component' => $component, 'time' => $time + MINSECS],
+            'timesent DESC, id DESC',
+            'id, ref, userid',
+            0,
+            1
+        );
+        $sent = $sent ? reset($sent) : null;
+        $row = (object)[
+            'component' => $component,
+            'messageid' => $messageid === '' ? null : $messageid,
+            'email' => \core_text::substr($email, 0, 255),
+            'name' => \core_text::substr(trim((string)$mail['name']), 0, 255) ?: null,
+            'subject' => \core_text::substr(trim((string)$mail['subject']), 0, 255) ?: null,
+            'body' => $full,
+            'fresh' => self::fresh($full),
+            'files' => $mail['files'] ? json_encode(array_values($mail['files'])) : null,
+            'auto' => (int)!empty($mail['auto']),
+            'mailid' => $sent ? (int)$sent->id : null,
+            'ref' => $sent && $sent->ref !== null ? $sent->ref : null,
+            'userid' => $sent && $sent->userid ? (int)$sent->userid : null,
+            'timesent' => $time,
+            'timecreated' => $now,
+        ];
+        $row->id = $DB->insert_record(self::TABLE, $row);
+        self::tell($component, self::mail($row));
+        return true;
+    }
+
+    /**
+     * An answer as the tool hears it.
+     *
+     * @param \stdClass $row
+     * @return array id, email, name, subject, text (without what it quotes), full, time, ref, userid, mailid, files (their
+     *     names) and auto (a machine wrote it, such as an answer of holidays).
+     */
+    private static function mail(\stdClass $row): array {
+        return [
+            'id' => (int)$row->id,
+            'email' => (string)$row->email,
+            'name' => (string)$row->name,
+            'subject' => (string)$row->subject,
+            'text' => (string)$row->fresh,
+            'full' => (string)$row->body,
+            'time' => (int)$row->timesent,
+            'ref' => (string)$row->ref,
+            'userid' => (int)$row->userid,
+            'mailid' => (int)$row->mailid,
+            'files' => $row->files ? (array)json_decode((string)$row->files, true) : [],
+            'auto' => !empty($row->auto),
+        ];
+    }
+
+    /**
+     * Tells an answer to its tool.
+     *
+     * @param string $component
+     * @param array $mail
+     */
+    private static function tell(string $component, array $mail): void {
+        $function = component_callback_exists($component, self::CALLBACK);
+        if (!$function) {
+            return;
+        }
+        try {
+            $function($mail);
+        } catch (\Throwable $e) {
+            debugging('Marandu: ' . $component . ' did not take an answer to its mails: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
+     * A mailbox: that of the tests, or one read by IMAP.
+     *
+     * @param string $host
+     * @param string $user
+     * @param string $password
+     * @return object With open(), validity(), since(), after(), message() and close(), as imap_box.
+     */
+    private static function box(string $host, string $user, string $password): object {
+        return self::$fake ? (self::$fake)($host, $user, $password) : new imap_box($host, $user, $password);
+    }
+
+    /**
+     * The mailboxes as kept, with their passwords encrypted.
+     *
+     * @return array
+     */
+    private static function states(): array {
+        $states = json_decode((string)get_config(self::C, 'mailinboxes'), true);
+        return is_array($states) ? $states : [];
+    }
+
+    /**
+     * Keeps the mailboxes.
+     *
+     * @param array $states
+     */
+    private static function keep(array $states): void {
+        ksort($states);
+        set_config('mailinboxes', $states ? json_encode($states) : '', self::C);
+    }
+}

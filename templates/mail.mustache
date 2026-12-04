@@ -42,7 +42,7 @@
     * microsoft - With Mailjet chosen: saved, action, site (by the mail of the site), domains, sitefrom, warmstepper, capstepper,
       lanes (label, count: the month by way).
     * senders - With Mailjet chosen: saved, action, namehint, hastools, tools (tool, name, apart, from, fromname, shown,
-      error): the address each tool writes from, its own or that of the organization.
+      error, inbox, inboxbad): the address each tool writes from, its own or that of the organization, and its mailbox.
     * today, recent (when, plugin, email, way, failed, note, code), hasrecent, bad (email, why, reason, when, plugin),
       hasbad, badsaved, badaction.
 
@@ -64,7 +64,8 @@
             "noless": false, "more": 85, "nomore": false, "nocap": false}, "waiting": ""},
         "senders": {"saved": false, "action": "#", "namehint": "School", "hastools": true, "tools": [{"tool": "local_meals",
             "name": "Meals", "apart": true, "from": "kitchen@example.org", "fromname": "Kitchen",
-            "shown": "From kitchen@example.org (Kitchen).", "error": ""}]},
+            "shown": "From kitchen@example.org (Kitchen).", "error": "",
+            "inbox": "Reads kitchen@example.org every five minutes: 3 answers.", "inboxbad": false}]},
         "today": "Nothing today.", "recent": [], "hasrecent": false, "bad": [], "hasbad": false, "badsaved": false,
         "badaction": "#"
     }
@@ -248,6 +249,7 @@
             <button type="submit" class="mrd-default" name="do" value="apart" tabindex="-1" aria-hidden="true"></button>
             <h4>{{name}}</h4>
             <p class="mrd-pie">{{shown}}</p>
+            {{#inbox}}<p class="mrd-pie{{#inboxbad}} mrd-err{{/inboxbad}}">{{.}}</p>{{/inbox}}
             <div class="mrd-campos">
                 <label class="mrd-campo"><span>{{#str}} mail:senders:from, local_oksigeniamarandu {{/str}}</span>
                     <input type="email" name="toolfrom" value="{{from}}" autocomplete="off"{{#error}} aria-invalid="true"{{/error}}></label>

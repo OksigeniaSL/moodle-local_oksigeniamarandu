@@ -128,6 +128,16 @@ $tasks = [
         'dayofweek' => '*',
     ],
     [
+        // The mailboxes of the tools with an address of their own: the answers to their mails, every five minutes.
+        'classname' => 'local_oksigeniamarandu\task\read_inboxes',
+        'blocking' => 0,
+        'minute' => '*/5',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
+    [
         // The votes of the groups: those whose time is up, or where everybody voted, close and send their result.
         'classname' => 'local_oksigeniamarandu\task\votes_close',
         'blocking' => 0,

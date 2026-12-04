@@ -922,6 +922,41 @@ class api {
     }
 
     /**
+     * The way the mails out of home go now: mailjet, or site (the mail of the site).
+     *
+     * @return string
+     */
+    public static function mail_way(): string {
+        return local\mail\settings::mailjet_chosen() ? 'mailjet' : 'site';
+    }
+
+    /**
+     * The address a tool writes from when the organization gave it one of its own: with Mailjet as the way, all its mails
+     * go by Mailjet from it (home and Microsoft too), and its answers go there. Its mailbox, if Marandu reads it, brings
+     * them to <plugin>_marandu_mail_in(array $mail) in its lib.php: id, email, name, subject, text (without what it
+     * quotes), full, time, ref, userid and mailid (of the last mail of the tool to that address), files (the names of
+     * the attachments) and auto (a machine wrote it).
+     *
+     * @param string $component
+     * @return string[]|null [address, name], or null for the address of the organization.
+     */
+    public static function mail_sender(string $component): ?array {
+        return local\mail\settings::sender($component);
+    }
+
+    /**
+     * The answers to the mails of a tool read from its mailbox, the latest first, as the tool hears them.
+     *
+     * @param string $component
+     * @param int $since Only those written from then on.
+     * @param int $limit
+     * @return array[]
+     */
+    public static function mail_answers(string $component, int $since = 0, int $limit = 200): array {
+        return local\mail\inbox::answers($component, $since, $limit);
+    }
+
+    /**
      * A mail in the common look of the tools (the template of the organization: its name, its colour and its logo), from
      * its pieces. Give the result to api::mail(), or use api::mail_letter() to build and send at once.
      *

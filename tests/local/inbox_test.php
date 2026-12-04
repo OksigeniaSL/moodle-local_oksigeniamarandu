@@ -251,6 +251,10 @@ final class inbox_test extends \advanced_testcase {
             . "De: Colegio <a@example.net>\nEnviado: viernes"));
         $this->assertSame("Vale.\nAna", inbox::fresh("Vale.\nAna\nDe: Colegio <a@example.net>\nEnviado: viernes, 4 de diciembre"));
         $this->assertSame("De: mi parte, sí.", inbox::fresh("De: mi parte, sí."));
+        $this->assertSame("Vale, gracias.\nAna", inbox::fresh("Vale, gracias.\nAna\n-- \nColegio de ejemplo\nCalle Mayor, 1\n"
+            . "https://example.net\n\nOn Fri, 4 Dec 2026 at 18:00, School <a@example.net> wrote:\n> Hi"));
+        $this->assertSame("Vale.", inbox::fresh("Vale.\n--\nAna"));
+        $this->assertSame("Vale.\n--- tres guiones ---\nAna", inbox::fresh("Vale.\n--- tres guiones ---\nAna"));
     }
 
     /**

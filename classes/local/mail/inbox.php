@@ -174,7 +174,8 @@ class inbox {
     }
 
     /**
-     * The text of an answer without what it quotes: up to the line that says who wrote what comes below, or a quote.
+     * The text of an answer without what it quotes nor the signature: up to the line that says who wrote what comes
+     * below, a quote, or the line that opens a signature («-- » alone, as mail clients write it).
      *
      * @param string $text
      * @return string
@@ -188,6 +189,7 @@ class inbox {
             $two = $plain . ' ' . trim($lines[$i + 1] ?? '');
             if (
                 strpos($plain, '>') === 0
+                || preg_match('/^-- ?$/', $line)
                 || preg_match($said, $plain)
                 || (preg_match('/^(el|on|le|em|am|il)\s/iu', $plain) && preg_match($said, $two))
                 || preg_match('/^-{2,}\s*(original message|mensaje original|forwarded message|mensaje reenviado)/iu', $plain)

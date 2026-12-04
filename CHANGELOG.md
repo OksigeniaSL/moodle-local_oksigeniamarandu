@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.87.2 (2026-12-04)
+
+- The text of an answer read from the mailbox of a tool leaves out the signature too: it ends at the line that is
+  «-- » alone, as mail clients write it. The full text keeps it. The answers already read are cut the same way.
+
 ## 0.87.1 (2026-12-04)
 
 - `cli/mail.php --status` with a mailbox set left the line of the month empty: it said «Month: , waiting for the quota »

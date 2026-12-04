@@ -848,6 +848,19 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123122, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123124) {
+        // The answers already read lose their signature too, as the new ones.
+        $rows = $DB->get_recordset('local_oksigeniamarandu_mailin', null, 'id', 'id, body, fresh');
+        foreach ($rows as $row) {
+            $fresh = \local_oksigeniamarandu\local\mail\inbox::fresh((string)$row->body);
+            if ($fresh !== (string)$row->fresh) {
+                $DB->set_field('local_oksigeniamarandu_mailin', 'fresh', $fresh, ['id' => $row->id]);
+            }
+        }
+        $rows->close();
+        upgrade_plugin_savepoint(true, 2026123124, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

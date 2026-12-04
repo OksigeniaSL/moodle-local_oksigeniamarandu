@@ -814,4 +814,102 @@ final class mail_test extends \advanced_testcase {
         $this->assertFalse(settings::is_home('x@colegio.example.com'));
         $this->assertFalse(settings::is_home('x@example.org'));
     }
+
+    /**
+     * A tool with an address of its own writes from it and is answered there, always by Mailjet (home and Microsoft
+     * too); Mailjet has to have the address or its domain, signed with DKIM; when Mailjet fails or stops, the mail waits
+     * in the line instead of going by the mail of the site; and the rest goes on as before.
+     */
+    public function test_own_sender(): void {
+        global $DB;
+        $sink = $this->redirectEmails();
+        $this->assertSame('nokeys', check::sender_ready('comedor@example.net'));
+        $this->choose_mailjet();
+        // Neither the address nor its domain is an active sender; then the domain is; then it does not sign.
+        $this->assertSame('sender', check::sender_ready('comedor@example.net'));
+        $domain = function (string $method, string $path): ?array {
+            if (strpos($path, '/v3/REST/sender') === 0) {
+                $email = urldecode(substr($path, strpos($path, 'Email=') + 6));
+                return [200, ['Data' => $email === '*@example.net' ? [['Email' => '*@example.net', 'Status' => 'Active']] : []]];
+            }
+            return null;
+        };
+        $this->answer = $domain;
+        $this->assertSame('ok', check::sender_ready('comedor@example.net'));
+        $this->answer = fn($method, $path) => strpos($path, '/v3/REST/dns/') === 0
+            ? [200, ['Data' => [['DKIMStatus' => 'Error']]]] : $domain($method, $path);
+        $this->assertSame('dkim', check::sender_ready('comedor@example.net'));
+        $this->answer = $domain;
+
+        // From the page: kept as written in small letters; one Mailjet does not have is not kept.
+        $_POST = ['tool' => 'mod_forum', 'do' => 'apart', 'toolfrom' => 'Comedor@example.net', 'toolname' => 'Comedor'];
+        $this->assertSame([], page::save('senders'));
+        $this->assertSame(['comedor@example.net', 'Comedor'], settings::sender('mod_forum'));
+        $_POST = ['tool' => 'mod_forum', 'do' => 'apart', 'toolfrom' => 'cocina@otro.example', 'toolname' => ''];
+        $this->assertArrayHasKey('sender:mod_forum', page::save('senders'));
+        $this->assertSame(['comedor@example.net', 'Comedor'], settings::sender('mod_forum'));
+        $_POST = [];
+        $context = page::context('senders', [], new \moodle_url('/local/oksigeniamarandu/mail.php'), self::NOW);
+        $tools = array_column($context['senders']['tools'], null, 'tool');
+        $this->assertTrue($tools['mod_forum']['apart']);
+        $this->assertArrayNotHasKey(self::C, $tools);
+
+        // Out, to Microsoft past the warming, and home: all by Mailjet, from it and answered there.
+        set_config('mailmsway', 'site', self::C);
+        set_config('mailmswarm', 0, self::C);
+        mailer::forget_lanes();
+        foreach (['ana@example.com', 'luis@hotmail.com', 'pepe@example.org'] as $email) {
+            $this->assertSame('mailjet', api::mail($email, 'Comedor', '<p>Hola</p>', '', [], ['component' => 'mod_forum']));
+            $sends = $this->sends();
+            $message = end($sends)['Messages'][0];
+            $this->assertSame(['Email' => 'comedor@example.net', 'Name' => 'Comedor'], $message['From']);
+            $this->assertSame(['Email' => 'comedor@example.net'], $message['ReplyTo']);
+        }
+        $this->assertCount(0, $sink->get_messages());
+        // The answers of one mail can still go somewhere else.
+        $own = ['component' => 'mod_forum', 'replyto' => 'cocina@example.org'];
+        api::mail('eva@example.com', 'Comedor', '<p>Hola</p>', '', [], $own);
+        $sends = $this->sends();
+        $this->assertSame(['Email' => 'cocina@example.org'], end($sends)['Messages'][0]['ReplyTo']);
+        // A test as that tool goes from its address.
+        $this->assertTrue(check::test('eva@example.com', null, false, null, 'mod_forum')['ok']);
+        $sends = $this->sends();
+        $this->assertSame('comedor@example.net', end($sends)['Messages'][0]['From']['Email']);
+
+        // The rest, as before: Microsoft and home by the mail of the site; out, from that of the organization.
+        $this->assertSame('site', api::mail('rosa@hotmail.com', 'Hola', '<p>Hola</p>'));
+        $this->assertSame('site', api::mail('juan@example.org', 'Hola', '<p>Hola</p>'));
+        $this->assertSame('mailjet', api::mail('marta@example.com', 'Hola', '<p>Hola</p>'));
+        $sends = $this->sends();
+        $this->assertSame('avisos@example.net', end($sends)['Messages'][0]['From']['Email']);
+        $this->assertSame(['Email' => 'secretaria@example.org'], end($sends)['Messages'][0]['ReplyTo']);
+        $this->assertCount(2, $sink->get_messages());
+
+        // Mailjet fails for a while, then stops: the mails of the tool wait, and none goes by the mail of the site.
+        $this->answer = fn($method, $path) => $path === '/v3.1/send' ? [503, ['ErrorMessage' => 'Busy']] : $domain($method, $path);
+        $this->assertSame('queued', api::mail('ines@example.com', 'Comedor', '<p>Hola</p>', '', [], ['component' => 'mod_forum']));
+        $this->assertSame('retry', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'ines@example.com']));
+        $this->answer = fn($method, $path) => $path === '/v3.1/send' ? [401, ['ErrorMessage' => 'Unauthorized']]
+            : $domain($method, $path);
+        $this->assertSame('queued', api::mail('olga@example.com', 'Comedor', '<p>Hola</p>', '', [], ['component' => 'mod_forum']));
+        $this->assertNotNull(mailer::paused(time()));
+        $calls = count($this->sends());
+        $this->assertSame('queued', api::mail('pablo@example.com', 'Comedor', '<p>Hola</p>', '', [], ['component' => 'mod_forum']));
+        $this->assertSame($calls, count($this->sends()));
+        $this->assertSame('paused', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'pablo@example.com']));
+        $tos = array_map(fn($mail) => $mail->to, $sink->get_messages());
+        $this->assertEmpty(array_intersect($tos, ['ines@example.com', 'olga@example.com', 'pablo@example.com']));
+        // Mailjet takes mails again: the three go from the address of the tool.
+        $this->answer = $domain;
+        $this->assertSame(3, mailer::process(time() + mailer::PAUSE + 300)['mailjet']);
+        $sends = $this->sends();
+        $this->assertSame('comedor@example.net', end($sends)['Messages'][0]['From']['Email']);
+
+        // Back to the address of the organization.
+        $_POST = ['tool' => 'mod_forum', 'do' => 'together'];
+        page::save('senders');
+        $_POST = [];
+        $this->assertNull(settings::sender('mod_forum'));
+        $this->assertSame([], settings::senders());
+    }
 }

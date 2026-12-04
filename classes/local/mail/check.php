@@ -102,6 +102,48 @@ class check {
     }
 
     /**
+     * Whether Mailjet can send from the address of a tool: the address, or its whole domain, is an active sender of the
+     * account, and the domain signs with DKIM (with DMARC, what aligns the mail with that From).
+     *
+     * @param string $email
+     * @param mailjet_api|null $api
+     * @return string ok, nokeys, sender (not an active sender), dkim (the domain does not sign) or unknown (no answer).
+     */
+    public static function sender_ready(string $email, ?mailjet_api $api = null): string {
+        $api = $api ?? mailjet_api::from_config();
+        $at = strrpos($email, '@');
+        if (!$api) {
+            return 'nokeys';
+        }
+        if ($at === false) {
+            return 'sender';
+        }
+        $domain = substr($email, $at + 1);
+        $active = false;
+        foreach ([$email, '*@' . $domain] as $one) {
+            [$status, $answer] = $api->sender($one);
+            if ($status === 401 || $status === 403) {
+                return 'nokeys';
+            }
+            if ($status !== 200) {
+                return 'unknown';
+            }
+            if (self::active($answer, $one)) {
+                $active = true;
+                break;
+            }
+        }
+        if (!$active) {
+            return 'sender';
+        }
+        [$status, $answer] = $api->dns($domain);
+        if ($status !== 200) {
+            return 'unknown';
+        }
+        return (string)($answer['Data'][0]['DKIMStatus'] ?? '') === 'OK' ? 'ok' : 'dkim';
+    }
+
+    /**
      * Sends a test by Mailjet, whatever the way of the site is now, and says how it went.
      *
      * @param string $email
@@ -109,9 +151,16 @@ class check {
      * @param bool $routed By the way that address takes now, not always by Mailjet.
      * @param array|null $own A letter of the organization's own to measure with, instead of the short test: subject,
      *     text (paragraphs between blank lines; an address of the site alone becomes a button) and reason.
+     * @param string $component As if this tool sent it: from its address, if it has one of its own.
      * @return array ok, way and error.
      */
-    public static function test(string $email, ?int $now = null, bool $routed = false, ?array $own = null): array {
+    public static function test(
+        string $email,
+        ?int $now = null,
+        bool $routed = false,
+        ?array $own = null,
+        string $component = ''
+    ): array {
         $now = $now ?? time();
         $a = (object)['site' => settings::from()[1], 'time' => userdate($now, get_string('strftimedatetimeshort', 'langconfig'))];
         if ($own) {
@@ -131,7 +180,8 @@ class check {
             'html' => $built['html'],
             'text' => $built['text'],
             'images' => $built['images'],
-            'component' => self::C,
+            'component' => $component !== '' ? $component : self::C,
+            'ref' => $component !== '' ? 'test' : '',
         ];
         if ($routed) {
             // By the way a mail to that address goes now (the mail of the site for Microsoft, Mailjet for the rest).

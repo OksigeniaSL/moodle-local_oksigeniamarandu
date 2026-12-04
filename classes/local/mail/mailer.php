@@ -83,6 +83,7 @@ class mailer {
      *     that kind of mail), invalid, toobig (the attachments pass MAXFILES), failed, or, with $onlymailjet, no.
      */
     public static function send(array $letter, ?int $now = null, bool $onlymailjet = false): string {
+        global $DB;
         $now = $now ?? time();
         $letter = self::normal($letter);
         if (!validate_email($letter['email'])) {
@@ -127,6 +128,12 @@ class mailer {
         }
         if ($result['kind'] === 'bad') {
             return 'failed';
+        }
+        if (settings::sender($letter['component']) !== null) {
+            // From the address of its tool, it waits in the line and tries again by Mailjet.
+            $DB->delete_records(self::TABLE, ['id' => $id]);
+            self::queue($letter, $now, $result['kind'] === 'pause' ? 'paused' : 'retry');
+            return 'queued';
         }
         // For a while, or Mailjet stopped: to one person, at once by the mail of the site.
         return self::by_site($letter, $id, $now, 'mailjet: ' . $result['error']) ? 'site' : 'failed';
@@ -182,10 +189,16 @@ class mailer {
      */
     public static function route(array $letter, int $now, int $used, ?string &$why = null, bool $take = true): string {
         $why = null;
-        if (settings::is_home($letter['email']) || !settings::mailjet_chosen()) {
+        if (!settings::mailjet_chosen()) {
             return 'site';
         }
-        if (settings::microsoft_way() === 'site' && settings::is_microsoft($letter['email'])) {
+        // A tool with an address of its own writes only from it, so only by Mailjet, home too: never by the mail of the
+        // site, which sends from another address and another domain.
+        $own = settings::sender((string)($letter['component'] ?? '')) !== null;
+        if (!$own && settings::is_home($letter['email'])) {
+            return 'site';
+        }
+        if (!$own && settings::microsoft_way() === 'site' && settings::is_microsoft($letter['email'])) {
             // Microsoft judges a new domain hard: by the mail of the site, but for a few a day by Mailjet to warm it up,
             // and up to a cap of the day, past which Mailjet again.
             $lane = self::microsoft_lane($now, $take);
@@ -197,11 +210,11 @@ class mailer {
         $many = $letter['bulk'] || $letter['later'];
         if (self::paused($now)) {
             $why = 'paused';
-            return $many ? 'wait' : 'site';
+            return $many || $own ? 'wait' : 'site';
         }
         $quota = settings::quota();
         if ($quota > 0) {
-            if ($letter['routine'] && $used * 100 >= $quota * settings::routine_share()) {
+            if ($letter['routine'] && !$own && $used * 100 >= $quota * settings::routine_share()) {
                 return 'site';
             }
             if ($used >= $quota && $many && empty($letter['released'])) {
@@ -477,7 +490,7 @@ class mailer {
      *
      * @param array $letter
      * @param int $now
-     * @param string|null $why paused or quota, if it cannot go yet.
+     * @param string|null $why paused, quota or retry (it failed for a while), if it cannot go yet.
      * @return int Its id.
      */
     private static function queue(array $letter, int $now, ?string $why): int {
@@ -494,7 +507,8 @@ class mailer {
         }
         $payload = array_diff_key($letter, ['images' => 1, 'files' => 1]) + ['images' => $images, 'files' => $files];
         $DB->update_record(self::TABLE, (object)['id' => $id, 'payload' => json_encode($payload),
-            'waiting' => $why, 'timeretry' => $why === null ? null : $now + ($why === 'paused' ? self::PAUSE : HOURSECS)]);
+            'waiting' => $why, 'timeretry' => $why === null ? null
+                : $now + ($why === 'paused' ? self::PAUSE : ($why === 'retry' ? self::RETRIES[0] : HOURSECS))]);
         return $id;
     }
 
@@ -650,10 +664,12 @@ class mailer {
         $from = settings::site_from() ?: $noreply;
         $mail->Sender = $from;
         $mail->From = $from;
-        $mail->FromName = settings::from()[1];
+        $own = settings::sender($letter['component']);
+        $mail->FromName = $own ? $own[1] : settings::from()[1];
         $mail->Subject = $subject;
         $mail->addAddress($email, $letter['name']);
-        $replyto = $letter['replyto'] ?: (settings::site_from() ?: settings::replyto());
+        // The answers to a tool with an address of its own go to it, whatever address the mail of the site sends from.
+        $replyto = $letter['replyto'] ?: ($own ? $own[0] : (settings::site_from() ?: settings::replyto()));
         if ($replyto !== '' && validate_email($replyto)) {
             $mail->addReplyTo($replyto);
         }
@@ -792,8 +808,10 @@ class mailer {
         [$from, $fromname] = settings::from();
         $messages = [];
         foreach ($batch as $id => $letter) {
+            // From the address of its tool, if it has one of its own; its answers go there too.
+            $own = settings::sender($letter['component']);
             $message = [
-                'From' => ['Email' => $from, 'Name' => $fromname],
+                'From' => $own ? ['Email' => $own[0], 'Name' => $own[1]] : ['Email' => $from, 'Name' => $fromname],
                 'To' => [array_filter(['Email' => $letter['email'], 'Name' => $letter['name']], 'strlen')],
                 'Subject' => $letter['subject'],
                 'TextPart' => $letter['text'],
@@ -816,7 +834,7 @@ class mailer {
                 $message['Attachments'] = array_map(fn($file) => ['ContentType' => $file['mime'], 'Filename' => $file['name'],
                     'Base64Content' => base64_encode($file['data'])], $letter['files']);
             }
-            $replyto = $letter['replyto'] ?: settings::replyto();
+            $replyto = $letter['replyto'] ?: ($own ? $own[0] : settings::replyto());
             if ($replyto !== '' && validate_email($replyto)) {
                 $message['ReplyTo'] = ['Email' => $replyto];
             } else {

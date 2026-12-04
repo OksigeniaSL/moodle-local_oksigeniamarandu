@@ -32,7 +32,7 @@ class page {
     private const C = 'local_oksigeniamarandu';
 
     /** The cards that save. */
-    public const PARTS = ['route', 'mailjet', 'month', 'microsoft', 'bad'];
+    public const PARTS = ['route', 'mailjet', 'month', 'microsoft', 'senders', 'bad'];
 
     /** The most mails in a month the quota can be. */
     private const MOSTQUOTA = 1000000;
@@ -127,6 +127,22 @@ class page {
                 if ($value !== null) {
                     set_config($name, max(0, min($most, $value)), self::C);
                 }
+            }
+        } else if ($part === 'senders') {
+            $component = optional_param('tool', '', PARAM_COMPONENT);
+            if ($component === '' || $component === self::C) {
+                return $errors;
+            }
+            if ($do === 'apart') {
+                $email = \core_text::strtolower(optional_param('toolfrom', '', PARAM_RAW_TRIMMED));
+                $ready = validate_email($email) ? check::sender_ready($email) : 'invalid';
+                if ($ready !== 'ok') {
+                    $errors['sender:' . $component] = get_string('mail:senders:error:' . $ready, self::C, $email);
+                } else {
+                    settings::set_sender($component, $email, optional_param('toolname', '', PARAM_TEXT));
+                }
+            } else if ($do === 'together') {
+                settings::set_sender($component, '');
             }
         } else if ($part === 'bad') {
             events::forget(optional_param('forget', '', PARAM_RAW_TRIMMED));
@@ -279,6 +295,7 @@ class page {
             ],
             'month' => $month,
             'microsoft' => $mailjet ? self::microsoft($saved === 'microsoft', $action('microsoft'), $now) : false,
+            'senders' => $mailjet ? self::senders($saved === 'senders', $action('senders'), $errors) : false,
             'today' => $todayline ? get_string('mail:today', self::C, implode(', ', $todayline))
                 : get_string('mail:today:none', self::C),
             'recent' => $recent,
@@ -332,6 +349,49 @@ class page {
             ),
             'lanes' => array_map(fn($lane, $count) => ['label' => get_string('mail:ms:lane:' . $lane, self::C),
                 'count' => self::number($count)], array_keys($lanes), $lanes),
+        ];
+    }
+
+    /**
+     * The card of the addresses of each tool: the tools that write mails here (those that sent, those that hear what
+     * becomes of them, and those with an address of their own), each with its address or that of the organization.
+     *
+     * @param bool $saved
+     * @param string $action
+     * @param array $errors
+     * @return array
+     */
+    private static function senders(bool $saved, string $action, array $errors): array {
+        global $DB;
+        $own = settings::senders();
+        $tools = array_keys($own);
+        $sent = $DB->get_fieldset_sql("SELECT DISTINCT component FROM {" . mailer::TABLE . "} WHERE component IS NOT NULL");
+        $tools = array_merge($tools, $sent, array_keys(get_plugins_with_function('marandu_mail_event')));
+        $rows = [];
+        [$from, $fromname] = settings::from();
+        foreach (array_unique($tools) as $component) {
+            if ($component === '' || $component === self::C || \core_component::get_component_directory($component) === null) {
+                continue;
+            }
+            $mine = $own[$component] ?? null;
+            $rows[$component] = [
+                'tool' => $component,
+                'name' => self::plugin_name($component),
+                'apart' => $mine !== null,
+                'from' => $mine ? $mine[0] : '',
+                'fromname' => $mine && $mine[1] !== $fromname ? $mine[1] : '',
+                'shown' => $mine ? get_string('mail:senders:apart', self::C, (object)['email' => $mine[0], 'name' => $mine[1]])
+                    : get_string('mail:senders:together', self::C, (object)['email' => $from, 'name' => $fromname]),
+                'error' => $errors['sender:' . $component] ?? '',
+            ];
+        }
+        uasort($rows, fn($a, $b) => strcmp($a['name'], $b['name']));
+        return [
+            'saved' => $saved,
+            'action' => $action,
+            'namehint' => $fromname,
+            'tools' => array_values($rows),
+            'hastools' => !empty($rows),
         ];
     }
 

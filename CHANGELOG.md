@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.86.0 (2026-12-04)
+
+- A tool can write from an address of its own on the domain authenticated in Mailjet, such as kitchen@ for the meals:
+  its mails, the answers to them and what becomes of them go apart from the rest. Each mail of that tool goes from that
+  address and with that name, and its answers go there unless the mail says otherwise. It goes only by Mailjet, home
+  and Microsoft too, and never by the mail of the site, which sends from another address: when Mailjet stops or fails
+  for a while, it waits in the line and tries again. Set in the page «Mail» («The address of each tool») or with
+  `cli/mail.php --sender=TOOL=EMAIL --sender-name=TEXT` (`TOOL=` takes it away); Mailjet has to have the address, or
+  its whole domain, as an active sender, and the domain has to sign with DKIM.
+- `cli/mail.php --tool=COMPONENT` with `--way-for`, `--send-test` or `--test`: as if that tool sent it, to try a letter
+  from its address. `--status` says the address of each tool and how many mails wait in the line now.
+
 ## 0.85.0 (2026-12-03)
 
 - `api::join_implied()`: a plugin joins a number for one item with the permission it has (a person who gave their

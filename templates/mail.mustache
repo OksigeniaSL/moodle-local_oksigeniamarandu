@@ -41,6 +41,8 @@
       (local_oksigeniamarandu/channel_stepper), waiting.
     * microsoft - With Mailjet chosen: saved, action, site (by the mail of the site), domains, sitefrom, warmstepper, capstepper,
       lanes (label, count: the month by way).
+    * senders - With Mailjet chosen: saved, action, namehint, hastools, tools (tool, name, apart, from, fromname, shown,
+      error): the address each tool writes from, its own or that of the organization.
     * today, recent (when, plugin, email, way, failed, note, code), hasrecent, bad (email, why, reason, when, plugin),
       hasbad, badsaved, badaction.
 
@@ -60,6 +62,9 @@
             "most": 1000000, "unit": "mails a month", "less": 0, "noless": true, "more": 1000, "nomore": false,
             "nocap": true}, "sharestepper": {"name": "mailroutine", "value": 80, "most": 100, "unit": "%", "less": 75,
             "noless": false, "more": 85, "nomore": false, "nocap": false}, "waiting": ""},
+        "senders": {"saved": false, "action": "#", "namehint": "School", "hastools": true, "tools": [{"tool": "local_meals",
+            "name": "Meals", "apart": true, "from": "kitchen@example.org", "fromname": "Kitchen",
+            "shown": "From kitchen@example.org (Kitchen).", "error": ""}]},
         "today": "Nothing today.", "recent": [], "hasrecent": false, "bad": [], "hasbad": false, "badsaved": false,
         "badaction": "#"
     }
@@ -228,6 +233,35 @@
     </ul>
 </section>
 {{/microsoft}}
+
+{{#senders}}
+<section class="mrd-part mrd-remitentes" id="mrd-senders" aria-labelledby="mrd-senders-t">
+    <div class="mrd-cab"><h2 id="mrd-senders-t">{{#str}} mail:senders, local_oksigeniamarandu {{/str}}</h2>{{#saved}}<span class="mrd-sello" role="status">{{#str}} channel:stamp, local_oksigeniamarandu {{/str}}</span>{{/saved}}</div>
+    <p class="mrd-explica">{{#str}} mail:senders:lead, local_oksigeniamarandu {{/str}}</p>
+    {{^hastools}}<p class="mrd-pie">{{#str}} mail:senders:none, local_oksigeniamarandu {{/str}}</p>{{/hastools}}
+    <div class="mrd-dos">
+        {{#tools}}
+        <form method="post" action="{{action}}" class="mrd-dorso" novalidate>
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="mail">
+            <input type="hidden" name="tool" value="{{tool}}">
+            <button type="submit" class="mrd-default" name="do" value="apart" tabindex="-1" aria-hidden="true"></button>
+            <h4>{{name}}</h4>
+            <p class="mrd-pie">{{shown}}</p>
+            <div class="mrd-campos">
+                <label class="mrd-campo"><span>{{#str}} mail:senders:from, local_oksigeniamarandu {{/str}}</span>
+                    <input type="email" name="toolfrom" value="{{from}}" autocomplete="off"{{#error}} aria-invalid="true"{{/error}}></label>
+                <label class="mrd-campo"><span>{{#str}} mail:sender:name, local_oksigeniamarandu {{/str}}</span>
+                    <input type="text" name="toolname" value="{{fromname}}" placeholder="{{namehint}}" autocomplete="off"></label>
+            </div>
+            {{#error}}<p class="mrd-err" role="alert">{{.}}</p>{{/error}}
+            <button type="submit" class="mrd-btn mrd-primary mrd-guardar" name="do" value="apart">{{#str}} mail:senders:save, local_oksigeniamarandu {{/str}}</button>
+            {{#apart}}<button type="submit" class="mrd-btn mrd-second" name="do" value="together">{{#str}} mail:senders:back, local_oksigeniamarandu {{/str}}</button>{{/apart}}
+        </form>
+        {{/tools}}
+    </div>
+</section>
+{{/senders}}
 
 <section class="mrd-part mrd-ultimos" id="mrd-recent" aria-labelledby="mrd-recent-t">
     <div class="mrd-cab"><h2 id="mrd-recent-t">{{#str}} mail:recent, local_oksigeniamarandu {{/str}}</h2></div>

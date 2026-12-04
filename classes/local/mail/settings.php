@@ -171,6 +171,56 @@ class settings {
     }
 
     /**
+     * The address a tool writes from when the organization gave it one of its own, and its name: its mails, the answers
+     * to them and what becomes of them go apart from the rest. Null, for the address of the organization.
+     *
+     * @param string $component
+     * @return string[]|null [address, name]
+     */
+    public static function sender(string $component): ?array {
+        $all = self::senders();
+        return $component !== '' && isset($all[$component]) ? $all[$component] : null;
+    }
+
+    /**
+     * The tools with an address of their own.
+     *
+     * @return array By component: [address, name] (the name of the organization when it gave none).
+     */
+    public static function senders(): array {
+        $kept = json_decode((string)get_config(self::C, 'mailsenders'), true);
+        $out = [];
+        foreach (is_array($kept) ? $kept : [] as $component => $one) {
+            $email = trim((string)($one['email'] ?? ''));
+            if (is_string($component) && validate_email($email)) {
+                $name = trim(str_replace(["\r", "\n", '"'], ' ', (string)($one['name'] ?? '')));
+                $out[$component] = [$email, $name !== '' ? $name : self::from()[1]];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Gives a tool an address of its own, or takes it away (empty): then it writes from that of the organization again.
+     *
+     * @param string $component
+     * @param string $email
+     * @param string $name Empty for the name of the organization.
+     */
+    public static function set_sender(string $component, string $email, string $name = ''): void {
+        $kept = json_decode((string)get_config(self::C, 'mailsenders'), true);
+        $kept = is_array($kept) ? $kept : [];
+        $email = \core_text::strtolower(trim($email));
+        if ($email === '') {
+            unset($kept[$component]);
+        } else {
+            $kept[$component] = ['email' => $email, 'name' => trim(clean_param($name, PARAM_TEXT))];
+        }
+        ksort($kept);
+        set_config('mailsenders', $kept ? json_encode($kept) : '', self::C);
+    }
+
+    /**
      * The mails a month the plan of Mailjet has; 0, without a quota.
      *
      * @return int

@@ -61,6 +61,9 @@ use local_oksigeniamarandu\local\mail\settings;
     'test-file' => '',
     'test-subject' => '',
     'test-reason' => '',
+    'sender' => null,
+    'sender-name' => '',
+    'tool' => '',
 ], ['h' => 'help']);
 
 if ($unrecognised) {
@@ -74,7 +77,7 @@ $nothing = $options['keys-file'] === '' && $options['from'] === null && $options
     && $options['test'] === '' && !$options['events'] && !$options['release'] && $options['forget'] === ''
     && $options['ms-way'] === null && $options['ms-domains'] === null && $options['ms-warm'] === null
     && $options['site-cap'] === null && $options['way-for'] === '' && $options['send-test'] === ''
-    && $options['site-from'] === null;
+    && $options['site-from'] === null && $options['sender'] === null;
 if ($options['help'] || ($nothing && !$options['status'])) {
     echo "The way of the mails of the tools: the addresses of home by the mail of the site; the rest by the mail of the
 site or by Mailjet, from the authenticated domain of the organization.
@@ -110,6 +113,11 @@ Options:
 --site-from=EMAIL    The address the mails by the mail of the site go from, one that exists and answers (the answers
                      go to it too); empty for the no-reply address of the site. With an SMTP that signs in, an
                      address that account may send as.
+--sender=TOOL=EMAIL  A tool writes from an address of its own (an active sender of Mailjet, or on an active domain, with
+                     DKIM), and its answers go there: its mails go apart, always by Mailjet, home and Microsoft too.
+                     TOOL= alone takes it away: the tool writes from the address of the organization again.
+--sender-name=TEXT   With --sender, its name; empty for that of the organization.
+--tool=COMPONENT     With --way-for, --send-test or --test, as if that tool sent it.
 --status             Shows how it is.
 -h, --help           This help.
 
@@ -191,6 +199,29 @@ if ($options['site-from'] !== null) {
     }
     set_config('mailsitefrom', $value, $c);
 }
+if ($options['sender'] !== null) {
+    $parts = explode('=', (string)$options['sender'], 2);
+    $tool = clean_param(trim($parts[0]), PARAM_COMPONENT);
+    $email = \core_text::strtolower(trim($parts[1] ?? ''));
+    if ($tool === '' || $tool === $c || count($parts) < 2) {
+        cli_error('--sender is TOOL=EMAIL, such as local_oksigeniameals=kitchen@example.org; TOOL= takes it away.');
+    }
+    if ($email === '') {
+        settings::set_sender($tool, '');
+        echo 'Sender of ' . $tool . ": that of the organization\n";
+    } else {
+        if (!validate_email($email)) {
+            cli_error('Not an address: ' . $email);
+        }
+        $ready = check::sender_ready($email);
+        if ($ready !== 'ok') {
+            cli_error('Mailjet cannot send from ' . $email . ': ' . $ready);
+        }
+        settings::set_sender($tool, $email, (string)$options['sender-name']);
+        echo 'Sender of ' . $tool . ': ' . implode(' ', settings::sender($tool)) . "\n";
+    }
+}
+$tool = $options['tool'] !== '' ? clean_param((string)$options['tool'], PARAM_COMPONENT) : '';
 $own = null;
 if ($options['test-file'] !== '') {
     $text = $options['test-file'] === '-' ? stream_get_contents(STDIN) : @file_get_contents($options['test-file']);
@@ -203,7 +234,7 @@ if ($options['test-file'] !== '') {
 if ($options['way-for'] !== '') {
     $email = trim((string)$options['way-for']);
     $way = mailer::route(
-        ['email' => \core_text::strtolower($email), 'bulk' => false, 'later' => false, 'routine' => false],
+        ['email' => \core_text::strtolower($email), 'bulk' => false, 'later' => false, 'routine' => false, 'component' => $tool],
         time(),
         quota::used(time()),
         $why,
@@ -212,12 +243,12 @@ if ($options['way-for'] !== '') {
     echo 'Way for ' . $email . ': ' . ($way === 'site' ? 'the mail of the site' : $way) . ($why ? ' (' . $why . ')' : '') . "\n";
 }
 if ($options['send-test'] !== '') {
-    $result = check::test(trim((string)$options['send-test']), null, true, $own);
+    $result = check::test(trim((string)$options['send-test']), null, true, $own, $tool);
     echo 'Test: ' . ($result['ok'] ? 'sent by ' . ($result['way'] === 'site' ? 'the mail of the site' : 'Mailjet')
         : 'not sent (' . $result['error'] . ')') . "\n";
 }
 if ($options['test'] !== '') {
-    $result = check::test(trim((string)$options['test']), null, false, $own);
+    $result = check::test(trim((string)$options['test']), null, false, $own, $tool);
     echo 'Test: ' . ($result['ok'] ? 'sent by Mailjet' : 'not sent (' . $result['error'] . ')') . "\n";
 }
 if ($options['events']) {
@@ -244,10 +275,14 @@ if ($options['status'] || !$nothing) {
             . userdate((int)$checked['time']) . "\n";
     }
     echo 'By the mail of the site, from: ' . (settings::site_from() ?: 'the no-reply address of the site') . "\n";
+    foreach (settings::senders() as $component => [$email, $sendername]) {
+        echo 'Sender of ' . $component . ': ' . $email . ' (' . $sendername . "), always by Mailjet\n";
+    }
     echo 'Microsoft: ' . (settings::microsoft_way() === 'site' ? 'by the mail of the site, ' . settings::warm()
         . ' a day by Mailjet first, up to ' . settings::site_cap() . ' a day' : 'by Mailjet, as the rest') . ' ('
         . implode(', ', settings::microsoft_domains()) . ")\n";
     echo 'Month: ' . $state['used'] . ($state['quota'] ? ' of ' . $state['quota'] . ' (routine by the site from '
         . $state['routine'] . ')' : '') . ($state['counted'] ? ', Mailjet counted ' . $state['counted']['sent'] : '')
         . ', waiting for the quota ' . $state['waiting'] . "\n";
+    echo 'In the line now: ' . $DB->count_records(mailer::TABLE, ['status' => 'queued']) . "\n";
 }

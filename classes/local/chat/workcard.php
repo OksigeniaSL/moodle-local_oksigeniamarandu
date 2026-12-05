@@ -18,7 +18,9 @@ namespace local_oksigeniamarandu\local\chat;
 
 /**
  * The card of the conversations in «Your work» (the dashboard of the block Tembiapo and of the app): what waits for
- * this person, and what has waited too long, counting only the hours of the department of each conversation.
+ * this person, and what has waited too long, counting only the hours of the department of each conversation. Each line
+ * says how many things wait in it (count), for the bubble of the door; a line about one that another line counts already
+ * (one that waits too long, one passed on) says 0, so that nothing counts twice.
  *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
@@ -105,26 +107,27 @@ class workcard {
                 'name' => $row->name !== '' ? $row->name : '+' . $row->phone,
                 'hours' => intdiv($waited($row), HOURSECS),
             ]), 'url' => (new \moodle_url($page, ['c' => $row->cwid]))->out(false), 'level' => 'urgent',
-                'due' => (int)$row->waitsince];
+                'due' => (int)$row->waitsince, 'count' => 0];
         } else if ($late) {
             $teams = array_unique(array_map(function ($row) {
                 return (int)$row->teamid;
             }, $late));
             $url = count($teams) === 1 ? new \moodle_url($page, ['b' => 'team-' . reset($teams)]) : $page;
             $alerts[] = ['text' => get_string('chat:work:latemany', self::COMPONENT, count($late)),
-                'url' => $url->out(false), 'level' => 'urgent', 'due' => (int)reset($late)->waitsince];
+                'url' => $url->out(false), 'level' => 'urgent', 'due' => (int)reset($late)->waitsince, 'count' => 0];
         }
         if ($mine) {
             $text = count($mine) === 1 ? get_string('chat:work:minelineone', self::COMPONENT)
                 : get_string('chat:work:mineline', self::COMPONENT, count($mine));
             // Only one: the line opens it, not the list.
             $url = count($mine) === 1 ? ['c' => reset($mine)->cwid] : ['b' => 'mine'];
-            $alerts[] = ['text' => $text, 'url' => (new \moodle_url($page, $url))->out(false), 'level' => 'today'];
+            $alerts[] = ['text' => $text, 'url' => (new \moodle_url($page, $url))->out(false), 'level' => 'today',
+                'count' => count($mine)];
         }
         if ($unassigned) {
             $url = count($unassigned) === 1 ? ['c' => reset($unassigned)->cwid] : ['b' => 'unassigned'];
             $alerts[] = ['text' => get_string('chat:work:unassignedline', self::COMPONENT, count($unassigned)),
-                'url' => (new \moodle_url($page, $url))->out(false), 'level' => 'today'];
+                'url' => (new \moodle_url($page, $url))->out(false), 'level' => 'today', 'count' => count($unassigned)];
         }
         $passed = $DB->get_records_select(
             mirror::TABLE,
@@ -137,12 +140,14 @@ class workcard {
             3
         );
         $teams = directory::teams();
+        $counted = array_flip(array_map(fn($row) => (int)$row->cwid, array_merge($mine, $unassigned)));
         foreach ($passed as $row) {
             $by = \core_user::get_user((int)$row->passedby);
             $alerts[] = ['text' => get_string('chat:work:passed', self::COMPONENT, (object)[
                 'by' => $by ? $by->firstname : '',
                 'team' => $teams[(int)$row->teamid]['name'] ?? '',
-            ]), 'url' => (new \moodle_url($page, ['c' => $row->cwid]))->out(false), 'level' => 'today'];
+            ]), 'url' => (new \moodle_url($page, ['c' => $row->cwid]))->out(false), 'level' => 'today',
+                'count' => isset($counted[(int)$row->cwid]) ? 0 : 1];
         }
 
         return [
@@ -153,9 +158,10 @@ class workcard {
             'alerts' => $alerts,
             'actions' => [
                 ['label' => get_string('chat:work:actionmine', self::COMPONENT),
-                    'url' => (new \moodle_url($page, ['b' => 'mine']))->out(false)],
+                    'url' => (new \moodle_url($page, ['b' => 'mine']))->out(false)] + ($mine ? ['count' => count($mine)] : []),
                 ['label' => get_string('chat:work:actionunassigned', self::COMPONENT),
-                    'url' => (new \moodle_url($page, ['b' => 'unassigned']))->out(false)],
+                    'url' => (new \moodle_url($page, ['b' => 'unassigned']))->out(false)]
+                    + ($unassigned ? ['count' => count($unassigned)] : []),
             ],
         ];
     }
@@ -209,8 +215,10 @@ class workcard {
      * @return array
      */
     protected static function alert(\moodle_url $page, int $since, int $now): array {
+        // Not something that waits, but that it is not known: it does not count.
         return ['text' => $since ? get_string('chat:work:uncheckedline', self::COMPONENT, self::moment($since, $now))
-            : get_string('chat:work:uncheckedlinenever', self::COMPONENT), 'url' => $page->out(false), 'level' => 'today'];
+            : get_string('chat:work:uncheckedlinenever', self::COMPONENT), 'url' => $page->out(false), 'level' => 'today',
+            'count' => 0];
     }
 
     /**

@@ -377,6 +377,7 @@ final class wachannel_test extends \advanced_testcase {
             'text' => get_string('work:wachannel', 'local_oksigeniamarandu', 'El libro del mes'),
             'url' => wachannel::url($wa)->out(false),
             'level' => 'today',
+            'count' => 1,
             'due' => self::WEDNESDAY,
         ], $alerts);
     }

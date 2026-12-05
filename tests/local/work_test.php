@@ -140,6 +140,48 @@ final class work_test extends \advanced_testcase {
         $this->assertSame(['urgent', 'urgent'], array_column($card['alerts'], 'level'));
         $this->assertSame([self::WEDNESDAY, self::WEDNESDAY], array_column($card['alerts'], 'due'));
         $this->assertSame([], $card['actions']);
+        // How many wait in each line, for the bubble of the door: the channel that stops it, one; the posts, four.
+        $this->assertSame([1, 4], array_column($card['alerts'], 'count'));
+    }
+
+    /**
+     * The door of the mail, for whoever runs the site and only while something waits: a mailbox that has not been read
+     * for half an hour (not a moment's failure), and mails that keep failing; each with how many, and the mailboxes as
+     * something new.
+     */
+    public function test_mail(): void {
+        global $DB;
+        $admin = (int)get_admin()->id;
+        $now = self::WEDNESDAY;
+        $mail = fn() => array_values(array_filter(
+            work::for_user($admin, $now),
+            fn($card) => $card['key'] === 'local_oksigeniamarandu-mail'
+        ));
+        $this->assertSame([], $mail());
+        $state = ['host' => 'imap.example.org:993', 'user' => 'cocina@example.org', 'pass' => '', 'since' => 0,
+            'error' => 'AUTHENTICATIONFAILED', 'failsince' => $now - 600];
+        set_config('mailinboxes', json_encode(['local_oksigeniamarandu' => $state]), 'local_oksigeniamarandu');
+        $this->assertSame([], $mail());
+        $state['failsince'] = $now - HOURSECS;
+        set_config('mailinboxes', json_encode(['local_oksigeniamarandu' => $state]), 'local_oksigeniamarandu');
+        foreach (['a@example.com', 'b@example.com'] as $email) {
+            $DB->insert_record(mail\mailer::TABLE, (object)['email' => $email, 'subject' => 'Hola', 'status' => 'queued',
+                'waiting' => 'retry', 'error' => "SMTP connect() failed.\r\n", 'timequeued' => $now - HOURSECS]);
+        }
+        [$card] = $mail();
+        $this->assertSame(['urgent', 'urgent'], array_column($card['alerts'], 'level'));
+        $this->assertStringContainsString('cocina@example.org', $card['alerts'][0]['text']);
+        $this->assertStringContainsString('AUTHENTICATIONFAILED', $card['alerts'][0]['text']);
+        $this->assertSame('2 mails do not go out: SMTP connect() failed.', $card['alerts'][1]['text']);
+        $this->assertSame([1, 2], array_column($card['alerts'], 'count'));
+        $this->assertSame(
+            [['label' => 'See the mailboxes', 'url' => $card['actions'][0]['url'], 'new' => true, 'count' => 1]],
+            $card['actions']
+        );
+        $this->assertStringEndsWith('/local/oksigeniamarandu/mail.php#mrd-senders', $card['actions'][0]['url']);
+        // Nobody else sees it.
+        $somebody = (int)$this->getDataGenerator()->create_user()->id;
+        $this->assertSame([], work::for_user($somebody, $now));
     }
 
     /**

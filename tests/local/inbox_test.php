@@ -388,6 +388,15 @@ final class inbox_test extends \advanced_testcase {
         $this->assertStringStartsWith('bounce: 5.1.1', $DB->get_field(mailer::TABLE, 'error', ['id' => $ana->id]));
         // Nothing more goes to them.
         $this->assertSame('bad', api::mail('ana@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C]));
+
+        // A mailbox that was full: that mail failed, the tool hears it as such, and the address still receives.
+        $this->messages[8] = $this->mail(8, '', 'Buzón lleno.', self::NOW - 200, $daemon + [
+            'report' => $report('luis@example.com', 'failed', '5.2.2'), 'returned' => '']);
+        events::forget('luis@example.com');
+        inbox::read(self::NOW);
+        $this->assertSame(['luis@example.com', 'failed', 'menu'], [end(listening_plugin::$mail)[0],
+            end(listening_plugin::$mail)[1], end(listening_plugin::$mail)[3]]);
+        $this->assertNull(events::state('luis@example.com'));
     }
 
     /**
@@ -403,6 +412,12 @@ final class inbox_test extends \advanced_testcase {
             events::failures($report)
         );
         $this->assertSame([], events::failures('Esto no es un informe.'));
+        // A mailbox full, or a mail too big, is not a bad address; a mailbox that does not exist, or a domain, is.
+        $this->assertFalse(events::address_bad('5.2.2'));
+        $this->assertFalse(events::address_bad('5.3.4'));
+        $this->assertTrue(events::address_bad('5.1.1'));
+        $this->assertTrue(events::address_bad('5.2.1'));
+        $this->assertTrue(events::address_bad('5.4.4'));
     }
 
     /**

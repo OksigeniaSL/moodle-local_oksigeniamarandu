@@ -672,6 +672,13 @@ final class chat_test extends \advanced_testcase {
         $card = chat\workcard::for_user((int)$ana->id);
         $this->assertSame('urgent', $card['alerts'][0]['level']);
         $this->assertStringContainsString('Laura Martín', $card['alerts'][0]['text']);
+        // The bubble of the door: the late one is counted in its own line, not twice; the shortcuts, with what waits.
+        $this->assertSame(0, $card['alerts'][0]['count']);
+        $counted = array_sum(array_column($card['alerts'], 'count'));
+        $mine = $card['actions'][0]['count'] ?? 0;
+        $unassigned = $card['actions'][1]['count'] ?? 0;
+        $this->assertSame($mine + $unassigned, $counted);
+        $this->assertGreaterThan(0, $counted);
         $this->assertNull(chat\workcard::for_user((int)$this->person('nadie@example.com', 'Nadie')->id));
     }
 

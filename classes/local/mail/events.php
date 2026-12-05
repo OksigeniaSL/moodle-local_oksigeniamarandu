@@ -144,11 +144,22 @@ class events {
                 }
                 continue;
             }
+            $tool = $mine && $mine->component !== null ? (string)$mine->component : $component;
+            if (!self::address_bad($failure['status'])) {
+                // This mail did not arrive, but the address is good (a mailbox full, a mail too big): the tool hears that
+                // it failed, and the address receives as before.
+                if ($mine) {
+                    $DB->update_record(mailer::TABLE, (object)['id' => $mine->id, 'status' => 'failed',
+                        'error' => \core_text::substr('failed: ' . $said, 0, 250)]);
+                }
+                mailer::tell($tool, $email, 'failed', $said, $mine ? (string)$mine->ref : '', $time);
+                $taken++;
+                continue;
+            }
             if ($mine) {
                 $DB->update_record(mailer::TABLE, (object)['id' => $mine->id, 'status' => 'failed',
                     'error' => \core_text::substr('bounce: ' . $said, 0, 250)]);
             }
-            $tool = $mine && $mine->component !== null ? (string)$mine->component : $component;
             self::note($email, 'bounce', $said, $tool, $now);
             mailer::tell($tool, $email, 'bounce', $said, $mine ? (string)$mine->ref : '', $time);
             $taken++;
@@ -184,6 +195,17 @@ class events {
             $out[$email] = ['email' => $email, 'status' => $status, 'said' => \core_text::substr($said, 0, 200)];
         }
         return array_values($out);
+    }
+
+    /**
+     * Whether a status that failed for good says the address is bad: not a mailbox that is full (5.2.2), nor what is of
+     * the system or of the mail itself (5.3.x, a mail too big; 5.6.x, its content).
+     *
+     * @param string $status Such as 5.1.1.
+     * @return bool
+     */
+    public static function address_bad(string $status): bool {
+        return $status !== '5.2.2' && strpos($status, '5.3.') !== 0 && strpos($status, '5.6.') !== 0;
     }
 
     /**

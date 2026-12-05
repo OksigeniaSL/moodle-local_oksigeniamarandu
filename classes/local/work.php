@@ -39,16 +39,97 @@ class work {
 
     /**
      * The cards of a user: the conversations, if they are a person of them; the channel, if they may review it and the
-     * site has one or posts waiting for one.
+     * site has one or posts waiting for one; the mail of the tools, if they run the site and something of it waits.
      *
      * @param int $userid The user.
      * @param int|null $now The time, for the tests; with it, nothing is kept.
-     * @return array As the dashboard takes them: key, title, url, status, alerts (text, url, level, due), actions (label, url).
+     * @return array As the dashboard takes them: key, title, url, status, alerts (text, url, level, due, count), actions
+     *     (label, url, count, new).
      */
     public static function for_user(int $userid, ?int $now = null): array {
         $chat = chat\workcard::for_user($userid, $now);
-        $cards = self::channel_card($userid, $now);
+        $cards = array_merge(self::channel_card($userid, $now), self::mail_card($userid, $now ?? time()));
         return $chat ? array_merge([$chat], $cards) : $cards;
+    }
+
+    /**
+     * The card of the mail of the tools, for whoever runs the site, only while something waits for them: a mailbox of a
+     * tool that is not read (its answers or what comes back would wait unseen), or mails that do not go out.
+     *
+     * @param int $userid The user.
+     * @param int $now The time.
+     * @return array No card or one.
+     */
+    private static function mail_card(int $userid, int $now): array {
+        global $DB;
+        if (!has_capability('moodle/site:config', \context_system::instance(), $userid)) {
+            return [];
+        }
+        $page = new \moodle_url('/local/oksigeniamarandu/mail.php');
+        $boxes = new \moodle_url($page, null, 'mrd-senders');
+        $alerts = [];
+        $states = json_decode((string)get_config(self::COMPONENT, 'mailinboxes'), true);
+        $failing = 0;
+        foreach (is_array($states) ? $states : [] as $component => $state) {
+            $since = (int)($state['failsince'] ?? 0);
+            // Once it has failed as long as it takes to be told by mail: a moment's failure is not told.
+            if ((string)($state['error'] ?? '') === '' || !$since || $now - $since < mail\inbox::STOPPED) {
+                continue;
+            }
+            $failing++;
+            $alerts[] = self::alert('mail:work:inbox', $boxes, 'urgent', (object)[
+                'tool' => mail\page::plugin_name((string)$component),
+                'user' => (string)$state['user'],
+                'since' => self::when($since, $now),
+                'error' => (string)$state['error'],
+            ], $since);
+        }
+        // Mails that keep failing for a while: the way of the site does not take them.
+        $stuck = $DB->get_records_select(
+            mail\mailer::TABLE,
+            "status = 'queued' AND waiting = 'retry' AND timequeued <= :since",
+            ['since' => $now - mail\inbox::STOPPED],
+            'timequeued ASC',
+            'id, timequeued, error'
+        );
+        if ($stuck) {
+            $first = reset($stuck);
+            $error = rtrim(shorten_text(trim(preg_replace('/\s+/', ' ', (string)end($stuck)->error)), 120), '. ');
+            $alerts[] = count($stuck) === 1
+                ? self::alert('mail:work:stuckone', $page, 'urgent', $error, (int)$first->timequeued)
+                : self::alert(
+                    'mail:work:stuck',
+                    $page,
+                    'urgent',
+                    (object)['count' => count($stuck), 'error' => $error],
+                    (int)$first->timequeued,
+                    count($stuck)
+                );
+        }
+        if (!$alerts) {
+            return [];
+        }
+        $today = $DB->get_records_sql_menu(
+            "SELECT way, COUNT(1) FROM {" . mail\mailer::TABLE . "}
+              WHERE status = 'sent' AND timesent >= :start GROUP BY way",
+            ['start' => usergetmidnight($now)]
+        );
+        $line = [];
+        foreach (['relay', 'mailjet', 'site'] as $way) {
+            if (!empty($today[$way])) {
+                $line[] = get_string('mail:today:' . $way, self::COMPONENT, (int)$today[$way]);
+            }
+        }
+        return [[
+            'key' => self::COMPONENT . '-mail',
+            'title' => get_string('mail:work:title', self::COMPONENT),
+            'url' => $page->out(false),
+            'status' => $line ? get_string('mail:today', self::COMPONENT, implode(', ', $line))
+                : get_string('mail:today:none', self::COMPONENT),
+            'alerts' => $alerts,
+            'actions' => [['label' => get_string('mail:work:boxes', self::COMPONENT), 'url' => $boxes->out(false),
+                'new' => true] + ($failing ? ['count' => $failing] : [])],
+        ]];
     }
 
     /**
@@ -164,14 +245,15 @@ class work {
                 array_push($alerts, ...$named);
             } else {
                 $level = in_array('urgent', $levels, true) ? 'urgent' : 'today';
-                $alerts[] = self::alert('work:reviewmany', $reviewurl, $level, $due, $first);
+                $alerts[] = self::alert('work:reviewmany', $reviewurl, $level, $due, $first, $due);
             }
         }
         if ($review && $current && !$reviewers) {
-            $alerts[] = self::alert('work:noreviewers', new \moodle_url($page, null, 'mrd-review'), 'today');
+            // The reviews themselves are counted in their lines.
+            $alerts[] = self::alert('work:noreviewers', new \moodle_url($page, null, 'mrd-review'), 'today', null, null, 0);
         }
         if ($failed) {
-            $alerts[] = self::alert('work:failed', new \moodle_url($page, null, 'mrd-failed'), 'today', $failed);
+            $alerts[] = self::alert('work:failed', new \moodle_url($page, null, 'mrd-failed'), 'today', $failed, null, $failed);
         }
         // What went out in Telegram and waits for the channel of WhatsApp, while it is in its moment: each with its page.
         $whatsapp = wachannel::enabled() ? wachannel::waiting($now) : [];
@@ -191,7 +273,8 @@ class work {
                 new \moodle_url($page, null, 'mrd-published'),
                 'today',
                 count($whatsapp),
-                (int)reset($whatsapp)->timecreated
+                (int)reset($whatsapp)->timecreated,
+                count($whatsapp)
             );
         }
         // The most urgent first and, in each level, by deadline; what has none, after.
@@ -299,10 +382,19 @@ class work {
      * @param string $level urgent or today.
      * @param mixed $a What the string takes.
      * @param int|null $due When it has to be done by, if it has a deadline.
+     * @param int $count How many things wait in it, for the bubble of the door.
      * @return array
      */
-    private static function alert(string $string, \moodle_url $url, string $level, $a = null, ?int $due = null): array {
-        $alert = ['text' => get_string($string, self::COMPONENT, $a), 'url' => $url->out(false), 'level' => $level];
+    private static function alert(
+        string $string,
+        \moodle_url $url,
+        string $level,
+        $a = null,
+        ?int $due = null,
+        int $count = 1
+    ): array {
+        $alert = ['text' => get_string($string, self::COMPONENT, $a), 'url' => $url->out(false), 'level' => $level,
+            'count' => $count];
         return $due === null ? $alert : $alert + ['due' => $due];
     }
 }

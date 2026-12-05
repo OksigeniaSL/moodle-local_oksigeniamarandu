@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.89.0 (2026-12-05)
+
+- «Your work» says how many things wait (contract v3 of the block Tembiapo): each line of the doors of the conversations
+  and of the channel has its `count`, and the shortcuts «Mine» and «Unassigned» theirs. A line about something another
+  line counts already (one that has waited too long, one passed on that is also in «Mine») says 0, so that the bubble of
+  the door does not count it twice.
+- A door «Mail of the tools» for whoever runs the site, only while something waits for them: a mailbox of a tool that
+  has not been read for half an hour (urgent, with what the server says), or mails that keep failing for half an hour.
+  Its shortcut to the mailboxes is marked as new.
+- What comes back by the relay with a mailbox full (5.2.2), or for the system or the mail itself (5.3.x, 5.6.x), no longer
+  notes the address as bad: that mail failed, the tool hears «failed», and the address still receives.
+
 ## 0.88.2 (2026-12-05)
 
 - An answer goes in the thread of the mail it answers: `inreplyto` in the options of `api::mail()` and

@@ -185,7 +185,7 @@ class mailer {
      * @return array ok, way (mailjet or relay, or empty) and error.
      */
     public static function test(array $letter, int $now): array {
-        $letter = self::normal($letter);
+        $letter = ['test' => true] + self::normal($letter);
         if (!validate_email($letter['email'])) {
             return ['ok' => false, 'way' => '', 'error' => 'invalid'];
         }
@@ -194,7 +194,7 @@ class mailer {
             $result = self::by_relay($letter, $id, $now);
             self::relay_close();
             if (!$result['ok']) {
-                self::finish($id, $now, 'failed', 'relay', $result['error']);
+                self::finish($id, $now, 'failed', 'relay', $result['error'], null, $letter);
             }
             return ['ok' => $result['ok'], 'way' => $result['ok'] ? 'relay' : '', 'error' => $result['error']];
         }
@@ -678,6 +678,8 @@ class mailer {
      * @param string|null $way site, mailjet or relay.
      * @param string|null $error
      * @param string|null $mjid
+     * @param array|null $letter The mail, to keep its copy as it went («Mail sent»); without it, none.
+     * @param array $sent What only the way knew: from, fromname, replyto, bcc and messageid.
      */
     private static function finish(
         int $id,
@@ -685,11 +687,16 @@ class mailer {
         string $status,
         ?string $way,
         ?string $error = null,
-        ?string $mjid = null
+        ?string $mjid = null,
+        ?array $letter = null,
+        array $sent = []
     ): void {
         global $DB;
+        $messageid = trim((string)($sent['messageid'] ?? ''), " <>\t");
         $DB->update_record(self::TABLE, (object)['id' => $id, 'status' => $status, 'way' => $way, 'timesent' => $now,
-            'error' => $error === null ? null : \core_text::substr($error, 0, 250), 'mjid' => $mjid, 'payload' => null,
+            'error' => $error === null ? null : \core_text::substr($error, 0, 250), 'mjid' => $mjid,
+            'payload' => $letter === null ? null : sent::copy($letter, $sent),
+            'messageid' => $messageid === '' ? null : \core_text::substr($messageid, 0, 255),
             'waiting' => null, 'timeretry' => null]);
     }
 
@@ -705,8 +712,11 @@ class mailer {
      */
     private static function by_site(array $letter, int $id, int $now, ?string $note = null): bool {
         global $CFG;
+        $copy = !empty($letter['copyof']);
         if (!empty($CFG->noemailever)) {
-            self::finish($id, $now, 'sent', 'site', 'noemailever');
+            if (!$copy) {
+                self::finish($id, $now, 'sent', 'site', 'noemailever', null, $letter);
+            }
             return true;
         }
         $email = $letter['email'];
@@ -731,7 +741,7 @@ class mailer {
             $mail->addReplyTo($replyto);
         }
         // Out of home (Microsoft, or what Mailjet could not take), with the way out of one touch too.
-        $answers = !settings::is_home($letter['email']) && $replyto !== '' && validate_email($replyto) ? $replyto : '';
+        $answers = !$copy && !settings::is_home($letter['email']) && $replyto !== '' && validate_email($replyto) ? $replyto : '';
         foreach (self::headers($letter, $answers) as $name => $value) {
             $mail->addCustomHeader($name, $value);
         }
@@ -768,10 +778,18 @@ class mailer {
             $mail->addStringAttachment($file['data'], $file['name'], 'base64', $file['mime']);
         }
         $ok = $mail->send();
+        if ($copy) {
+            return $ok;
+        }
         $error = $ok ? $note : (string)$mail->ErrorInfo;
-        self::finish($id, $now, $ok ? 'sent' : 'failed', 'site', $error);
+        $copyto = $ok ? self::copy_to($letter) : '';
+        self::finish($id, $now, $ok ? 'sent' : 'failed', 'site', $error, null, $letter, ['from' => $from,
+            'fromname' => $mail->FromName, 'replyto' => $replyto, 'copyto' => $copyto, 'messageid' => $mail->MessageID]);
         if (!$ok) {
             self::tell($letter['component'], $letter['email'], 'failed', $error, $letter['ref'], $now);
+        } else if ($copyto !== '') {
+            // The copy apart, by the same way; what becomes of it is nobody's.
+            self::by_site(self::copy_of($letter, $copyto), $id, $now);
         }
         return $ok;
     }
@@ -811,8 +829,11 @@ class mailer {
     private static function by_relay(array $letter, int $id, int $now, bool $keep = false): array {
         global $CFG;
         require_once($CFG->libdir . '/phpmailer/moodle_phpmailer.php');
+        $copy = !empty($letter['copyof']);
         if (!empty($CFG->noemailever)) {
-            self::finish($id, $now, 'sent', 'relay', 'noemailever');
+            if (!$copy) {
+                self::finish($id, $now, 'sent', 'relay', 'noemailever', null, $letter);
+            }
             return ['ok' => true, 'stage' => 'ok', 'error' => ''];
         }
         $email = $letter['email'];
@@ -865,11 +886,12 @@ class mailer {
         }
         $replyto = $letter['replyto'] !== '' && validate_email($letter['replyto']) ? $letter['replyto'] : $answers;
         $mail->addReplyTo($replyto);
-        foreach (self::headers($letter, $answers) as $name => $value) {
+        foreach (self::headers($letter, $copy ? '' : $answers) as $name => $value) {
             $mail->addCustomHeader($name, $value);
         }
-        $mail->MessageID = '<mrd-' . $id . '.' . \core_text::strtolower(random_string(12)) . '.' . self::site_mark() . '@'
-            . substr(strrchr($from, '@'), 1) . '>';
+        // A copy apart has a Message-ID that finds no mail: what comes back of it is nobody's.
+        $mail->MessageID = '<' . ($copy ? 'mrdc-' : 'mrd-') . $id . '.' . \core_text::strtolower(random_string(12)) . '.'
+            . self::site_mark() . '@' . substr(strrchr($from, '@'), 1) . '>';
         if ($letter['html'] !== '') {
             $mail->isHTML(true);
             $mail->Encoding = 'quoted-printable';
@@ -912,9 +934,69 @@ class mailer {
             }
             return ['ok' => false, 'stage' => $reached ? 'address' : 'server', 'error' => $error];
         }
-        self::finish($id, $now, 'sent', 'relay');
         self::relay_today($now, 1);
+        if ($copy) {
+            return ['ok' => true, 'stage' => 'ok', 'error' => ''];
+        }
+        $copyto = self::copy_to($letter);
+        self::finish($id, $now, 'sent', 'relay', null, null, $letter, ['from' => $from, 'fromname' => $fromname,
+            'replyto' => $replyto, 'copyto' => $copyto, 'messageid' => $mail->MessageID]);
+        if ($copyto !== '') {
+            // The copy apart, by the same way; what becomes of it is nobody's.
+            self::by_relay(self::copy_of($letter, $copyto), $id, $now, $keep);
+        }
         return ['ok' => true, 'stage' => 'ok', 'error' => ''];
+    }
+
+    /**
+     * Who receives a copy apart of a mail: the address the site names, for a mail from the address of the organization
+     * (not from that of a tool), that is not a test nor a copy, nor to that very address.
+     *
+     * @param array $letter
+     * @return string Empty for nobody.
+     */
+    private static function copy_to(array $letter): string {
+        $to = settings::copy_to();
+        if ($to === '' || !empty($letter['test']) || !empty($letter['copyof'])) {
+            return '';
+        }
+        if (settings::sender((string)$letter['component']) !== null || $to === \core_text::strtolower((string)$letter['email'])) {
+            return '';
+        }
+        return $to;
+    }
+
+    /**
+     * The copy apart of a mail: the same mail, «Copy to <address>: <subject>», to the address of the copies, its links
+     * without their address (they are its reader's: opened from the copy, they would count as theirs) and without the way
+     * to leave (it would take its reader out).
+     *
+     * @param array $letter
+     * @param string $to
+     * @return array
+     */
+    private static function copy_of(array $letter, string $to): array {
+        $copy = $letter;
+        $copy['subject'] = get_string('mail:copy:subject', self::C, (object)['to' => $letter['email'],
+            'subject' => $letter['subject']]);
+        $copy['email'] = $to;
+        $copy['name'] = '';
+        $copy['userid'] = 0;
+        $copy['html'] = (string)preg_replace(
+            '~(<a\b[^>]*?)\s+href\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)~i',
+            '$1',
+            (string)$letter['html']
+        );
+        $copy['text'] = (string)preg_replace(
+            '~https?://[^\s<>"\]\)]+~i',
+            get_string('mail:copy:link', self::C),
+            (string)$letter['text']
+        );
+        $copy['unsubscribe'] = '';
+        $copy['replyto'] = '';
+        $copy['inreplyto'] = '';
+        $copy['copyof'] = (string)$letter['email'];
+        return $copy;
     }
 
     /**
@@ -1054,7 +1136,7 @@ class mailer {
         global $DB;
         $attempts = (int)$row->attempts + 1;
         if ($now - (int)$row->timequeued >= self::GIVEUP) {
-            self::finish((int)$row->id, $now, 'failed', null, $error);
+            self::finish((int)$row->id, $now, 'failed', null, $error, null, $letter);
             self::tell($letter['component'], $letter['email'], 'failed', $error, $letter['ref'], $now);
             return false;
         }

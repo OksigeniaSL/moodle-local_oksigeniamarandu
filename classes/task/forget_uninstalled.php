@@ -19,8 +19,8 @@ namespace local_oksigeniamarandu\task;
 use local_oksigeniamarandu\local\consent;
 
 /**
- * Forgets, once a day, the links of the plugins that were uninstalled: their numbers and chats stop standing for items
- * that no longer exist.
+ * Forgets, once a day, the links of the plugins that were uninstalled (their numbers and chats stop standing for items
+ * that no longer exist), and the copies of the mails sent older than they are kept («Mail sent»).
  *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
@@ -37,12 +37,13 @@ class forget_uninstalled extends \core\task\scheduled_task {
     }
 
     /**
-     * Forgets the links of the plugins that are gone.
+     * Forgets the links of the plugins that are gone, and the old copies of the mails.
      */
     public function execute() {
         $forgotten = consent::forget_uninstalled();
         if ($forgotten) {
             mtrace("Links of uninstalled plugins forgotten: $forgotten");
         }
+        \local_oksigeniamarandu\local\mail\sent::forget(time());
     }
 }

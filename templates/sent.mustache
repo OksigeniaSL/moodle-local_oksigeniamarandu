@@ -1,0 +1,135 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oksigeniamarandu/sent
+
+    The page «Mail sent»: every mail of the tools, found by a person, an address or words of its subject, its days, what
+    became of it and its tool; each line opens the mail as it went. The search goes as it is typed, the days as they are
+    chosen and the chips as they are touched.
+
+    @package    local_oksigeniamarandu
+    @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Context variables required for this template:
+    * lead, gone, q, from, to, today, action, hidden (name, value), states (key, label, count, url, on), tools (label,
+      count, url, on), hastools, rows (url, subject, name, email, tool, when, state, statelabel, why, said), hasrows,
+      count, none, clear, cleardays, newer, older, paging, keep.
+
+    Example context (json):
+    {
+        "lead": "Every mail of the tools, each as it went.", "gone": "", "q": "", "from": "", "to": "",
+        "today": "2026-12-05", "action": "#", "hidden": [{"name": "state", "value": "bounced"}],
+        "states": [{"key": "", "label": "All", "count": "3", "url": "#", "on": true},
+            {"key": "bounced", "label": "Came back", "count": "1", "url": "#", "on": false}],
+        "tools": [{"label": "All the tools", "count": "", "url": "#", "on": true},
+            {"label": "Oksigenia Meals", "count": "2", "url": "#", "on": false},
+            {"label": "Felicitaciones", "count": "1", "url": "#", "on": false}], "hastools": true,
+        "rows": [{"url": "#", "subject": "The dining room in January", "name": "Ana Pérez", "email": "ana@example.com",
+            "tool": "Oksigenia Meals", "when": "Today at 7:01", "state": "bounced", "statelabel": "Came back",
+            "why": "The address does not exist or does not receive.", "said": "5.1.1 550 No such user"},
+            {"url": "#", "subject": "Season's greetings", "name": "", "email": "luis@example.com",
+            "tool": "Felicitaciones", "when": "Yesterday at 18:00", "state": "delivered", "statelabel": "Delivered",
+            "why": "", "said": ""}], "hasrows": true,
+        "count": "1 to 2 of 2", "none": "", "clear": "", "cleardays": "", "newer": "", "older": "#", "paging": true,
+        "keep": "Each mail is kept whole 90 days; its line, always."
+    }
+}}
+<div class="local-oksigeniamarandu-wizard local-oksigeniamarandu-sent">
+<section>
+<p class="mrd-lead">{{lead}}</p>
+{{#gone}}<p class="mrd-aviso-correo" role="alert">{{gone}}</p>{{/gone}}
+
+<form class="mrd-busca" method="get" action="{{action}}" role="search" data-sent-form>
+    {{#hidden}}<input type="hidden" name="{{name}}" value="{{value}}">{{/hidden}}
+    <label class="mrd-busca-campo">
+        <span class="sr-only">{{#str}} sent:search, local_oksigeniamarandu {{/str}}</span>
+        <input type="search" name="q" value="{{q}}" placeholder="{{#str}} sent:search:hint, local_oksigeniamarandu {{/str}}" autocomplete="off" data-sent-search>
+    </label>
+    <span class="mrd-dias">
+        <label>{{#str}} sent:days:from, local_oksigeniamarandu {{/str}} <input type="date" name="from" value="{{from}}" max="{{today}}" data-sent-day></label>
+        <label>{{#str}} sent:days:to, local_oksigeniamarandu {{/str}} <input type="date" name="to" value="{{to}}" max="{{today}}" data-sent-day></label>
+        {{#cleardays}}<a class="mrd-quitar" href="{{cleardays}}">{{#str}} sent:days:clear, local_oksigeniamarandu {{/str}}</a>{{/cleardays}}
+    </span>
+</form>
+
+<nav class="mrd-filtros" aria-label="{{#str}} sent:states, local_oksigeniamarandu {{/str}}">
+    <ul>{{#states}}<li><a class="mrd-filtro mrd-filtro-{{key}}" href="{{url}}"{{#on}} aria-current="true"{{/on}}>{{label}} <b>{{count}}</b></a></li>{{/states}}</ul>
+</nav>
+{{#hastools}}
+<nav class="mrd-filtros mrd-filtros-tools" aria-label="{{#str}} sent:tools, local_oksigeniamarandu {{/str}}">
+    <ul>{{#tools}}<li><a class="mrd-filtro" href="{{url}}"{{#on}} aria-current="true"{{/on}}>{{label}}{{#count}} <b>{{.}}</b>{{/count}}</a></li>{{/tools}}</ul>
+</nav>
+{{/hastools}}
+
+<p class="mrd-pie" role="status">{{count}}{{none}}{{#clear}} <a href="{{clear}}">{{#str}} sent:clear, local_oksigeniamarandu {{/str}}</a>{{/clear}}</p>
+{{#hasrows}}
+<ol class="mrd-enviadas">
+    {{#rows}}
+    <li class="mrd-enviada mrd-es-{{state}}">
+        <a href="{{url}}">
+            <span class="mrd-enviada-asunto">{{subject}}</span>
+            <span class="mrd-enviada-quien">{{#name}}<b>{{.}}</b> {{/name}}<span class="mrd-dir">{{email}}</span></span>
+            <span class="mrd-enviada-meta"><span>{{tool}}</span> <span>{{when}}</span></span>
+            <span class="mrd-pildora">{{statelabel}}</span>
+            {{#why}}<span class="mrd-porque">{{.}}{{#said}} <small>{{said}}</small>{{/said}}</span>{{/why}}
+        </a>
+    </li>
+    {{/rows}}
+</ol>
+{{/hasrows}}
+{{#paging}}
+<p class="mrd-paginas">
+    {{#newer}}<a class="mrd-btn mrd-second" href="{{.}}">{{#str}} sent:newer, local_oksigeniamarandu {{/str}}</a>{{/newer}}
+    {{#older}}<a class="mrd-btn mrd-second" href="{{.}}">{{#str}} sent:older, local_oksigeniamarandu {{/str}}</a>{{/older}}
+</p>
+{{/paging}}
+<p class="mrd-explica">{{keep}}</p>
+</section>
+</div>
+{{#js}}
+(function() {
+    var root = document.querySelector('.local-oksigeniamarandu-sent [data-sent-form]');
+    if (!root) {
+        return;
+    }
+    var search = root.querySelector('[data-sent-search]');
+    var asked = search.value.trim();
+    var timer = null;
+    var go = function() {
+        var value = search.value.trim();
+        if (value !== asked && value.length !== 1) {
+            root.submit();
+        }
+    };
+    // The search goes once the person stops typing, and when it is emptied; back on the page, the cursor where it was.
+    search.addEventListener('input', function() {
+        clearTimeout(timer);
+        timer = setTimeout(go, 700);
+    });
+    search.addEventListener('search', go);
+    if (asked !== '') {
+        search.focus();
+        search.setSelectionRange(search.value.length, search.value.length);
+    }
+    root.querySelectorAll('[data-sent-day]').forEach(function(day) {
+        day.addEventListener('change', function() {
+            root.submit();
+        });
+    });
+})();
+{{/js}}

@@ -81,6 +81,8 @@ use local_oksigeniamarandu\local\mail\settings;
     'relay-rate' => null,
     'relay-cap' => null,
     'relay-bounce' => null,
+    'copy-to' => null,
+    'log' => '',
 ], ['h' => 'help']);
 
 if ($unrecognised) {
@@ -97,7 +99,8 @@ $nothing = $options['keys-file'] === '' && $options['from'] === null && $options
     && $options['site-from'] === null && $options['sender'] === null && $options['inbox'] === ''
     && !$options['inbox-read'] && $options['relay-host'] === null && $options['relay-secure'] === null
     && $options['relay-user'] === null && $options['relay-password-file'] === '' && $options['relay-rate'] === null
-    && $options['relay-cap'] === null && $options['relay-bounce'] === null;
+    && $options['relay-cap'] === null && $options['relay-bounce'] === null && $options['copy-to'] === null
+    && $options['log'] === '';
 if ($options['help'] || ($nothing && !$options['status'])) {
     echo "The way of the mails of the tools: every mail by the SMTP relay of the organization (its own mail service);
 or the addresses of home by the mail of the site, and the rest by the mail of the site or by Mailjet, from the
@@ -128,6 +131,16 @@ Options:
 --relay-bounce=EMAIL The address that receives what comes back of the mails from the address of the organization (that
                      of a tool with its own address is always its own); empty for the --from address. Read its
                      mailbox with --inbox=local_oksigeniamarandu, so that what comes back is noted.
+--copy-to=EMAIL      Who receives a copy apart of every mail that goes from the address of the organization (not
+                     from that of a tool, nor a test), by the same way: «Copy to <address>: <subject>», its links
+                     without their address and without the way to leave. Empty for nobody. It is not a recipient:
+                     neither the list of mails sent nor what comes back count it.
+--log=PATH           Notes in «Mail sent» the mails a program sent by itself, one JSON object a line in PATH (- for the
+                     standard input): tool (a component, or a name such as felicitaciones), email, subject, html,
+                     text, time (a timestamp or a date), status (sent or failed), error, ref, from, fromname, replyto,
+                     bcc, messageid and files (each with name, mime and base64; with cid, a picture inside the HTML).
+                     A line with id or messageid, and status bounced, returned, refused or failed, and reason, says
+                     what became of one noted before. It prints the id of each.
 --test=EMAIL         Sends a test by Mailjet, whatever the way is, and says how it went.
 --events             Makes Mailjet tell its bounces, blocks and spam to this site.
 --release            Lets go by Mailjet what waits for the quota of the month.
@@ -259,6 +272,63 @@ if ($options['relay-bounce'] !== null) {
     }
     set_config('relaybounce', $bounce, $c);
     echo 'What comes back, to: ' . settings::relay_bounce('') . "\n";
+}
+if ($options['copy-to'] !== null) {
+    if (!settings::set_copy_to((string)$options['copy-to'])) {
+        cli_error('--copy-to is an address, or empty.');
+    }
+    echo 'A copy apart of what goes from the organization, to: ' . (settings::copy_to() ?: 'nobody') . "\n";
+}
+if ($options['log'] !== '') {
+    $file = (string)$options['log'];
+    $handle = $file === '-' ? STDIN : @fopen($file, 'r');
+    if (!$handle) {
+        cli_error('--log: the file does not open.');
+    }
+    $line = 0;
+    while (($json = fgets($handle)) !== false) {
+        $line++;
+        if (trim($json) === '') {
+            continue;
+        }
+        $mail = json_decode($json, true);
+        if (!is_array($mail)) {
+            echo 'Line ' . $line . ": not JSON\n";
+            continue;
+        }
+        $tool = trim((string)($mail['tool'] ?? ''));
+        $which = $mail['id'] ?? ($mail['messageid'] ?? null);
+        $status = (string)($mail['status'] ?? 'sent');
+        if ($which !== null && !in_array($status, ['sent', ''], true) && !isset($mail['email'])) {
+            $found = \local_oksigeniamarandu\local\mail\sent::log_status($tool, $which, $status, (string)($mail['reason'] ?? ''));
+            echo 'Line ' . $line . ': ' . ($found ? 'noted as ' . $status : 'not found') . "\n";
+            continue;
+        }
+        $time = $mail['time'] ?? 0;
+        $time = is_numeric($time) ? (int)$time : (int)strtotime((string)$time);
+        $files = [];
+        foreach ((array)($mail['files'] ?? []) as $one) {
+            $one = (array)$one;
+            $data = base64_decode((string)($one['base64'] ?? ''), true);
+            if ($data !== false && $data !== '') {
+                $files[] = ['name' => (string)($one['name'] ?? ''), 'mime' => (string)($one['mime'] ?? ''), 'data' => $data,
+                    'cid' => (string)($one['cid'] ?? '')];
+            }
+        }
+        $id = \local_oksigeniamarandu\local\mail\sent::log(
+            $tool,
+            (string)($mail['email'] ?? ''),
+            (string)($mail['subject'] ?? ''),
+            (string)($mail['html'] ?? ''),
+            (string)($mail['text'] ?? ''),
+            ['time' => $time, 'status' => $status === 'failed' ? 'failed' : 'sent', 'files' => $files]
+                + array_intersect_key($mail, array_flip(['error', 'ref', 'from', 'fromname', 'replyto', 'bcc', 'messageid']))
+        );
+        echo 'Line ' . $line . ': ' . ($id ? 'id ' . $id : 'not noted (tool and address)') . "\n";
+    }
+    if ($file !== '-') {
+        fclose($handle);
+    }
 }
 if ($options['way'] !== null) {
     if (!in_array($options['way'], ['site', 'mailjet', 'relay'], true)) {
@@ -429,7 +499,9 @@ if ($options['status'] || !$nothing) {
             . ($relay['user'] !== '' ? ', user ' . $relay['user'] : ', by the address of the server') . '), '
             . $relay['rate'] . ' a minute and up to ' . ($relay['cap'] ?: 'no cap') . ' a day of what waits; today '
             . $DB->count_records_select(mailer::TABLE, "way = 'relay' AND timesent >= :day", ['day' => usergetmidnight($now)])
-            . ', what comes back to ' . settings::relay_bounce('') . " (a tool with its own address, to it)\n";
+            . ', what comes back to ' . settings::relay_bounce('') . " (a tool with its own address, to it)"
+            . (settings::copy_to() !== '' ? '; a copy apart of what goes from the organization to ' . settings::copy_to() : '')
+            . "\n";
     } else {
         echo 'Home: ' . implode(', ', settings::home_domains()) . ", by the mail of the site\n";
         echo 'Out of home: ' . (settings::mailjet_chosen() ? 'Mailjet' : 'the mail of the site')

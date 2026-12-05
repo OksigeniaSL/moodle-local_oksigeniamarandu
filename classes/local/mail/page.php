@@ -552,7 +552,7 @@ class page {
      * @param int $number
      * @return string
      */
-    private static function number(int $number): string {
+    public static function number(int $number): string {
         return number_format($number, 0, get_string('decsep', 'langconfig'), get_string('thousandssep', 'langconfig'));
     }
 }

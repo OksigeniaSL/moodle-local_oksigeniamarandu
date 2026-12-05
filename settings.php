@@ -181,6 +181,12 @@ if ($hassiteconfig) {
     ));
 
     $ADMIN->add('local_oksigeniamarandu', new admin_externalpage(
+        'local_oksigeniamarandu_sent',
+        new lang_string('sent:title', 'local_oksigeniamarandu'),
+        new moodle_url('/local/oksigeniamarandu/sent.php')
+    ));
+
+    $ADMIN->add('local_oksigeniamarandu', new admin_externalpage(
         'local_oksigeniamarandu_knowledge',
         new lang_string('knowledge:title', 'local_oksigeniamarandu'),
         new moodle_url('/local/oksigeniamarandu/knowledge.php')

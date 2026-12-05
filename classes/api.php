@@ -963,6 +963,46 @@ class api {
     }
 
     /**
+     * Notes a mail a tool sent by itself (its own mailer, not api::mail()), so that «Mail sent» shows it with the rest,
+     * as it went. Call it once the way took the mail, or refused it.
+     *
+     * @param string $component The tool.
+     * @param string $email Whom it went to.
+     * @param string $subject
+     * @param string $html
+     * @param string $text
+     * @param array $options time (when it went; now if not given), status (sent, or failed), error (why it failed), ref,
+     *     userid, from, fromname, replyto, bcc (a hidden copy, shown as such), messageid (without <>, to say later what
+     *     became of it) and files (name, mime and data; with cid, a picture the HTML shows inside as cid:...).
+     * @return int Its id; 0 for an address that is not one.
+     */
+    public static function mail_log(
+        string $component,
+        string $email,
+        string $subject,
+        string $html,
+        string $text = '',
+        array $options = []
+    ): int {
+        return local\mail\sent::log($component, $email, $subject, $html, $text, $options);
+    }
+
+    /**
+     * What became of a mail noted with mail_log(): bounced (it came back, the address does not receive), returned (it came
+     * back, but the address receives, as a mailbox full), refused (for who sent it: DMARC, policy) or failed (it did not
+     * go).
+     *
+     * @param string $component The tool: only its own mails.
+     * @param int|string $which The id mail_log() gave, or the Message-ID it was given.
+     * @param string $status
+     * @param string $reason What the other side said.
+     * @return bool Whether the mail was found.
+     */
+    public static function mail_log_status(string $component, $which, string $status, string $reason = ''): bool {
+        return local\mail\sent::log_status($component, $which, $status, $reason);
+    }
+
+    /**
      * A mail in the common look of the tools (the template of the organization: its name, its colour and its logo), from
      * its pieces. Give the result to api::mail(), or use api::mail_letter() to build and send at once.
      *

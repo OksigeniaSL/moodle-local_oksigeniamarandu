@@ -182,7 +182,7 @@ function local_oksigeniamarandu_marandu_joined(int $itemid, string $channel, int
 function local_oksigeniamarandu_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
     global $USER;
     $areas = [\local_oksigeniamarandu\local\cards::AREA, \local_oksigeniamarandu\local\classwork::AREA,
-        \local_oksigeniamarandu\local\proposals::AREA];
+        \local_oksigeniamarandu\local\proposals::AREA, \local_oksigeniamarandu\local\mail\sent::AREA];
     if ($context->contextlevel != CONTEXT_SYSTEM || !in_array($filearea, $areas, true) || count($args) < 2) {
         return false;
     }
@@ -192,6 +192,12 @@ function local_oksigeniamarandu_pluginfile($course, $cm, $context, $filearea, $a
         if (!\local_oksigeniamarandu\local\proposals::can_read_id((int)$USER->id, (int)$args[0])) {
             return false;
         }
+        $options['cacheability'] = 'private';
+    }
+    if ($filearea === \local_oksigeniamarandu\local\mail\sent::AREA) {
+        // An attachment of a mail sent: only for whoever runs the site, as the page that lists them.
+        require_login();
+        require_capability('moodle/site:config', $context);
         $options['cacheability'] = 'private';
     }
     $itemid = (int)array_shift($args);

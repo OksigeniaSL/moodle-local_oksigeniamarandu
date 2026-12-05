@@ -695,11 +695,12 @@
         <FIELD NAME="waiting" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Why it waits: quota, paused or retry"/>
         <FIELD NAME="error" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="mjid" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="The id Mailjet gave it"/>
-        <FIELD NAME="payload" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The mail while it waits; empty once it went"/>
+        <FIELD NAME="payload" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The mail while it waits; once it went, its copy as it went, for a while"/>
         <FIELD NAME="attempts" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timequeued" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timeretry" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="timesent" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="messageid" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Its Message-ID, without the brackets, once it went"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -709,6 +710,8 @@
         <INDEX NAME="status-timeretry" UNIQUE="false" FIELDS="status, timeretry"/>
         <INDEX NAME="way-timesent" UNIQUE="false" FIELDS="way, timesent"/>
         <INDEX NAME="email" UNIQUE="false" FIELDS="email"/>
+        <INDEX NAME="messageid" UNIQUE="false" FIELDS="messageid"/>
+        <INDEX NAME="timequeued" UNIQUE="false" FIELDS="timequeued"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="local_oksigeniamarandu_mailbad" COMMENT="The addresses that do not receive: a mail came back for good, was blocked, or was marked as spam">

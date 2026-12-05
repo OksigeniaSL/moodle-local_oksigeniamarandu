@@ -215,6 +215,33 @@ class settings {
     }
 
     /**
+     * Who receives a copy apart of every mail that goes from the address of the organization (not from that of a tool,
+     * nor a test): a copy of those is kept in no mailbox, and a person may want to see them. The copy is a mail of its
+     * own, «Copy to <address>: <subject>», without the links of its reader nor the way to leave (mailer::copy_of()).
+     *
+     * @return string Empty for nobody.
+     */
+    public static function copy_to(): string {
+        $email = \core_text::strtolower(trim((string)get_config(self::C, 'mailcopyto')));
+        return validate_email($email) ? $email : '';
+    }
+
+    /**
+     * Sets who receives the copy apart (copy_to()).
+     *
+     * @param string $email Empty for nobody.
+     * @return bool Whether it was an address, or nobody.
+     */
+    public static function set_copy_to(string $email): bool {
+        $email = \core_text::strtolower(trim($email));
+        if ($email !== '' && !validate_email($email)) {
+            return false;
+        }
+        set_config('mailcopyto', $email, self::C);
+        return true;
+    }
+
+    /**
      * The keys of Mailjet, if the site has them.
      *
      * @return string[]|null [key, secret]

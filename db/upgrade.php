@@ -861,6 +861,23 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123124, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123200) {
+        // For «Mail sent»: the Message-ID of each mail, to find it again (a tool that sends by itself says what came back
+        // by it), and the list by its time.
+        $table = new xmldb_table('local_oksigeniamarandu_mail');
+        $field = new xmldb_field('messageid', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'timesent');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        foreach (['messageid', 'timequeued'] as $name) {
+            $index = new xmldb_index($name, XMLDB_INDEX_NOTUNIQUE, [$name]);
+            if (!$dbman->index_exists($table, $index)) {
+                $dbman->add_index($table, $index);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026123200, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

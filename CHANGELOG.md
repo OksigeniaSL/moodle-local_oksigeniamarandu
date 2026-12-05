@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.90.0 (2026-12-05)
+
+- «Mail sent» (`sent.php`), only for whoever runs the site: every mail of the tools in one place, with its day, tool,
+  address, subject and what became of it (waiting, sent, delivered after a day without coming back, came back with what
+  the other server said, or did not go). Found by a person, a family (by the name of an adult or of a child), an
+  address or words of the subject, by tool, by what became of it and by days. Each one opens as it went: drawn in a
+  frame where nothing runs, its text, its attachments.
+- Each mail keeps its copy as it went, compressed, 90 days, with each picture and attachment kept once however many mails
+  carry it; its line stays always. The daily task forgets the old copies. The Message-ID of each mail is kept.
+- A tool that sends by itself notes its mails: `api::mail_log()` (with its pictures inside, `cid`, and its attachments)
+  and `api::mail_log_status()` (by its id or its Message-ID: bounced, returned, refused or failed). A program outside
+  the platform, by the line: `cli/mail.php --log=-`, one JSON object a line.
+- A copy apart of every mail from the address of the organization (`cli/mail.php --copy-to=EMAIL`): a mail of its own,
+  «Copy to <address>: <subject>», by the same way, its links without their address and without the way to leave, with
+  a Message-ID that finds nothing; never of a mail from the address of a tool, nor of a test.
+
 ## 0.89.3 (2026-12-05)
 
 - The name a person goes by, as Oksigenia Family says it; without it, the alternate name of an account only for a

@@ -125,7 +125,10 @@ class panel {
                 $links[] = $link('notices.php', get_string('panel:notices', $component), 'elige');
                 $links[] = $link('mail.php', get_string('mail:title', $component), 'correo');
             } else if ($current === 'mail') {
+                $links[] = $link('sent.php', get_string('sent:title', $component), 'correo');
                 $links[] = $link('limits.php', get_string('limits:title', $component), 'silencio');
+            } else if ($current === 'sent') {
+                $links[] = $link('mail.php', get_string('mail:title', $component), 'correo');
             } else if ($current === 'channel') {
                 $links[] = $link('telegram.php', 'Telegram', 'telegram', 'tg');
             }

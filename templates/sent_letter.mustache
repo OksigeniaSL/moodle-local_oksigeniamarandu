@@ -1,0 +1,120 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oksigeniamarandu/sent_letter
+
+    One mail of «Mail sent» as it went: what became of it and why, to whom and from whom, when and by where, its
+    attachments, and the mail itself as its reader saw it (in a frame where nothing runs) or its text.
+
+    @package    local_oksigeniamarandu
+    @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Context variables required for this template:
+    * back, subject, state, statelabel, why, said, facts (label, value, small), hascopy, nocopy, html, hashtml, text,
+      hastext, both, files (name, size, url), hasfiles.
+
+    Example context (json):
+    {
+        "back": "#", "subject": "The dining room in January", "state": "bounced", "statelabel": "Came back",
+        "why": "The address does not exist or does not receive.", "said": "5.1.1 550 No such user",
+        "facts": [{"label": "To", "value": "Ana Pérez <ana@example.com>", "small": false},
+            {"label": "From", "value": "Kitchen <kitchen@example.org>", "small": false},
+            {"label": "Message-ID", "value": "mrd-12.abc.123456@example.org", "small": true}],
+        "hascopy": true, "nocopy": "", "html": "<p>Hello</p>", "hashtml": true, "text": "Hello", "hastext": true,
+        "both": true, "files": [{"name": "menu.pdf", "size": "120 KB", "url": "#"}], "hasfiles": true
+    }
+}}
+<div class="local-oksigeniamarandu-wizard local-oksigeniamarandu-sent">
+<section data-sent-letter>
+<p class="mrd-volver"><a href="{{back}}">{{#str}} sent:back, local_oksigeniamarandu {{/str}}</a></p>
+
+<section class="mrd-part mrd-carta mrd-es-{{state}}" aria-labelledby="mrd-carta-t">
+    <div class="mrd-cab"><h2 id="mrd-carta-t">{{subject}}</h2><span class="mrd-pildora">{{statelabel}}</span></div>
+    {{#why}}<p class="mrd-porque">{{.}}{{#said}}<br><small>{{said}}</small>{{/said}}</p>{{/why}}
+    <dl class="mrd-datos">
+        {{#facts}}<div><dt>{{label}}</dt><dd{{#small}} class="mrd-pequeno"{{/small}}>{{value}}</dd></div>{{/facts}}
+    </dl>
+    {{#hasfiles}}
+    <div class="mrd-adjuntos">
+        <h3>{{#str}} sent:files, local_oksigeniamarandu {{/str}}</h3>
+        <ul>{{#files}}<li>{{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}{{#size}} <small>{{.}}</small>{{/size}}</li>{{/files}}</ul>
+    </div>
+    {{/hasfiles}}
+</section>
+
+{{#hascopy}}
+<section class="mrd-part mrd-copia" aria-label="{{#str}} sent:frame, local_oksigeniamarandu {{/str}}">
+    {{#both}}
+    <div class="mrd-pestanas" role="group">
+        <button type="button" class="mrd-pestana" aria-pressed="true" data-show="html">{{#str}} sent:show:html, local_oksigeniamarandu {{/str}}</button>
+        <button type="button" class="mrd-pestana" aria-pressed="false" data-show="text">{{#str}} sent:show:text, local_oksigeniamarandu {{/str}}</button>
+    </div>
+    {{/both}}
+    {{#hashtml}}<iframe class="mrd-marco" data-part="html" title="{{#str}} sent:frame, local_oksigeniamarandu {{/str}}" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc="{{html}}"></iframe>{{/hashtml}}
+    {{#hastext}}<pre class="mrd-texto" data-part="text"{{#hashtml}} hidden{{/hashtml}}>{{text}}</pre>{{/hastext}}
+</section>
+{{/hascopy}}
+{{^hascopy}}<p class="mrd-explica">{{nocopy}}</p>{{/hascopy}}
+</section>
+</div>
+{{#js}}
+(function() {
+    var root = document.querySelector('.local-oksigeniamarandu-sent [data-sent-letter]');
+    if (!root) {
+        return;
+    }
+    var frame = root.querySelector('iframe.mrd-marco');
+    // The frame as tall as the mail: nothing runs inside it, so the page measures it, from short, or the frame would
+    // never be less tall than it was.
+    var fit = function() {
+        try {
+            var doc = frame.contentDocument;
+            if (doc && doc.documentElement && doc.body) {
+                frame.style.height = '120px';
+                frame.style.height = (Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight) + 8) + 'px';
+            }
+        } catch (e) {
+            // It keeps the height it had.
+        }
+    };
+    if (frame) {
+        // The mail may be in already when this runs: measured now, and again once it and its pictures are in.
+        frame.addEventListener('load', function() {
+            fit();
+            setTimeout(fit, 500);
+        });
+        if (frame.contentDocument && frame.contentDocument.readyState === 'complete') {
+            fit();
+        }
+        setTimeout(fit, 800);
+    }
+    root.querySelectorAll('[data-show]').forEach(function(button) {
+        button.addEventListener('click', function() {
+            root.querySelectorAll('[data-show]').forEach(function(other) {
+                other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+            });
+            root.querySelectorAll('[data-part]').forEach(function(part) {
+                part.hidden = part.dataset.part !== button.dataset.show;
+            });
+            if (button.dataset.show === 'html') {
+                fit();
+            }
+        });
+    });
+})();
+{{/js}}

@@ -86,7 +86,8 @@ class sent {
             'images' => $images,
             'files' => $files,
         ];
-        return json_encode(['copy' => 1, 'z' => base64_encode(gzdeflate(json_encode($copy), 6))]);
+        // Compressed and encrypted with the key of the site: a mail may carry the link and the PIN of a family.
+        return json_encode(['copy' => 2, 'e' => \core\encryption::encrypt(gzdeflate(json_encode($copy), 6))]);
     }
 
     /**
@@ -102,7 +103,13 @@ class sent {
             return null;
         }
         if (!empty($payload['copy'])) {
-            $json = @gzinflate((string)base64_decode((string)($payload['z'] ?? '')));
+            try {
+                $packed = isset($payload['e']) ? \core\encryption::decrypt((string)$payload['e'])
+                    : (string)base64_decode((string)($payload['z'] ?? ''));
+            } catch (\Throwable $e) {
+                return null;
+            }
+            $json = @gzinflate($packed);
             $copy = $json === false ? null : json_decode($json, true);
             return is_array($copy) ? $copy : null;
         }

@@ -44,6 +44,15 @@ class inbox {
     /** How long a mailbox may fail before whoever is told of the limits hears it. */
     public const STOPPED = 30 * MINSECS;
 
+    /** The attachments of the answers, by the id of each. */
+    public const FILES = 'mailin';
+
+    /** The most an answer keeps of its attachments; past it, only their names. */
+    public const FILESMOST = 25 * 1048576;
+
+    /** How long the attachments of an answer are kept: as the copies of the mails sent. */
+    public const FILESKEEP = sent::KEEP;
+
     /** The plugin. */
     private const C = 'local_oksigeniamarandu';
 
@@ -428,7 +437,9 @@ class inbox {
                     if ($returns || ($own && $mail['email'] === \core_text::strtolower($own[0])) || self::noreply($mail['email'])) {
                         continue;
                     }
-                    if (self::keep_one($component, $mail, (int)$state['since'], $now)) {
+                    $fetch = fn(array $attachment) => method_exists($box, 'attachment')
+                        ? $box->attachment($uid, $attachment) : null;
+                    if (self::keep_one($component, $mail, (int)$state['since'], $now, $fetch)) {
                         $count++;
                     }
                 }
@@ -461,9 +472,10 @@ class inbox {
      * @param array $mail As the mailbox gives it.
      * @param int $since
      * @param int $now
+     * @param callable|null $fetch The bytes of each attachment: kept with the answer, for its tool (files()).
      * @return bool Whether it was kept.
      */
-    private static function keep_one(string $component, array $mail, int $since, int $now): bool {
+    private static function keep_one(string $component, array $mail, int $since, int $now, ?callable $fetch = null): bool {
         global $DB;
         $time = (int)$mail['time'] ?: $now;
         $messageid = \core_text::substr((string)$mail['messageid'], 0, 200);
@@ -506,8 +518,81 @@ class inbox {
             'timecreated' => $now,
         ];
         $row->id = $DB->insert_record(self::TABLE, $row);
+        if ($fetch) {
+            self::keep_files((int)$row->id, (array)($mail['attachments'] ?? []), $fetch);
+        }
         self::tell($component, self::mail($row));
         return true;
+    }
+
+    /**
+     * Keeps the attachments of an answer, up to FILESMOST together; one that does not come stays as its name.
+     *
+     * @param int $id The answer.
+     * @param array $attachments As the mailbox gives them.
+     * @param callable $fetch Their bytes, each.
+     */
+    private static function keep_files(int $id, array $attachments, callable $fetch): void {
+        $fs = get_file_storage();
+        $context = \context_system::instance();
+        $total = 0;
+        foreach ($attachments as $i => $attachment) {
+            $size = (int)($attachment['size'] ?? 0);
+            if ($total + $size > self::FILESMOST) {
+                continue;
+            }
+            try {
+                $data = $fetch($attachment);
+            } catch (\Throwable $e) {
+                $data = null;
+            }
+            if (!is_string($data) || $data === '' || $total + strlen($data) > self::FILESMOST) {
+                continue;
+            }
+            $total += strlen($data);
+            $name = clean_param((string)($attachment['name'] ?? ''), PARAM_FILE) ?: 'adjunto';
+            if ($fs->file_exists($context->id, self::C, self::FILES, $id, '/', $name)) {
+                $name = ($i + 1) . '-' . $name;
+            }
+            $fs->create_file_from_string(['contextid' => $context->id, 'component' => self::C, 'filearea' => self::FILES,
+                'itemid' => $id, 'filepath' => '/', 'filename' => $name,
+                'mimetype' => (string)($attachment['mime'] ?? '') ?: null], $data);
+        }
+    }
+
+    /**
+     * The attachments of an answer of a tool, with their bytes: name, mime, size and data, as api::mail() takes files.
+     *
+     * @param string $component Its tool: only its own answers.
+     * @param int $id The answer (its id in answers()).
+     * @return array[] Empty for an answer of another tool, one without attachments, or before they were kept.
+     */
+    public static function files(string $component, int $id): array {
+        global $DB;
+        if (!$DB->record_exists(self::TABLE, ['id' => $id, 'component' => $component])) {
+            return [];
+        }
+        $out = [];
+        $files = get_file_storage()->get_area_files(\context_system::instance()->id, self::C, self::FILES, $id, 'id', false);
+        foreach ($files as $file) {
+            $out[] = ['name' => $file->get_filename(), 'mime' => $file->get_mimetype(), 'size' => (int)$file->get_filesize(),
+                'data' => $file->get_content()];
+        }
+        return $out;
+    }
+
+    /**
+     * Forgets the attachments of the answers older than FILESKEEP; the answers stay.
+     *
+     * @param int $now
+     */
+    public static function forget_files(int $now): void {
+        $fs = get_file_storage();
+        foreach ($fs->get_area_files(\context_system::instance()->id, self::C, self::FILES, false, 'id', false) as $file) {
+            if ($file->get_timecreated() < $now - self::FILESKEEP) {
+                $file->delete();
+            }
+        }
     }
 
     /**

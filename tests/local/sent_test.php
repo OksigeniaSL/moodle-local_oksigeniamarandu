@@ -83,6 +83,8 @@ final class sent_test extends \advanced_testcase {
         $letter = sent_page::letter($row, time(), $filter, new \moodle_url('/local/oksigeniamarandu/sent.php'));
         $this->assertStringContainsString('src="data:image/png;base64,', $letter['html']);
         $this->assertStringStartsWith('<base target="_blank">', $letter['html']);
+        // Kept encrypted.
+        $this->assertStringNotContainsString('El comedor', (string)$row->payload);
         $this->assertSame('menu.pdf', $letter['files'][0]['name']);
         $this->assertStringContainsString('/mailsent/', $letter['files'][0]['url']);
         $this->assertSame('sent', $letter['state']);
@@ -136,6 +138,15 @@ final class sent_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records(mailer::TABLE));
         $row = $DB->get_record(mailer::TABLE, ['email' => 'ana@example.com']);
         $this->assertSame('direccion@example.org', sent::read($row)['copyto']);
+        // On the page, the links of its reader are text.
+        $page = sent_page::letter(
+            $row,
+            time(),
+            ['q' => '', 'tool' => '', 'state' => '', 'from' => 0, 'to' => 0, 'page' => 0],
+            new \moodle_url('/local/oksigeniamarandu/sent.php')
+        );
+        $this->assertStringNotContainsString('k=123', $page['html']);
+        $this->assertStringContainsString('Ver su comida', $page['html']);
 
         // Nor from the address of a tool, nor a test.
         settings::set_sender('mod_forum', 'comedor@example.net', 'Comedor');

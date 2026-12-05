@@ -293,11 +293,11 @@ final class panel_test extends \advanced_testcase {
             return [$item->name, $item->count, $item->icon];
         }, panel::bynotice(self::WEDNESDAY)->on));
         // Other plugins of the site may declare notices of their own, switched off here; of Marandu, the conversations of
-        // the team, which each site switches on for Telegram, the post for the channel of WhatsApp, the proposals and the
-        // notices from outside the platform.
+        // the team, which each site switches on for Telegram, the post for the channel of WhatsApp, the proposals, the mail
+        // that does not go and the notices from outside the platform.
         $mine = ['local_oksigeniamarandu/board', 'local_oksigeniamarandu/bulk', 'local_oksigeniamarandu/channel_whatsapp',
-            'local_oksigeniamarandu/chat', 'local_oksigeniamarandu/join', 'local_oksigeniamarandu/outside',
-            'local_oksigeniamarandu/proposal', 'local_oksigeniamarandu/team'];
+            'local_oksigeniamarandu/chat', 'local_oksigeniamarandu/join', 'local_oksigeniamarandu/mailstop',
+            'local_oksigeniamarandu/outside', 'local_oksigeniamarandu/proposal', 'local_oksigeniamarandu/team'];
         $this->assertSame($mine, array_values(array_map(function ($item) {
             return $item->key;
         }, array_filter(panel::bynotice(self::WEDNESDAY)->off, function ($item) {
@@ -315,8 +315,8 @@ final class panel_test extends \advanced_testcase {
         // Switched off for every channel and not sent this month: apart.
         set_config('enablednotices', '', 'local_oksigeniamarandu');
         $expected = ['local_oksigeniamarandu/board', 'local_oksigeniamarandu/bulk', 'local_oksigeniamarandu/channel_whatsapp',
-            'local_oksigeniamarandu/chat', 'local_oksigeniamarandu/join', 'local_oksigeniamarandu/notification',
-            'local_oksigeniamarandu/outside', 'local_oksigeniamarandu/proposal',
+            'local_oksigeniamarandu/chat', 'local_oksigeniamarandu/join', 'local_oksigeniamarandu/mailstop',
+            'local_oksigeniamarandu/notification', 'local_oksigeniamarandu/outside', 'local_oksigeniamarandu/proposal',
             'local_oksigeniamarandu/team'];
         $this->assertSame($expected, array_values(array_filter(
             array_column(panel::bynotice(self::WEDNESDAY + 40 * DAYSECS)->off, 'key'),

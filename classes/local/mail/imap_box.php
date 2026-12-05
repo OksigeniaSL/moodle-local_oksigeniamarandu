@@ -168,7 +168,8 @@ class imap_box {
      * and, when it is a report of delivery of a mail that came back, the report and the headers of that mail.
      *
      * @param int $uid
-     * @return array|null uid, messageid, email, name, subject, time, text, html, files, auto, report and returned.
+     * @return array|null uid, messageid, email, name, subject, time, text, html, files (their names), attachments (name,
+     *     mime, size, section and encoding: where to fetch each with attachment()), auto, report and returned.
      */
     public function message(int $uid): ?array {
         $headers = $this->client->fetchHeaders($this->folder, $uid, true, true, ['MESSAGE-ID', 'AUTO-SUBMITTED',
@@ -180,7 +181,7 @@ class imap_box {
         // The words of the headers decoded here: the helpers of the client need the rest of its framework, which Moodle
         // does not carry.
         [$name, $email] = self::address((string)$header->from);
-        $parts = ['text' => '', 'html' => '', 'files' => [], 'report' => '', 'returned' => ''];
+        $parts = ['text' => '', 'html' => '', 'files' => [], 'attachments' => [], 'report' => '', 'returned' => ''];
         if (is_array($header->bodystructure ?? null)) {
             $this->walk($uid, $header->bodystructure, '', $parts);
         }
@@ -199,6 +200,7 @@ class imap_box {
             'text' => $parts['text'],
             'html' => $parts['html'],
             'files' => $parts['files'],
+            'attachments' => $parts['attachments'],
             'auto' => (bool)$auto || $parts['report'] !== '',
             'report' => $parts['report'],
             'returned' => $parts['returned'],
@@ -270,13 +272,41 @@ class imap_box {
         $name = $dparams['filename'] ?? ($params['name'] ?? '');
         $attached = is_array($disposition) && \core_text::strtolower((string)($disposition[0] ?? '')) === 'attachment';
         if ($name !== '' || $attached) {
-            $parts['files'][] = trim(self::words((string)$name)) ?: $type . '/' . $subtype;
+            $label = trim(self::words((string)$name)) ?: $type . '/' . $subtype;
+            $parts['files'][] = $label;
+            $parts['attachments'][] = ['name' => $label, 'mime' => $type . '/' . $subtype, 'size' => (int)($part[6] ?? 0),
+                'section' => $section, 'encoding' => \core_text::strtolower((string)($part[5] ?? ''))];
             return;
         }
         if ($type !== 'text' || !in_array($subtype, ['plain', 'html'], true) || $parts[$subtype === 'plain' ? 'text' : 'html']) {
             return;
         }
         $parts[$subtype === 'plain' ? 'text' : 'html'] = clean_param($this->part($uid, $section, $part, $params), PARAM_RAW);
+    }
+
+    /**
+     * The bytes of an attachment of a mail, as message() found it; with PEEK, so that nothing is marked as read.
+     *
+     * @param int $uid
+     * @param array $attachment With its section and encoding.
+     * @return string|null
+     */
+    public function attachment(int $uid, array $attachment): ?string {
+        $section = (string)($attachment['section'] ?? '');
+        if (!preg_match('/^[0-9]+(\.[0-9]+)*$/', $section)) {
+            return null;
+        }
+        $fetched = $this->client->fetch($this->folder, $uid, true, ['BODY.PEEK[' . $section . ']']);
+        $one = is_array($fetched) ? reset($fetched) : null;
+        $body = $one ? ($one->bodypart[$section] ?? null) : null;
+        if (!is_string($body)) {
+            return null;
+        }
+        $encoding = (string)($attachment['encoding'] ?? '');
+        if ($encoding === 'base64') {
+            return (string)base64_decode($body);
+        }
+        return $encoding === 'quoted-printable' ? quoted_printable_decode($body) : $body;
     }
 
     /**

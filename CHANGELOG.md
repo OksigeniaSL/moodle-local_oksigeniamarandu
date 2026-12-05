@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.91.0 (2026-12-05)
+
+- When the mail of the tools does not go, whoever receives the warnings of the limits (else the administrators) hears
+  it by the mail of the site, which does not need the relay, and by Telegram if they joined it (the notice
+  `mailstop`), once each time: when the oldest mail that fails has waited half an hour, when mails are given up (with how
+  many) and when nothing waits failing and the mail goes again (`mail\relaywatch`). One of a send to many is given up
+  after three days, not one.
+- The attachments of an answer to a tool are kept with it (by BODY.PEEK, up to 25 MB an answer, 90 days):
+  `api::mail_answer_files($component, $id)` gives them with their bytes, ready to pass on; `mail_answers()` keeps only
+  their names.
+- Every mail that does not arrive for good is told to its tool (`marandu_mail_event`, failed): also what came back
+  refused for who sent it (DMARC, policy: `refused: …`, the address not noted) and what the line could not read.
+- «Mail sent» keeps its copies encrypted with the key of the site, and shows the links of a mail as text: they are its
+  reader's.
+- A warning to whoever runs the site never has a copy apart.
+
 ## 0.90.1 (2026-12-05)
 
 - The mails of a machine that nobody may answer (no-reply, do-not-reply and the like, the daemon of the mail, the

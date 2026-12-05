@@ -55,6 +55,12 @@ class mailer {
     /** When a mail that failed for a while gives up. */
     public const GIVEUP = DAYSECS;
 
+    /** When one of a send to many that failed for a while gives up: a server down for a weekend should not lose it. */
+    public const GIVEUPBULK = 3 * DAYSECS;
+
+    /** @var int Mails given up in this pass of the line, for whoever watches the relay. */
+    private static int $gaveup = 0;
+
     /** The files of the pictures of what waits. */
     public const FILEAREA = 'mailimage';
 
@@ -167,13 +173,31 @@ class mailer {
      * @param string $text Paragraphs; a line that ends in an address of the site becomes its button.
      * @param string $action What the button says, naming what it does.
      * @param int|null $now
-     * @return string As send() says.
+     * @param bool $bysite By the mail of the site, whatever the way is: to say that the way does not work.
+     * @return string As send() says; site or failed, by the mail of the site.
      */
-    public static function warn(string $email, string $subject, string $text, string $action = '', ?int $now = null): string {
+    public static function warn(
+        string $email,
+        string $subject,
+        string $text,
+        string $action = '',
+        ?int $now = null,
+        bool $bysite = false
+    ): string {
         $reason = get_string('mail:letter:reason:limits', self::C);
         $built = compose::build(compose::from_text($subject, $text, $reason, '', $action));
-        return self::send(['email' => $email, 'subject' => $subject, 'html' => $built['html'], 'text' => $built['text'],
-            'images' => $built['images'], 'component' => self::C], $now);
+        // Never with a copy apart: it is for whoever runs the site.
+        $letter = ['email' => $email, 'subject' => $subject, 'html' => $built['html'], 'text' => $built['text'],
+            'images' => $built['images'], 'component' => self::C, 'nocopy' => true];
+        if (!$bysite) {
+            return self::send($letter, $now);
+        }
+        $now = $now ?? time();
+        $letter = ['nocopy' => true] + self::normal($letter);
+        if (!validate_email($letter['email'])) {
+            return 'invalid';
+        }
+        return self::by_site($letter, self::record($letter, $now), $now) ? 'site' : 'failed';
     }
 
     /**
@@ -316,6 +340,7 @@ class mailer {
         global $DB;
         $now = $now ?? time();
         $counts = ['site' => 0, 'mailjet' => 0, 'relay' => 0, 'waiting' => 0, 'failed' => 0];
+        self::$gaveup = 0;
         // By the relay, only as many as its pace lets go this minute; the rest, in the next ones.
         $budget = settings::relay_chosen() ? self::relay_budget($now) : null;
         if ($budget === 0) {
@@ -336,6 +361,7 @@ class mailer {
             $letter = self::unpack($row);
             if ($letter === null) {
                 self::finish((int)$row->id, $now, 'failed', null, 'unreadable');
+                self::tell((string)$row->component, (string)$row->email, 'failed', 'unreadable', (string)$row->ref, $now);
                 $counts['failed']++;
                 continue;
             }
@@ -384,6 +410,8 @@ class mailer {
         if (!$DB->record_exists(self::TABLE, ['status' => 'queued'])) {
             self::forget_images($now);
         }
+        // Whoever runs the site hears when the mail does not go, when it is given up and when it goes again.
+        relaywatch::pass($now, $counts['relay'] + $counts['site'] + $counts['mailjet'], self::$gaveup);
         return $counts;
     }
 
@@ -957,7 +985,7 @@ class mailer {
      */
     private static function copy_to(array $letter): string {
         $to = settings::copy_to();
-        if ($to === '' || !empty($letter['test']) || !empty($letter['copyof'])) {
+        if ($to === '' || !empty($letter['test']) || !empty($letter['copyof']) || !empty($letter['nocopy'])) {
             return '';
         }
         if (settings::sender((string)$letter['component']) !== null || $to === \core_text::strtolower((string)$letter['email'])) {
@@ -1135,9 +1163,10 @@ class mailer {
     private static function again(\stdClass $row, array $letter, int $now, string $kind, string $error): bool {
         global $DB;
         $attempts = (int)$row->attempts + 1;
-        if ($now - (int)$row->timequeued >= self::GIVEUP) {
+        if ($now - (int)$row->timequeued >= (!empty($row->bulk) ? self::GIVEUPBULK : self::GIVEUP)) {
             self::finish((int)$row->id, $now, 'failed', null, $error, null, $letter);
             self::tell($letter['component'], $letter['email'], 'failed', $error, $letter['ref'], $now);
+            self::$gaveup++;
             return false;
         }
         $wait = $kind === 'pause' ? self::PAUSE : self::RETRIES[min($attempts, count(self::RETRIES)) - 1];

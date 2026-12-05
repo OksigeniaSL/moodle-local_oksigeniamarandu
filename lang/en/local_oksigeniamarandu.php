@@ -1392,6 +1392,7 @@ $string['mail:action:channel'] = 'Check the connection';
 $string['mail:action:mailbox'] = 'See the address of each tool';
 $string['mail:action:mailjet'] = 'Check Mailjet';
 $string['mail:action:month'] = 'See the quota of the month';
+$string['mail:action:sent'] = 'Open the mail sent';
 $string['mail:bad'] = 'Addresses that do not receive';
 $string['mail:bad:blocked'] = 'Its server does not take our mails';
 $string['mail:bad:blocked:long'] = 'Its mail server did not take it';
@@ -1519,6 +1520,20 @@ $string['mail:quota:near:body'] = '{$a->used} mails went by Mailjet this month, 
 {$a->url}';
 $string['mail:quota:near:subject'] = '{$a->site}: the mail of the month reaches {$a->share} % of the quota';
 $string['mail:recent'] = 'The latest';
+$string['mail:relay:back:body'] = 'Since {$a->now}, the mail server takes the mails again; they did not go since {$a->since}. What went: {$a->url}';
+$string['mail:relay:back:subject'] = 'The mail of {$a->site} goes again';
+$string['mail:relay:backlost:body'] = 'Since {$a->now}, the mail server takes the mails again; they did not go since {$a->since}. {$a->gaveup} mails were given up meanwhile, and each tool knows it.
+
+What did not go: {$a->url}';
+$string['mail:relay:backlost:subject'] = 'The mail of {$a->site} goes again';
+$string['mail:relay:gaveup:body'] = 'The mail still does not go since {$a->since}. {$a->gaveup} mails have been given up after a day of trying (three days, the sends to many), and each tool knows it. {$a->count} still wait. The last the server said: {$a->error}
+
+What did not go: {$a->url}';
+$string['mail:relay:gaveup:subject'] = 'Mails of {$a->site} that did not go';
+$string['mail:relay:stuck:body'] = 'Since {$a->since}, the mail server does not take what the tools send: {$a->count} mails wait and are tried again on their own. The last it said: {$a->error}
+
+If they do not go in a day (three days, the sends to many), they will be given up and you will hear it again. What waits: {$a->url}';
+$string['mail:relay:stuck:subject'] = 'The mail of {$a->site} does not go';
 $string['mail:route'] = 'Where each mail goes out';
 $string['mail:route:home'] = 'To the addresses of home';
 $string['mail:route:out'] = 'To the rest';
@@ -1603,6 +1618,10 @@ $string['marandu:join_option_no'] = 'No';
 $string['marandu:join_option_yes'] = 'Yes';
 $string['marandu:join_template'] = 'Confirmation of your request: you asked to receive notices from {{1}} by WhatsApp. Is that right?';
 $string['marandu:label'] = 'Marandu';
+$string['marandu:mailstop'] = 'Mail that does not go';
+$string['marandu:mailstop_button'] = 'Open the mail sent';
+$string['marandu:mailstop_desc'] = 'For whoever receives the warnings of the limits: when the mail of the tools does not go, when mails are given up and when it goes again. Only by Telegram';
+$string['marandu:mailstop_template'] = '{{1}}';
 $string['marandu:notification'] = 'General notice';
 $string['marandu:notification_button'] = 'Read it';
 $string['marandu:notification_desc'] = 'When a plugin without notices of its own, or Moodle, has something to tell';

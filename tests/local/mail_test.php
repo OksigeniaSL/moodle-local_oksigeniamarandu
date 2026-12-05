@@ -280,7 +280,9 @@ final class mail_test extends \advanced_testcase {
         $this->assertSame(1, mailer::process($start)['waiting']);
         $row = $DB->get_record(mailer::TABLE, ['id' => $id]);
         $this->assertSame(['retry', 1, $start + MINSECS], [$row->waiting, (int)$row->attempts, (int)$row->timeretry]);
-        $this->assertSame(1, mailer::process($start + mailer::GIVEUP)['failed']);
+        // One of a send to many waits three days, not one.
+        $this->assertSame(1, mailer::process($start + mailer::GIVEUP)['waiting']);
+        $this->assertSame(1, mailer::process($start + mailer::GIVEUPBULK)['failed']);
         $this->assertSame('failed', $DB->get_field(mailer::TABLE, 'status', ['id' => $id]));
         $this->assertSame([['d@example.com', 'failed', 'http 500 Down', 'menu']], array_map(
             fn($one) => array_slice($one, 0, 4),

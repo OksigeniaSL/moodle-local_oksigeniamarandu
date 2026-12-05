@@ -45,5 +45,6 @@ class forget_uninstalled extends \core\task\scheduled_task {
             mtrace("Links of uninstalled plugins forgotten: $forgotten");
         }
         \local_oksigeniamarandu\local\mail\sent::forget(time());
+        \local_oksigeniamarandu\local\mail\inbox::forget_files(time());
     }
 }

@@ -151,6 +151,17 @@ final class inbox_test extends \advanced_testcase {
                 }
 
                 /**
+                 * The bytes of an attachment.
+                 *
+                 * @param int $uid
+                 * @param array $attachment
+                 * @return string|null
+                 */
+                public function attachment(int $uid, array $attachment): ?string {
+                    return $attachment['data'] ?? null;
+                }
+
+                /**
                  * Closes.
                  */
                 public function close(): void {
@@ -515,6 +526,39 @@ final class inbox_test extends \advanced_testcase {
         // Read again: where each folder stopped, nothing twice.
         inbox::read(self::NOW + 300);
         $this->assertCount(1, listening_plugin::$mail);
+    }
+
+    /**
+     * The attachments of an answer are kept with it, up to the most of an answer, for its tool only, and forgotten when
+     * the copies of the mails sent are; the answer keeps their names.
+     */
+    public function test_attachments(): void {
+        $pdf = '%PDF-1.4 justificante';
+        $this->messages = [
+            5 => $this->mail(5, 'eva@example.com', 'Les mando el justificante.', self::NOW - 400, [
+                'files' => ['justificante.pdf', 'enorme.zip'],
+                'attachments' => [
+                    ['name' => 'justificante.pdf', 'mime' => 'application/pdf', 'size' => strlen($pdf), 'data' => $pdf],
+                    ['name' => 'enorme.zip', 'mime' => 'application/zip', 'size' => inbox::FILESMOST + 1, 'data' => 'x'],
+                ]]),
+        ];
+        $this->assertSame('', inbox::set(self::C, 'imap.example.org:993', 'cocina@example.org', 'abcd', self::NOW, self::NOW));
+        $answer = listening_plugin::$mailin[0];
+        $this->assertSame(['justificante.pdf', 'enorme.zip'], $answer['files']);
+        $files = api::mail_answer_files(self::C, $answer['id']);
+        $this->assertCount(1, $files);
+        $this->assertSame(
+            ['justificante.pdf', 'application/pdf', strlen($pdf), $pdf],
+            [$files[0]['name'], $files[0]['mime'], $files[0]['size'], $files[0]['data']]
+        );
+        $this->assertSame([], api::mail_answer_files('local_oksigeniameals', $answer['id']));
+        // Ready to pass on.
+        $sink = $this->redirectEmails();
+        $this->assertNotSame('invalid', api::mail('secretaria@example.org', 'Justificante', '<p>Va adjunto.</p>', '', [], [
+            'component' => self::C, 'files' => $files]));
+        $sink->close();
+        inbox::forget_files(time() + inbox::FILESKEEP + DAYSECS);
+        $this->assertSame([], api::mail_answer_files(self::C, $answer['id']));
     }
 
     /**

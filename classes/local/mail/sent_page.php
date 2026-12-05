@@ -282,7 +282,7 @@ class sent_page {
     }
 
     /**
-     * The HTML of a copy as its reader saw it: its pictures inside, and its links opening apart.
+     * The HTML of a copy as its reader saw it: its pictures inside, and its links as text.
      *
      * @param array $copy
      * @return string
@@ -297,6 +297,8 @@ class sent_page {
             $data = 'data:' . ($image['mime'] ?: $file->get_mimetype()) . ';base64,' . base64_encode($file->get_content());
             $html = str_replace('cid:' . $image['cid'], $data, $html);
         }
+        // Its links without their address: they are its reader's (a family's link and PIN), not to be opened from here.
+        $html = (string)preg_replace('~(<a\b[^>]*?)\s+href\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)~i', '$1', $html);
         $base = '<base target="_blank">';
         if (preg_match('/<head[^>]*>/i', $html, $match, PREG_OFFSET_CAPTURE)) {
             $at = $match[0][1] + strlen($match[0][0]);

@@ -963,6 +963,18 @@ class api {
     }
 
     /**
+     * The attachments of an answer to a tool, with their bytes, ready to pass on (as the files of api::mail()): kept from
+     * its mailbox, up to 25 MB an answer, for 90 days. The answers keep only their names in mail_answers().
+     *
+     * @param string $component The tool: only its own answers.
+     * @param int $id The answer, as mail_answers() and marandu_mail_in give it.
+     * @return array[] Each with name, mime, size and data; empty if it has none, or they are gone.
+     */
+    public static function mail_answer_files(string $component, int $id): array {
+        return local\mail\inbox::files($component, $id);
+    }
+
+    /**
      * Notes a mail a tool sent by itself (its own mailer, not api::mail()), so that «Mail sent» shows it with the rest,
      * as it went. Call it once the way took the mail, or refused it.
      *

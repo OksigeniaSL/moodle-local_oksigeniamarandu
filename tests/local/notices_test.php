@@ -117,10 +117,10 @@ final class notices_test extends \advanced_testcase {
         notices::declare_for_tests(['local_example' => ['menu_changed' => ['examples' => ['Ana']]]]);
         $this->assertSame([], notices::enabled('whatsapp'));
         $this->assertFalse(notices::chosen('whatsapp'));
-        // Only Marandu's own notices that follow that of the conversations (the messages of the team and the proposals of
-        // improvement) are written down.
+        // Only Marandu's own notices that follow that of the conversations (the mail that does not go, the messages of the
+        // team and the proposals of improvement) are written down.
         $this->assertSame(
-            'local_oksigeniamarandu/proposal,local_oksigeniamarandu/team',
+            'local_oksigeniamarandu/mailstop,local_oksigeniamarandu/proposal,local_oksigeniamarandu/team',
             get_config('local_oksigeniamarandu', 'followednotices')
         );
 

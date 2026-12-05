@@ -1392,6 +1392,7 @@ $string['mail:action:channel'] = 'Revisar la conexión';
 $string['mail:action:mailbox'] = 'Ver la dirección de cada herramienta';
 $string['mail:action:mailjet'] = 'Revisar Mailjet';
 $string['mail:action:month'] = 'Ver el cupo del mes';
+$string['mail:action:sent'] = 'Ver el correo enviado';
 $string['mail:bad'] = 'Direcciones que no reciben';
 $string['mail:bad:blocked'] = 'Su servidor no acepta nuestros correos';
 $string['mail:bad:blocked:long'] = 'Su servidor de correo no lo aceptó';
@@ -1519,6 +1520,20 @@ $string['mail:quota:near:body'] = 'Este mes han salido {$a->used} correos por Ma
 {$a->url}';
 $string['mail:quota:near:subject'] = '{$a->site}: el correo del mes llega al {$a->share} % del cupo';
 $string['mail:recent'] = 'Lo último';
+$string['mail:relay:back:body'] = 'Desde el {$a->now}, el servidor de correo vuelve a aceptar las cartas; no salían desde el {$a->since}. Lo que ha salido: {$a->url}';
+$string['mail:relay:back:subject'] = 'El correo de {$a->site} vuelve a salir';
+$string['mail:relay:backlost:body'] = 'Desde el {$a->now}, el servidor de correo vuelve a aceptar las cartas; no salían desde el {$a->since}. Mientras tanto se dieron por perdidas {$a->gaveup} cartas, y cada herramienta lo sabe.
+
+Lo que no salió: {$a->url}';
+$string['mail:relay:backlost:subject'] = 'El correo de {$a->site} vuelve a salir';
+$string['mail:relay:gaveup:body'] = 'El correo sigue sin salir desde el {$a->since}. Ya se han dado por perdidas {$a->gaveup} cartas después de un día reintentándolas (tres días los envíos a muchos), y cada herramienta lo sabe. Siguen esperando {$a->count}. Lo último que dijo el servidor: {$a->error}
+
+Lo que no salió: {$a->url}';
+$string['mail:relay:gaveup:subject'] = 'Cartas de {$a->site} que no han salido';
+$string['mail:relay:stuck:body'] = 'Desde el {$a->since}, el servidor de correo no acepta lo que mandan las herramientas: {$a->count} cartas esperan y se reintentan solas. Lo último que dijo: {$a->error}
+
+Si en un día no salen (tres días los envíos a muchos), se darán por perdidas y te volveremos a avisar. Lo que espera: {$a->url}';
+$string['mail:relay:stuck:subject'] = 'El correo de {$a->site} no sale';
 $string['mail:route'] = 'Por dónde sale cada correo';
 $string['mail:route:home'] = 'A las direcciones de casa';
 $string['mail:route:out'] = 'A las de fuera';
@@ -1603,6 +1618,10 @@ $string['marandu:join_option_no'] = 'No';
 $string['marandu:join_option_yes'] = 'Sí';
 $string['marandu:join_template'] = 'Confirmación de su solicitud: han pedido recibir los avisos {{1}} por WhatsApp. ¿Es correcto?';
 $string['marandu:label'] = 'Marandu';
+$string['marandu:mailstop'] = 'El correo que no sale';
+$string['marandu:mailstop_button'] = 'Ver el correo enviado';
+$string['marandu:mailstop_desc'] = 'Para quien recibe los avisos de los topes: cuando el correo de las herramientas no sale, cuando se dan cartas por perdidas y cuando vuelve a salir. Solo por Telegram';
+$string['marandu:mailstop_template'] = '{{1}}';
 $string['marandu:notification'] = 'Aviso general';
 $string['marandu:notification_button'] = 'Leerlo';
 $string['marandu:notification_desc'] = 'Cuando un plugin sin avisos propios, o Moodle, tiene algo que contar';

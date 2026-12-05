@@ -158,6 +158,8 @@ final class imap_box_test extends \advanced_testcase {
             'text' => "Sí, se queda.\n",
             'html' => '<p>Sí, se queda.</p>',
             'files' => ['informe.pdf'],
+            'attachments' => [['name' => 'informe.pdf', 'mime' => 'application/pdf', 'size' => 1000, 'section' => '2',
+                'encoding' => 'base64']],
             'auto' => false,
             'report' => '',
             'returned' => '',

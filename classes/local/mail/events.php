@@ -142,10 +142,14 @@ class events {
             }
             $said = trim($failure['status'] . ' ' . $failure['said']);
             if (self::sender_refused($said)) {
-                // Refused for who sent it, not for the address: the mail did not arrive, the address receives as before.
+                // Refused for who sent it, not for the address: the mail did not arrive, and its tool hears that it failed;
+                // the address receives as before.
                 if ($mine) {
                     $DB->update_record(mailer::TABLE, (object)['id' => $mine->id, 'status' => 'failed',
                         'error' => \core_text::substr('refused: ' . $said, 0, 250)]);
+                    $tool = $mine->component !== null ? (string)$mine->component : $component;
+                    mailer::tell($tool, $email, 'failed', 'refused: ' . $said, (string)$mine->ref, $time);
+                    $taken++;
                 }
                 continue;
             }

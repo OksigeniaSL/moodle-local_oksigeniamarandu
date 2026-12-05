@@ -48,6 +48,16 @@ function local_oksigeniamarandu_oksigeniamarandu_notices(): array {
             // the families.
             'uncapped' => true,
         ],
+        // The mail of the tools that does not go, to whoever receives the warnings of the limits: when it stops, when mails
+        // are given up and when it goes again (mail\relaywatch). Only by Telegram; by mail it goes by the mail of the site.
+        'mailstop' => [
+            'examples' => ['El correo de Colegio Ejemplo no sale. Desde el 5/12/26, 10:12, el servidor no acepta las cartas.'],
+            'perweek' => 0,
+            'channels' => ['telegram'],
+            'uncapped' => true,
+            'valuelimit' => 800,
+            'follows' => 'chat',
+        ],
         // What the organization sends from its own programs, outside the platform (cli/outside.php), such as the notices
         // of the keys of its doors to its staff: only by Telegram, its text as it comes.
         'outside' => [

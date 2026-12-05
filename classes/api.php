@@ -841,8 +841,9 @@ class api {
      *     category (the kind of mail, in letters, digits, - and _, such as «invitation») and essential (true unless the
      *     plugin says false: a mail that can be done without does not go to an address that left that kind, or every
      *     kind, of the plugin; an enrolment, an appointment or what the person asked for are essential), and lang (of
-     *     the page to leave). By Mailjet, a mail without unsubscribe brings the way out of Marandu: api::mail_optout_url().
-     * @return string site or mailjet (the way it went), queued, bad (the address came back for good, was blocked, or marked
+     *     the page to leave). By Mailjet or the relay, a mail without unsubscribe brings the way out of Marandu:
+     *     api::mail_optout_url().
+     * @return string site, mailjet or relay (the way it went), queued, bad (the address came back for good, was blocked, or marked
      *     a mail as spam and this is a send to many or routine), optedout (it can be done without, and the address left
      *     it), invalid, toobig (the attachments pass 9 MB: it does not go) or failed.
      */
@@ -922,11 +923,15 @@ class api {
     }
 
     /**
-     * The way the mails out of home go now: mailjet, or site (the mail of the site).
+     * The way the mails go now: relay (every mail by the SMTP relay of the organization, from the address of each tool),
+     * mailjet (out of home), or site (the mail of the site).
      *
      * @return string
      */
     public static function mail_way(): string {
+        if (local\mail\settings::relay_chosen()) {
+            return 'relay';
+        }
         return local\mail\settings::mailjet_chosen() ? 'mailjet' : 'site';
     }
 

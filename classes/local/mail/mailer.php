@@ -21,6 +21,9 @@ use local_oksigeniamarandu\local\limits;
 /**
  * The mails of the plugins: each one by its way, with its pictures inside and its text version, never with tracking.
  *
+ * - When the site chose the SMTP relay of the organization (its own mail service), every mail goes by it, from the
+ *   address of its tool or of the organization, with what comes back going to a mailbox Marandu reads; what waits goes
+ *   at a pace a minute and up to a cap a day. Mailjet is not used then. The rest of this list is for the other ways.
  * - An address of home goes by the mail of the site.
  * - One out of home goes by Mailjet when the site chose it; if not, by the mail of the site, as always.
  * - A mail to one person goes at once; if Mailjet fails or is stopped, it goes by the mail of the site, so that it never
@@ -79,8 +82,8 @@ class mailer {
      *     then an address that left that kind does not get it) and lang (of the page to leave).
      * @param int|null $now
      * @param bool $onlymailjet Only if it goes by Mailjet, now; if not, nothing (the mail of Moodle sends it).
-     * @return string site or mailjet (the way it went), queued, bad (the address does not receive), optedout (it left
-     *     that kind of mail), invalid, toobig (the attachments pass MAXFILES), failed, or, with $onlymailjet, no.
+     * @return string site, mailjet or relay (the way it went), queued, bad (the address does not receive), optedout (it
+     *     left that kind of mail), invalid, toobig (the attachments pass MAXFILES), failed, or, with $onlymailjet, no.
      */
     public static function send(array $letter, ?int $now = null, bool $onlymailjet = false): string {
         global $DB;
@@ -116,6 +119,21 @@ class mailer {
         $id = self::record($letter, $now);
         if ($way === 'site') {
             return self::by_site($letter, $id, $now) ? 'site' : 'failed';
+        }
+        if ($way === 'relay') {
+            $result = self::by_relay($letter, $id, $now);
+            self::relay_close();
+            if ($result['ok']) {
+                return 'relay';
+            }
+            if (settings::sender($letter['component']) !== null) {
+                // From the address of its tool, it waits in the line and tries the relay again.
+                $DB->delete_records(self::TABLE, ['id' => $id]);
+                self::queue($letter, $now, 'retry');
+                return 'queued';
+            }
+            // To one person, at once by the mail of the site.
+            return self::by_site($letter, $id, $now, 'relay: ' . $result['error']) ? 'site' : 'failed';
         }
         $result = self::by_mailjet([$id => $letter], $now)[$id];
         if ($result['ok']) {
@@ -158,11 +176,12 @@ class mailer {
     }
 
     /**
-     * Sends a mail by Mailjet, whatever the way of the site is, and never by the mail of the site: a test of the page.
+     * Sends a mail by Mailjet, whatever the way of the site is, and never by the mail of the site: a test of the page. With
+     * the relay chosen, by the relay.
      *
      * @param array $letter
      * @param int $now
-     * @return array ok, way (mailjet, or empty) and error.
+     * @return array ok, way (mailjet or relay, or empty) and error.
      */
     public static function test(array $letter, int $now): array {
         $letter = self::normal($letter);
@@ -170,6 +189,14 @@ class mailer {
             return ['ok' => false, 'way' => '', 'error' => 'invalid'];
         }
         $id = self::record($letter, $now);
+        if (settings::relay_chosen()) {
+            $result = self::by_relay($letter, $id, $now);
+            self::relay_close();
+            if (!$result['ok']) {
+                self::finish($id, $now, 'failed', 'relay', $result['error']);
+            }
+            return ['ok' => $result['ok'], 'way' => $result['ok'] ? 'relay' : '', 'error' => $result['error']];
+        }
         $result = self::by_mailjet([$id => $letter], $now)[$id];
         if (!$result['ok'] && $result['kind'] !== 'bad') {
             self::finish($id, $now, 'failed', 'mailjet', $result['error']);
@@ -183,12 +210,21 @@ class mailer {
      * @param array $letter
      * @param int $now
      * @param int $used The mails of the month by Mailjet so far.
-     * @param string|null $why Why it waits (paused or quota), or why it goes by the site (microsoft).
+     * @param string|null $why Why it waits (paused, quota or day), or why it goes by the site (microsoft).
      * @param bool $take Whether a mail to Microsoft counts in the lanes of the day (a question that sends nothing does not).
-     * @return string site, mailjet or wait.
+     * @return string site, mailjet, relay or wait.
      */
     public static function route(array $letter, int $now, int $used, ?string &$why = null, bool $take = true): string {
         $why = null;
+        if (settings::relay_chosen()) {
+            // Everything by the mail of the organization; what waits, up to the cap of the day.
+            $cap = settings::relay()['cap'];
+            if (($letter['bulk'] || $letter['later']) && $cap > 0 && self::relay_today($now) >= $cap) {
+                $why = 'day';
+                return 'wait';
+            }
+            return 'relay';
+        }
         if (!settings::mailjet_chosen()) {
             return 'site';
         }
@@ -278,7 +314,12 @@ class mailer {
     public static function process(?int $now = null): array {
         global $DB;
         $now = $now ?? time();
-        $counts = ['site' => 0, 'mailjet' => 0, 'waiting' => 0, 'failed' => 0];
+        $counts = ['site' => 0, 'mailjet' => 0, 'relay' => 0, 'waiting' => 0, 'failed' => 0];
+        // By the relay, only as many as its pace lets go this minute; the rest, in the next ones.
+        $budget = settings::relay_chosen() ? self::relay_budget($now) : null;
+        if ($budget === 0) {
+            return $counts;
+        }
         $rows = $DB->get_records_select(
             self::TABLE,
             "status = 'queued' AND (timeretry IS NULL OR timeretry <= :now)",
@@ -286,7 +327,7 @@ class mailer {
             'id ASC',
             '*',
             0,
-            500
+            $budget ?? 500
         );
         $used = quota::used($now);
         $batch = [];
@@ -313,6 +354,17 @@ class mailer {
             if ($way === 'wait') {
                 self::wait($row, $now, $why === 'paused' ? self::PAUSE : HOURSECS, $why);
                 $counts['waiting']++;
+            } else if ($way === 'relay') {
+                $result = self::by_relay($letter, (int)$row->id, $now, true);
+                if ($result['ok']) {
+                    $counts['relay']++;
+                    continue;
+                }
+                $counts[self::again($row, $letter, $now, 'retry', $result['error']) ? 'waiting' : 'failed']++;
+                if ($result['stage'] === 'server') {
+                    // The relay itself did not take it: the rest waits for the next minute, not to knock on a closed door.
+                    break;
+                }
             } else if ($way === 'site') {
                 $counts[self::by_site($letter, (int)$row->id, $now) ? 'site' : 'failed']++;
             } else {
@@ -327,6 +379,7 @@ class mailer {
         if ($batch) {
             $counts = self::flush($batch, $rows, $now, $counts);
         }
+        self::relay_close();
         if (!$DB->record_exists(self::TABLE, ['status' => 'queued'])) {
             self::forget_images($now);
         }
@@ -618,7 +671,7 @@ class mailer {
      * @param int $id
      * @param int $now
      * @param string $status sent or failed.
-     * @param string|null $way site or mailjet.
+     * @param string|null $way site, mailjet or relay.
      * @param string|null $error
      * @param string|null $mjid
      */
@@ -719,6 +772,192 @@ class mailer {
         return $ok;
     }
 
+    /** @var \moodle_phpmailer|null The mailer of the relay, kept with its connection through a pass of the line. */
+    private static $relaymailer = null;
+
+    /** @var array|null Today's mails by the relay, counted once and then as they go. */
+    private static ?array $relayday = null;
+
+    /** @var callable|null What the tests give instead of the relay: a function of the mail ready to go. */
+    private static $relayfake = null;
+
+    /**
+     * Gives the tests a relay of their own, or takes it away (null): it gets the mail built, and says true (it went), or
+     * [stage, what the server said], the stage being address (it refused the address) or server (it took nothing).
+     *
+     * @param callable|null $fake
+     */
+    public static function fake_relay_for_tests(?callable $fake): void {
+        self::$relayfake = $fake;
+        self::$relayday = null;
+    }
+
+    /**
+     * Sends a mail by the SMTP relay of the organization: from the address of its tool or of the organization, with what
+     * comes back to a mailbox Marandu reads (that of the tool; else the one the site gives), the answers where they go
+     * by the other ways, and the way out of one touch. Its Message-ID carries the id of the mail, so that what comes back
+     * finds it.
+     *
+     * @param array $letter
+     * @param int $id
+     * @param int $now
+     * @param bool $keep Whether the connection stays open for the next ones (a pass of the line).
+     * @return array ok, stage (ok; address, when the relay refused the address; server, when it took nothing) and error.
+     */
+    private static function by_relay(array $letter, int $id, int $now, bool $keep = false): array {
+        global $CFG;
+        require_once($CFG->libdir . '/phpmailer/moodle_phpmailer.php');
+        if (!empty($CFG->noemailever)) {
+            self::finish($id, $now, 'sent', 'relay', 'noemailever');
+            return ['ok' => true, 'stage' => 'ok', 'error' => ''];
+        }
+        $email = $letter['email'];
+        $subject = $letter['subject'];
+        if (email_should_be_diverted($email)) {
+            $subject = "[DIVERTED {$email}] {$subject}";
+            $email = $CFG->divertallemailsto;
+        }
+        if ($keep && self::$relaymailer) {
+            // The same mailer, so that its connection stays open (a mailer that goes closes it), clean of the last mail.
+            $mail = self::$relaymailer;
+            $mail->clearAllRecipients();
+            $mail->clearReplyTos();
+            $mail->clearAttachments();
+            $mail->clearCustomHeaders();
+            $mail->AltBody = '';
+        } else {
+            $relay = settings::relay();
+            $mail = new \moodle_phpmailer();
+            $mail->isSMTP();
+            $mail->Host = $relay['host'];
+            $mail->Port = $relay['port'];
+            $mail->SMTPSecure = $relay['secure'];
+            $mail->SMTPAutoTLS = $relay['secure'] !== '';
+            $mail->SMTPAuth = $relay['user'] !== '';
+            if ($mail->SMTPAuth) {
+                $mail->Username = $relay['user'];
+                $mail->Password = settings::relay_password();
+            }
+            $mail->Timeout = 30;
+            $mail->Hostname = (string)get_host_from_url($CFG->wwwroot);
+            $mail->SMTPKeepAlive = $keep;
+            if ($keep) {
+                self::$relaymailer = $mail;
+            }
+        }
+        $own = settings::sender($letter['component']);
+        [$from, $fromname] = $own ?: settings::from();
+        $mail->From = $from;
+        $mail->FromName = $fromname;
+        // What comes back goes to a mailbox that is read, not to the void.
+        $mail->Sender = settings::relay_bounce((string)$letter['component']);
+        $mail->Subject = $subject;
+        $mail->addAddress($email, $letter['name']);
+        $replyto = $letter['replyto'] ?: ($own ? $own[0] : settings::replyto());
+        if ($replyto === '' || !validate_email($replyto)) {
+            $replyto = $from;
+        }
+        $mail->addReplyTo($replyto);
+        foreach (self::headers($letter, $replyto) as $name => $value) {
+            $mail->addCustomHeader($name, $value);
+        }
+        $mail->MessageID = '<mrd-' . $id . '.' . \core_text::strtolower(random_string(12)) . '@'
+            . substr(strrchr($from, '@'), 1) . '>';
+        if ($letter['html'] !== '') {
+            $mail->isHTML(true);
+            $mail->Encoding = 'quoted-printable';
+            $mail->Body = $letter['html'];
+            $mail->AltBody = $letter['text'];
+            foreach ($letter['images'] as $image) {
+                $mail->addStringEmbeddedImage($image['data'], $image['cid'], $image['name'], 'base64', $image['mime']);
+            }
+        } else {
+            $mail->isHTML(false);
+            $mail->Encoding = '8bit';
+            $mail->Body = $letter['text'];
+        }
+        foreach ($letter['files'] as $file) {
+            $mail->addStringAttachment($file['data'], $file['name'], 'base64', $file['mime']);
+        }
+        // The relay calls this back only once it took the sender, for the address it took or refused.
+        $reached = false;
+        $mail->action_function = function () use (&$reached): void {
+            $reached = true;
+        };
+        try {
+            if (self::$relayfake) {
+                $said = $mail->preSend() ? (self::$relayfake)($mail) : ['server', $mail->ErrorInfo];
+                $ok = $said === true;
+                $reached = $ok || (is_array($said) && ($said[0] ?? '') === 'address');
+                $error = $ok ? '' : (string)($said[1] ?? '');
+            } else {
+                $ok = $mail->send();
+                $error = $ok ? '' : (string)$mail->ErrorInfo;
+            }
+        } catch (\Throwable $e) {
+            $ok = false;
+            $error = $e->getMessage();
+        }
+        if (!$ok) {
+            if (!$reached) {
+                // Whatever went wrong with the server, the next try opens a new connection.
+                self::relay_close();
+            }
+            return ['ok' => false, 'stage' => $reached ? 'address' : 'server', 'error' => $error];
+        }
+        self::finish($id, $now, 'sent', 'relay');
+        self::relay_today($now, 1);
+        return ['ok' => true, 'stage' => 'ok', 'error' => ''];
+    }
+
+    /**
+     * Closes the connection to the relay, if one is open.
+     */
+    private static function relay_close(): void {
+        if (self::$relaymailer) {
+            try {
+                self::$relaymailer->smtpClose();
+            } catch (\Throwable $e) {
+                debugging('Marandu: the relay did not close well: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+            self::$relaymailer = null;
+        }
+    }
+
+    /**
+     * How many mails of the line may go by the relay in this minute: its pace, less those that went in the last minute.
+     *
+     * @param int $now
+     * @return int
+     */
+    private static function relay_budget(int $now): int {
+        global $DB;
+        $went = $DB->count_records_select(self::TABLE, "way = 'relay' AND timesent > :since", ['since' => $now - MINSECS]);
+        return max(0, settings::relay()['rate'] - $went);
+    }
+
+    /**
+     * The mails of today by the relay.
+     *
+     * @param int $now
+     * @param int $more One more that went now.
+     * @return int
+     */
+    private static function relay_today(int $now, int $more = 0): int {
+        global $DB;
+        $day = usergetmidnight($now, \core_date::get_server_timezone());
+        if (self::$relayday === null || self::$relayday['day'] !== $day) {
+            self::$relayday = ['day' => $day, 'count' => (int)$DB->count_records_select(
+                self::TABLE,
+                "way = 'relay' AND timesent >= :day",
+                ['day' => $day]
+            )];
+        } else {
+            self::$relayday['count'] += $more;
+        }
+        return self::$relayday['count'];
+    }
+
     /**
      * The headers of every mail: automatic, so that no automatic answer comes back; and, for a send to many, how to
      * leave it with one click.
@@ -729,7 +968,7 @@ class mailer {
      * all of it, if not), with one click, and a mail to the address that answers, where a person reads it.
      *
      * @param array $letter
-     * @param string $answers The address that answers a mail by Mailjet; empty for the mail of the site.
+     * @param string $answers The address that answers a mail by Mailjet or by the relay; empty for the mail of the site.
      * @return array By name.
      */
     private static function headers(array $letter, string $answers = ''): array {
@@ -773,20 +1012,33 @@ class mailer {
                 $counts['failed']++;
                 continue;
             }
-            $attempts = (int)$row->attempts + 1;
-            if ($now - (int)$row->timequeued >= self::GIVEUP) {
-                self::finish($id, $now, 'failed', null, $result['error']);
-                self::tell($letter['component'], $letter['email'], 'failed', $result['error'], $letter['ref'], $now);
-                $counts['failed']++;
-                continue;
-            }
-            $wait = $result['kind'] === 'pause' ? self::PAUSE : self::RETRIES[min($attempts, count(self::RETRIES)) - 1];
-            $DB->update_record(self::TABLE, (object)['id' => $id, 'attempts' => $attempts, 'timeretry' => $now + $wait,
-                'waiting' => $result['kind'] === 'pause' ? 'paused' : 'retry',
-                'error' => \core_text::substr($result['error'], 0, 250)]);
-            $counts['waiting']++;
+            $counts[self::again($row, $letter, $now, $result['kind'], $result['error']) ? 'waiting' : 'failed']++;
         }
         return $counts;
+    }
+
+    /**
+     * A mail of the line that did not go: tried again later, or given up after a day.
+     *
+     * @param \stdClass $row
+     * @param array $letter
+     * @param int $now
+     * @param string $kind retry, or pause (the way is aside a while).
+     * @param string $error
+     * @return bool Whether it waits again (false: it gave up).
+     */
+    private static function again(\stdClass $row, array $letter, int $now, string $kind, string $error): bool {
+        global $DB;
+        $attempts = (int)$row->attempts + 1;
+        if ($now - (int)$row->timequeued >= self::GIVEUP) {
+            self::finish((int)$row->id, $now, 'failed', null, $error);
+            self::tell($letter['component'], $letter['email'], 'failed', $error, $letter['ref'], $now);
+            return false;
+        }
+        $wait = $kind === 'pause' ? self::PAUSE : self::RETRIES[min($attempts, count(self::RETRIES)) - 1];
+        $DB->update_record(self::TABLE, (object)['id' => $row->id, 'attempts' => $attempts, 'timeretry' => $now + $wait,
+            'waiting' => $kind === 'pause' ? 'paused' : 'retry', 'error' => \core_text::substr($error, 0, 250)]);
+        return true;
     }
 
     /**

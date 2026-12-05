@@ -72,6 +72,13 @@ use local_oksigeniamarandu\local\mail\settings;
     'inbox-since' => '',
     'inbox-off' => false,
     'inbox-read' => false,
+    'relay-host' => null,
+    'relay-secure' => null,
+    'relay-user' => null,
+    'relay-password-file' => '',
+    'relay-rate' => null,
+    'relay-cap' => null,
+    'relay-bounce' => null,
 ], ['h' => 'help']);
 
 if ($unrecognised) {
@@ -86,10 +93,13 @@ $nothing = $options['keys-file'] === '' && $options['from'] === null && $options
     && $options['ms-way'] === null && $options['ms-domains'] === null && $options['ms-warm'] === null
     && $options['site-cap'] === null && $options['way-for'] === '' && $options['send-test'] === ''
     && $options['site-from'] === null && $options['sender'] === null && $options['inbox'] === ''
-    && !$options['inbox-read'];
+    && !$options['inbox-read'] && $options['relay-host'] === null && $options['relay-secure'] === null
+    && $options['relay-user'] === null && $options['relay-password-file'] === '' && $options['relay-rate'] === null
+    && $options['relay-cap'] === null && $options['relay-bounce'] === null;
 if ($options['help'] || ($nothing && !$options['status'])) {
-    echo "The way of the mails of the tools: the addresses of home by the mail of the site; the rest by the mail of the
-site or by Mailjet, from the authenticated domain of the organization.
+    echo "The way of the mails of the tools: every mail by the SMTP relay of the organization (its own mail service);
+or the addresses of home by the mail of the site, and the rest by the mail of the site or by Mailjet, from the
+authenticated domain of the organization.
 
 Options:
 --keys-file=PATH     The key and the secret of Mailjet, one per line, in PATH; - reads them from the standard input.
@@ -103,7 +113,19 @@ Options:
 --routine=PCT        The share of the quota from which what is routine goes by the mail of the site (80 by default).
 --sandbox=0|1        Mailjet only checks the mails and does not send them (1), for a site of tests.
 --check              Asks Mailjet whether the keys, the sender and the domain are ready.
---way=site|mailjet   The way of the mails out of home; mailjet only once --check says it is ready.
+--way=site|mailjet|relay The way of the mails: relay, every mail by the relay of the organization (once --relay-host and
+                     --from are set); mailjet, out of home by Mailjet (once --check says it is ready); site, by the
+                     mail of the site.
+--relay-host=HOST:PORT The SMTP relay of the organization, such as smtp-relay.gmail.com:587 (587 by default).
+--relay-secure=tls|ssl|none How it is secured: tls (STARTTLS, by default), ssl or none.
+--relay-user=USER    Its user, for a relay that asks for one; empty for one that takes the server by its address.
+--relay-password-file=PATH Its password in PATH; - reads it from the standard input; an empty file takes it away.
+                     Kept encrypted and never shown.
+--relay-rate=N       The mails a minute of what waits in the line, by the relay (30 by default).
+--relay-cap=N        The most mails a day of what waits in the line, by the relay (9000 by default; 0 for none).
+--relay-bounce=EMAIL The address that receives what comes back of the mails from the address of the organization (that
+                     of a tool with its own address is always its own); empty for the --from address. Read its
+                     mailbox with --inbox=local_oksigeniamarandu, so that what comes back is noted.
 --test=EMAIL         Sends a test by Mailjet, whatever the way is, and says how it went.
 --events             Makes Mailjet tell its bounces, blocks and spam to this site.
 --release            Lets go by Mailjet what waits for the quota of the month.
@@ -128,7 +150,8 @@ Options:
 --sender-name=TEXT   With --sender, its name; empty for that of the organization.
 --tool=COMPONENT     With --way-for, --send-test or --test, as if that tool sent it.
 --inbox=TOOL         Reads the mailbox of a tool by IMAP every five minutes, only reading (nothing is marked as read),
-                     and tells its tool each answer. With:
+                     and tells its tool each answer; what came back is noted as a bounce. With the relay,
+                     local_oksigeniamarandu is the mailbox of --relay-bounce. With:
   --inbox-host=HOST:PORT     Its server, such as imap.example.org:993 (993 is SSL; any other port, STARTTLS).
   --inbox-user=USER          Its user, most often the address.
   --inbox-password-file=PATH Its password (of an application, if the account asks for a second step) in PATH; - reads it
@@ -185,12 +208,56 @@ if ($options['check'] || $options['keys-file'] !== '' || $options['from'] !== nu
             . ($state['error'] !== '' ? ' (' . $state['error'] . ')' : '') . "\n";
     }
 }
+if (
+    $options['relay-host'] !== null || $options['relay-secure'] !== null || $options['relay-user'] !== null
+    || $options['relay-password-file'] !== '' || $options['relay-rate'] !== null || $options['relay-cap'] !== null
+) {
+    $relay = settings::relay();
+    $host = $options['relay-host'] !== null ? trim((string)$options['relay-host'])
+        : ($relay['host'] !== '' ? $relay['host'] . ':' . $relay['port'] : '');
+    if ($host !== '' && !preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $host)) {
+        cli_error('--relay-host is HOST or HOST:PORT, such as smtp-relay.gmail.com:587.');
+    }
+    $secure = $options['relay-secure'] !== null ? (string)$options['relay-secure'] : ($relay['secure'] ?: 'none');
+    if (!in_array($secure, ['tls', 'ssl', 'none'], true)) {
+        cli_error('--relay-secure is tls, ssl or none.');
+    }
+    $password = null;
+    if ($options['relay-password-file'] !== '') {
+        $file = (string)$options['relay-password-file'];
+        $read = $file === '-' ? stream_get_contents(STDIN) : @file_get_contents($file);
+        if ($read === false) {
+            cli_error('The password file cannot be read.');
+        }
+        $password = trim((string)$read);
+    }
+    settings::set_relay(
+        $host,
+        $secure,
+        $options['relay-user'] !== null ? (string)$options['relay-user'] : null,
+        $password,
+        $options['relay-rate'] !== null ? (int)$options['relay-rate'] : null,
+        $options['relay-cap'] !== null ? (int)$options['relay-cap'] : null
+    );
+    echo 'Relay: kept' . "\n";
+}
+if ($options['relay-bounce'] !== null) {
+    $bounce = \core_text::strtolower(trim((string)$options['relay-bounce']));
+    if ($bounce !== '' && !validate_email($bounce)) {
+        cli_error('--relay-bounce is an address, or empty.');
+    }
+    set_config('relaybounce', $bounce, $c);
+    echo 'What comes back, to: ' . settings::relay_bounce('') . "\n";
+}
 if ($options['way'] !== null) {
-    if (!in_array($options['way'], ['site', 'mailjet'], true)) {
-        cli_error('--way is site or mailjet.');
+    if (!in_array($options['way'], ['site', 'mailjet', 'relay'], true)) {
+        cli_error('--way is site, mailjet or relay.');
     }
     if ($options['way'] === 'mailjet' && !check::ready()) {
         cli_error('Mailjet is not ready: --check says what is missing.');
+    }
+    if ($options['way'] === 'relay' && (settings::relay()['host'] === '' || settings::from()[0] === '')) {
+        cli_error('The relay is not ready: --relay-host and --from are needed.');
     }
     set_config('mailway', $options['way'], $c);
     echo 'Way out of home: ' . $options['way'] . "\n";
@@ -241,8 +308,8 @@ if ($options['sender'] !== null) {
 }
 if ($options['inbox'] !== '') {
     $box = clean_param(trim((string)$options['inbox']), PARAM_COMPONENT);
-    if ($box === '' || $box === $c) {
-        cli_error('--inbox is a tool, such as local_oksigeniameals.');
+    if ($box === '') {
+        cli_error('--inbox is a tool, such as local_oksigeniameals; ' . $c . ' reads the mailbox of --relay-bounce.');
     }
     if ($options['inbox-off']) {
         inbox::remove($box);
@@ -292,16 +359,20 @@ if ($options['way-for'] !== '') {
         $why,
         false
     );
-    echo 'Way for ' . $email . ': ' . ($way === 'site' ? 'the mail of the site' : $way) . ($why ? ' (' . $why . ')' : '') . "\n";
+    echo 'Way for ' . $email . ': ' . ($way === 'site' ? 'the mail of the site' : $way) . ($why ? ' (' . $why . ')' : '')
+        . ($way === 'relay' ? ', from ' . (settings::sender($tool) ?: settings::from())[0] . ', what comes back to '
+            . settings::relay_bounce($tool) : '') . "\n";
 }
 if ($options['send-test'] !== '') {
     $result = check::test(trim((string)$options['send-test']), null, true, $own, $tool);
-    echo 'Test: ' . ($result['ok'] ? 'sent by ' . ($result['way'] === 'site' ? 'the mail of the site' : 'Mailjet')
+    $ways = ['site' => 'the mail of the site', 'mailjet' => 'Mailjet', 'relay' => 'the relay'];
+    echo 'Test: ' . ($result['ok'] ? 'sent by ' . ($ways[$result['way']] ?? $result['way'])
         : 'not sent (' . $result['error'] . ')') . "\n";
 }
 if ($options['test'] !== '') {
     $result = check::test(trim((string)$options['test']), null, false, $own, $tool);
-    echo 'Test: ' . ($result['ok'] ? 'sent by Mailjet' : 'not sent (' . $result['error'] . ')') . "\n";
+    echo 'Test: ' . ($result['ok'] ? 'sent by ' . ($result['way'] === 'relay' ? 'the relay' : 'Mailjet')
+        : 'not sent (' . $result['error'] . ')') . "\n";
 }
 if ($options['events']) {
     echo 'Events of Mailjet to this site: ' . (page::listen() ? 'yes' : 'Mailjet did not take them') . "\n";
@@ -317,9 +388,21 @@ if ($options['status'] || !$nothing) {
     $state = quota::state($now);
     [$from, $name] = settings::from();
     $checked = check::last();
-    echo 'Home: ' . implode(', ', settings::home_domains()) . ", by the mail of the site\n";
-    echo 'Out of home: ' . (settings::mailjet_chosen() ? 'Mailjet' : 'the mail of the site')
-        . (mailer::paused($now) ? ' (Mailjet aside: ' . mailer::paused($now)['error'] . ')' : '') . "\n";
+    $relay = settings::relay();
+    if (settings::relay_chosen()) {
+        echo 'Every mail: by the relay ' . $relay['host'] . ':' . $relay['port'] . ' (' . ($relay['secure'] ?: 'none')
+            . ($relay['user'] !== '' ? ', user ' . $relay['user'] : ', by the address of the server') . '), '
+            . $relay['rate'] . ' a minute and up to ' . ($relay['cap'] ?: 'no cap') . ' a day of what waits; today '
+            . $DB->count_records_select(mailer::TABLE, "way = 'relay' AND timesent >= :day", ['day' => usergetmidnight($now)])
+            . ', what comes back to ' . settings::relay_bounce('') . " (a tool with its own address, to it)\n";
+    } else {
+        echo 'Home: ' . implode(', ', settings::home_domains()) . ", by the mail of the site\n";
+        echo 'Out of home: ' . (settings::mailjet_chosen() ? 'Mailjet' : 'the mail of the site')
+            . (mailer::paused($now) ? ' (Mailjet aside: ' . mailer::paused($now)['error'] . ')' : '') . "\n";
+        if ($relay['host'] !== '') {
+            echo 'Relay: ' . $relay['host'] . ':' . $relay['port'] . ", kept but not chosen\n";
+        }
+    }
     echo 'Mailjet: keys ' . (settings::keys() ? 'set' : 'none') . ', from ' . ($from ?: '-') . ' (' . $name . '), reply to '
         . (settings::replyto() ?: '-') . (get_config($c, 'mailsandbox') ? ', sandbox' : '') . "\n";
     if ($checked) {
@@ -328,7 +411,8 @@ if ($options['status'] || !$nothing) {
     }
     echo 'By the mail of the site, from: ' . (settings::site_from() ?: 'the no-reply address of the site') . "\n";
     foreach (settings::senders() as $component => [$email, $sendername]) {
-        echo 'Sender of ' . $component . ': ' . $email . ' (' . $sendername . "), always by Mailjet\n";
+        echo 'Sender of ' . $component . ': ' . $email . ' (' . $sendername . '), always by '
+            . (settings::relay_chosen() ? 'the relay' : 'Mailjet') . "\n";
     }
     foreach (inbox::all() as $component => $box) {
         echo 'Mailbox of ' . $component . ': ' . $box['user'] . ' at ' . $box['host'] . ', from '

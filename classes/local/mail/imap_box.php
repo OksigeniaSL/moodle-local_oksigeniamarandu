@@ -119,10 +119,11 @@ class imap_box {
     }
 
     /**
-     * One mail: who writes, its subject, its date, its text, the names of its attachments and whether a machine wrote it.
+     * One mail: who writes, its subject, its date, its text, the names of its attachments and whether a machine wrote it;
+     * and, when it is a report of delivery of a mail that came back, the report and the headers of that mail.
      *
      * @param int $uid
-     * @return array|null uid, messageid, email, name, subject, time, text, html, files and auto.
+     * @return array|null uid, messageid, email, name, subject, time, text, html, files, auto, report and returned.
      */
     public function message(int $uid): ?array {
         $headers = $this->client->fetchHeaders(self::FOLDER, $uid, true, true, ['MESSAGE-ID', 'AUTO-SUBMITTED',
@@ -134,7 +135,7 @@ class imap_box {
         // The words of the headers decoded here: the helpers of the client need the rest of its framework, which Moodle
         // does not carry.
         [$name, $email] = self::address((string)$header->from);
-        $parts = ['text' => '', 'html' => '', 'files' => []];
+        $parts = ['text' => '', 'html' => '', 'files' => [], 'report' => '', 'returned' => ''];
         if (is_array($header->bodystructure ?? null)) {
             $this->walk($uid, $header->bodystructure, '', $parts);
         }
@@ -153,7 +154,9 @@ class imap_box {
             'text' => $parts['text'],
             'html' => $parts['html'],
             'files' => $parts['files'],
-            'auto' => (bool)$auto,
+            'auto' => (bool)$auto || $parts['report'] !== '',
+            'report' => $parts['report'],
+            'returned' => $parts['returned'],
         ];
     }
 
@@ -180,7 +183,7 @@ class imap_box {
 
     /**
      * Goes through the parts of a mail: the first text and the first HTML that are not attachments, and the names of
-     * the attachments.
+     * the attachments; in a report of delivery, the report and the headers of the mail that came back.
      *
      * @param int $uid
      * @param array $part Its structure, as the server gives it.
@@ -203,6 +206,19 @@ class imap_box {
         $type = \core_text::strtolower((string)($part[0] ?? ''));
         $subtype = \core_text::strtolower((string)($part[1] ?? ''));
         $params = self::params($part[2] ?? []);
+        if ($type === 'message' && in_array($subtype, ['delivery-status', 'global-delivery-status'], true)) {
+            $parts['report'] .= $this->part($uid, $section, $part, $params);
+            return;
+        }
+        if ($type === 'text' && $subtype === 'rfc822-headers') {
+            $parts['returned'] = $parts['returned'] ?: $this->part($uid, $section, $part, $params);
+            return;
+        }
+        if ($type === 'message' && in_array($subtype, ['rfc822', 'global'], true)) {
+            // The mail that came back, whole: only its headers.
+            $parts['returned'] = $parts['returned'] ?: $this->part($uid, $section . '.HEADER', $part, $params);
+            return;
+        }
         // A text part carries its lines before its disposition; any other, not.
         $disposition = $type === 'text' ? ($part[9] ?? null) : ($part[8] ?? null);
         $dparams = is_array($disposition) ? self::params($disposition[1] ?? []) : [];
@@ -215,21 +231,33 @@ class imap_box {
         if ($type !== 'text' || !in_array($subtype, ['plain', 'html'], true) || $parts[$subtype === 'plain' ? 'text' : 'html']) {
             return;
         }
+        $parts[$subtype === 'plain' ? 'text' : 'html'] = clean_param($this->part($uid, $section, $part, $params), PARAM_RAW);
+    }
+
+    /**
+     * One part of a mail, decoded.
+     *
+     * @param int $uid
+     * @param string $section
+     * @param array $part Its structure.
+     * @param array $params Its parameters.
+     * @return string
+     */
+    private function part(int $uid, string $section, array $part, array $params): string {
         // With PEEK, so that it is not marked as read; decoded here, as Moodle does with its incoming mail.
         $fetched = $this->client->fetch(self::FOLDER, $uid, true, ['BODY.PEEK[' . $section . ']']);
         $one = is_array($fetched) ? reset($fetched) : null;
         $body = $one ? ($one->bodypart[$section] ?? null) : null;
         if (!is_string($body)) {
-            return;
+            return '';
         }
-        $encoding = \core_text::strtolower((string)($part[5] ?? ''));
+        $encoding = str_ends_with($section, '.HEADER') ? '' : \core_text::strtolower((string)($part[5] ?? ''));
         if ($encoding === 'quoted-printable') {
             $body = quoted_printable_decode($body);
         } else if ($encoding === 'base64') {
             $body = (string)base64_decode($body);
         }
-        $body = \core_text::convert($body, $params['charset'] ?? 'utf-8');
-        $parts[$subtype === 'plain' ? 'text' : 'html'] = clean_param($body, PARAM_RAW);
+        return \core_text::convert($body, $params['charset'] ?? 'utf-8');
     }
 
     /**

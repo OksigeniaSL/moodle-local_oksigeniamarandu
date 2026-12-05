@@ -23,7 +23,8 @@ namespace local_oksigeniamarandu\local\mail;
  * - with a mail in the common look kept for it: Marandu sends that mail, with its pictures inside, by its way (home by
  *   the mail of the site, the rest by Mailjet when the site chose it), and Moodle does not send it again; if it cannot,
  *   Moodle sends the notice as it came;
- * - without it: to an address out of home and with Mailjet chosen, by Mailjet as it came; if not, Moodle as always.
+ * - without it: with the relay of the organization chosen, by the relay as it came; to an address out of home and with
+ *   Mailjet chosen, by Mailjet as it came; if not, Moodle as always.
  * Nothing else is touched. What Marandu sent, Moodle skips as it skips a mail to a suspended account: done, so that the
  * notice counts as sent.
  *
@@ -84,7 +85,9 @@ class hook {
             return;
         }
         $kept = $mark['letter'] !== '' ? compose::kept($mark['letter']) : null;
-        if (!$kept && (!settings::mailjet_chosen() || settings::is_home((string)$user->email))) {
+        // With the relay, every marked notice goes by it; with Mailjet, those out of home.
+        $relay = settings::relay_chosen();
+        if (!$kept && !$relay && (!settings::mailjet_chosen() || settings::is_home((string)$user->email))) {
             return;
         }
         $went = mailer::send([
@@ -98,11 +101,12 @@ class hook {
             'component' => $mark['component'],
             'routine' => $mark['routine'],
             'replyto' => $email->replyto,
-        ], null, !$kept);
-        // Went, or the address does not receive: Moodle does not send it, and tells whoever sent the notice that it is done.
+        ], null, !$kept && !$relay);
+        // Went, waits in the line of Marandu, or the address does not receive: Moodle does not send it, and tells whoever
+        // sent the notice that it is done.
         // Stopping it (add_block_reason) would make email_to_user() say false, and Moodle would take the whole notice as
         // not sent («Message was not sent»); a mail to a suspended account is skipped as done.
-        if (in_array($went, ['site', 'mailjet', 'bad'], true)) {
+        if (in_array($went, ['site', 'mailjet', 'relay', 'queued', 'bad'], true)) {
             $skip = clone $user;
             $skip->suspended = 1;
             $email->user = $skip;

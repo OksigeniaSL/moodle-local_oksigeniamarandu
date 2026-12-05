@@ -73,6 +73,7 @@ final class mail_test extends \advanced_testcase {
         require_once(__DIR__ . '/../fixtures/listening_plugin.php');
         require_once(__DIR__ . '/../fixtures/listening_plugin_lib.php');
         listening_plugin::forget();
+        mailer::fake_relay_for_tests(null);
         mailjet_api::fake_for_tests(function (string $method, string $path, ?array $body): array {
             $this->calls[] = [$method, $path, $body];
             $out = $this->answer ? ($this->answer)($method, $path, $body) : null;
@@ -104,6 +105,7 @@ final class mail_test extends \advanced_testcase {
      */
     protected function tearDown(): void {
         mailjet_api::fake_for_tests(null);
+        mailer::fake_relay_for_tests(null);
         parent::tearDown();
     }
 
@@ -215,12 +217,15 @@ final class mail_test extends \advanced_testcase {
         $this->assertCount($count + 1, $sink->get_messages());
         // It is looked at again once the pause is over.
         $this->assertSame('paused', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'juan@example.com']));
-        $this->assertSame(['site' => 0, 'mailjet' => 0, 'waiting' => 0, 'failed' => 0], mailer::process(self::NOW + 120));
+        $this->assertSame(
+            ['site' => 0, 'mailjet' => 0, 'relay' => 0, 'waiting' => 0, 'failed' => 0],
+            mailer::process(self::NOW + 120)
+        );
 
         // Mailjet takes mails again.
         $this->answer = null;
         $later = self::NOW + mailer::PAUSE + 300;
-        $this->assertSame(['site' => 0, 'mailjet' => 1, 'waiting' => 0, 'failed' => 0], mailer::process($later));
+        $this->assertSame(['site' => 0, 'mailjet' => 1, 'relay' => 0, 'waiting' => 0, 'failed' => 0], mailer::process($later));
         $this->assertNull(mailer::paused($later));
         $this->assertSame('', (string)get_config(self::C, 'mailpaused'));
     }
@@ -247,7 +252,7 @@ final class mail_test extends \advanced_testcase {
             false
         ));
         $this->assertSame([], $this->calls);
-        $this->assertSame(['site' => 0, 'mailjet' => 3, 'waiting' => 0, 'failed' => 0], mailer::process(self::NOW));
+        $this->assertSame(['site' => 0, 'mailjet' => 3, 'relay' => 0, 'waiting' => 0, 'failed' => 0], mailer::process(self::NOW));
         $sends = $this->sends();
         $this->assertCount(1, $sends);
         $this->assertCount(3, $sends[0]['Messages']);
@@ -353,6 +358,21 @@ final class mail_test extends \advanced_testcase {
         $this->assertSame('bounce', api::mail_state('ana@example.com')['event']);
         $this->assertTrue(events::forget('ana@example.com'));
         $this->assertSame('mailjet', mailer::send($this->letter('ana@example.com'), self::NOW + 80));
+
+        // Refused for who sent it (DMARC, a signature, a policy), not for the address: the mail failed, the address
+        // receives, and the tool hears nothing of a bounce.
+        mailer::send($this->letter('marta@example.com'), self::NOW + 90);
+        $id = (int)$DB->get_field(mailer::TABLE, 'id', ['email' => 'marta@example.com']);
+        $heard = count(listening_plugin::$mail);
+        $this->assertSame(0, events::take([['event' => 'bounce', 'email' => 'marta@example.com', 'hard_bounce' => true,
+            'error_related_to' => 'domain', 'error' => 'policy related',
+            'comment' => '550 5.7.26 Unauthenticated email from example.net is not accepted due to its DMARC policy',
+            'CustomID' => 'mrd-' . $id]], self::NOW + 100));
+        $this->assertNull(api::mail_state('marta@example.com'));
+        $this->assertSame('failed', $DB->get_field(mailer::TABLE, 'status', ['id' => $id]));
+        $this->assertCount($heard, listening_plugin::$mail);
+        $this->assertTrue(events::sender_refused('550 5.7.1 Message rejected by policy'));
+        $this->assertFalse(events::sender_refused('550 5.1.1 The email account that you tried to reach does not exist'));
     }
 
     /**
@@ -424,7 +444,7 @@ final class mail_test extends \advanced_testcase {
         $this->assertSame('queued', api::mail('ana@example.com', 'Boletín', '<p>Boletín</p>', '', [], [
             'component' => self::C, 'category' => 'news', 'essential' => false, 'bulk' => true]));
         api::mail_optout('ana@example.com', self::C);
-        $this->assertSame(['site' => 0, 'mailjet' => 0, 'waiting' => 0, 'failed' => 1], mailer::process(self::NOW));
+        $this->assertSame(['site' => 0, 'mailjet' => 0, 'relay' => 0, 'waiting' => 0, 'failed' => 1], mailer::process(self::NOW));
         $this->assertSame('optedout', $DB->get_field(mailer::TABLE, 'error', ['subject' => 'Boletín']));
 
         // The way out of an essential mail leaves every kind; of one that can be done without, its kind.
@@ -911,5 +931,121 @@ final class mail_test extends \advanced_testcase {
         $_POST = [];
         $this->assertNull(settings::sender('mod_forum'));
         $this->assertSame([], settings::senders());
+    }
+
+    /**
+     * The relay of the organization: once chosen, every mail by it (out, home and Microsoft, and the tools with their own
+     * address), never by Mailjet; from the address of the tool or of the organization, with what comes back to a mailbox
+     * that is read, the way out of one touch and a Message-ID that finds the mail; what waits, at its pace a minute and up
+     * to its cap a day; a relay that takes nothing stops the pass, and one that refuses an address does not.
+     */
+    public function test_relay(): void {
+        global $DB;
+        $sink = $this->redirectEmails();
+        $this->choose_mailjet();
+        set_config('mailmsway', 'site', self::C);
+        settings::set_relay('smtp-relay.example.org:587', 'tls', null, null, 2, 0);
+        $this->assertSame(['host' => 'smtp-relay.example.org', 'port' => 587, 'secure' => 'tls', 'user' => '', 'rate' => 2,
+            'cap' => 0], settings::relay());
+        // Kept, but not chosen: Mailjet as before.
+        $this->assertFalse(settings::relay_chosen());
+        $this->assertSame('mailjet', api::mail('ana@example.com', 'Hola', '<p>Hola</p>'));
+        set_config('mailway', 'relay', self::C);
+        $this->assertTrue(settings::relay_chosen());
+        $this->assertSame('relay', api::mail_way());
+        $calls = count($this->sends());
+
+        foreach (['eva@example.com', 'juan@example.org', 'rosa@hotmail.com'] as $email) {
+            $this->assertSame('relay', api::mail($email, 'Hola', '<p>Hola</p>'));
+        }
+        $this->assertSame($calls, count($this->sends()));
+        $messages = $sink->get_messages();
+        $this->assertCount(3, $messages);
+        $this->assertSame('avisos@example.net', $messages[0]->from);
+        $this->assertMatchesRegularExpression('/^Reply-To: secretaria@example\.org/m', $messages[0]->header);
+        $this->assertStringContainsString('baja.php', $messages[0]->header);
+        $this->assertStringContainsString('<mailto:secretaria@example.org?subject=', $messages[0]->header);
+        $this->assertStringContainsString('List-Unsubscribe-Post: List-Unsubscribe=One-Click', $messages[0]->header);
+        $this->assertMatchesRegularExpression('/^Message-ID: <mrd-\d+\.[a-z0-9]{12}@example\.net>/m', $messages[0]->header);
+        $this->assertStringNotContainsString('X-Mailjet', $messages[0]->header);
+        $this->assertSame('relay', $DB->get_field(mailer::TABLE, 'way', ['email' => 'rosa@hotmail.com']));
+
+        // What comes back: to the address of the organization, or to the one the site gives; a tool with its own, to it.
+        $this->assertSame('avisos@example.net', settings::relay_bounce(self::C));
+        set_config('relaybounce', 'devueltos@example.net', self::C);
+        $this->assertSame('devueltos@example.net', settings::relay_bounce(self::C));
+        settings::set_sender('mod_forum', 'comedor@example.net', 'Comedor');
+        $this->assertSame('comedor@example.net', settings::relay_bounce('mod_forum'));
+        $this->assertSame('relay', api::mail('ines@example.com', 'Comedor', '<p>Hola</p>', '', [], ['component' => 'mod_forum']));
+        $messages = $sink->get_messages();
+        $this->assertSame('comedor@example.net', end($messages)->from);
+        $this->assertMatchesRegularExpression('/^Reply-To: comedor@example\.net/m', end($messages)->header);
+        $this->assertSame($calls, count($this->sends()));
+
+        // What waits goes at its pace: two a minute.
+        foreach (['l1', 'l2', 'l3', 'l4', 'l5'] as $name) {
+            $this->assertSame('queued', api::mail($name . '@example.com', 'Comedor', '<p>Hola</p>', '', [], [
+                'component' => 'mod_forum', 'later' => true]));
+        }
+        $start = time() + MINSECS + 5;
+        $this->assertSame(2, mailer::process($start)['relay']);
+        $this->assertSame(0, mailer::process($start)['relay']);
+        $this->assertSame(2, mailer::process($start + MINSECS + 1)['relay']);
+        $this->assertSame($calls, count($this->sends()));
+
+        // The relay takes nothing: the pass stops; the rest waits as it was.
+        mailer::fake_relay_for_tests(fn() => ['server', 'SMTP connect() failed.']);
+        $DB->set_field(mailer::TABLE, 'timeretry', null, ['status' => 'queued']);
+        $this->assertSame('queued', api::mail('l6@example.com', 'Comedor', '<p>Hola</p>', '', [], [
+            'component' => 'mod_forum', 'later' => true]));
+        $counts = mailer::process($start + 3 * MINSECS);
+        $this->assertSame([0, 1], [$counts['relay'], $counts['waiting']]);
+        $this->assertSame('retry', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'l5@example.com']));
+        $this->assertNull($DB->get_field(mailer::TABLE, 'waiting', ['email' => 'l6@example.com']));
+        // It refuses one address: that one waits, and the next goes on.
+        mailer::fake_relay_for_tests(fn($mail) => $mail->getToAddresses()[0][0] === 'l6@example.com' ? ['address', '550 no']
+            : true);
+        $DB->set_field(mailer::TABLE, 'timeretry', null, ['status' => 'queued']);
+        $this->assertSame('queued', api::mail('l7@example.com', 'Comedor', '<p>Hola</p>', '', [], [
+            'component' => 'mod_forum', 'later' => true]));
+        $DB->set_field(mailer::TABLE, 'timeretry', null, ['email' => 'l5@example.com']);
+        $counts = mailer::process($start + 5 * MINSECS);
+        $this->assertSame([1, 1], [$counts['relay'], $counts['waiting']]);
+        $this->assertSame('retry', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'l6@example.com']));
+
+        // To one person, the relay failing: from the organization, by the mail of the site at once; from a tool with its
+        // own address, it waits and tries the relay again.
+        mailer::fake_relay_for_tests(fn() => ['server', 'SMTP connect() failed.']);
+        $before = count($sink->get_messages());
+        $this->assertSame('site', api::mail('marta@example.com', 'Hola', '<p>Hola</p>'));
+        $this->assertCount($before + 1, $sink->get_messages());
+        $this->assertSame('queued', api::mail('pablo@example.com', 'Comedor', '<p>Hola</p>', '', [], ['component' => 'mod_forum']));
+        $this->assertSame('retry', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'pablo@example.com']));
+
+        // Past the cap of the day, what waits waits for the next day; one to a person goes.
+        mailer::fake_relay_for_tests(null);
+        set_config('relaycap', 1, self::C);
+        $DB->delete_records(mailer::TABLE, ['status' => 'queued']);
+        $this->assertSame('queued', api::mail('l8@example.com', 'Comedor', '<p>Hola</p>', '', [], [
+            'component' => 'mod_forum', 'later' => true]));
+        $DB->set_field(mailer::TABLE, 'timeretry', null, ['status' => 'queued']);
+        mailer::process($start + 7 * MINSECS);
+        $this->assertSame('day', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'l8@example.com']));
+        $this->assertSame('relay', api::mail('nora@example.com', 'Hola', '<p>Hola</p>'));
+        $this->assertSame($calls, count($this->sends()));
+
+        // The page says it, with the address of each tool; one of its own is kept without asking Mailjet.
+        $context = page::context('', [], new \moodle_url('/local/oksigeniamarandu/mail.php'), time());
+        $this->assertSame([true, false, false], [$context['route']['relay'], $context['route']['site'],
+            $context['route']['mailjet']]);
+        $this->assertStringContainsString('smtp-relay.example.org', $context['route']['outrelay']);
+        $tools = array_column($context['senders']['tools'], null, 'tool');
+        $this->assertStringContainsString('by the server of the organization', $tools['mod_forum']['shown']);
+        $_POST = ['tool' => 'mod_forum', 'do' => 'apart', 'toolfrom' => 'cocina@example.net', 'toolname' => 'Cocina'];
+        $calls = count($this->calls);
+        $this->assertSame([], page::save('senders'));
+        $_POST = [];
+        $this->assertSame(['cocina@example.net', 'Cocina'], settings::sender('mod_forum'));
+        $this->assertCount($calls, $this->calls);
     }
 }

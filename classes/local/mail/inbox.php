@@ -19,7 +19,8 @@ namespace local_oksigeniamarandu\local\mail;
 /**
  * The answers to the mails of a tool with an address of its own, read from its mailbox by IMAP every few minutes, only
  * reading: whoever reads that mailbox sees them as new still. Each one is kept, matched to the last mail of that tool to
- * that address, and told to the tool in <plugin>_marandu_mail_in(array $mail).
+ * that address, and told to the tool in <plugin>_marandu_mail_in(array $mail). A mail that came back (a report of
+ * delivery, as the relay sends them to that mailbox) is not an answer: it goes to events::returned().
  *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
@@ -300,6 +301,19 @@ class inbox {
             foreach (array_slice($uids, 0, self::MOST) as $uid) {
                 $mail = $box->message($uid);
                 $state['lastuid'] = $uid;
+                if ($mail !== null && trim((string)($mail['report'] ?? '')) !== '') {
+                    // A mail that came back is not an answer: the address is noted and the tool hears it as a bounce.
+                    if ((int)$mail['time'] >= (int)$state['since']) {
+                        events::returned(
+                            $component,
+                            (string)$mail['report'],
+                            (string)($mail['returned'] ?? ''),
+                            (int)$mail['time'] ?: $now,
+                            $now
+                        );
+                    }
+                    continue;
+                }
                 if ($mail === null || ($own && $mail['email'] === \core_text::strtolower($own[0]))) {
                     continue;
                 }

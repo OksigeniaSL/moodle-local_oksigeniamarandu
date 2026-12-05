@@ -59,9 +59,11 @@ class page {
                 } else if ($domains) {
                     set_config('mailhome', implode(', ', array_unique(array_merge(settings::home_domains(), $domains))), self::C);
                 }
-            } else if ($do === 'site' || $do === 'mailjet') {
+            } else if ($do === 'site' || $do === 'mailjet' || $do === 'relay') {
                 if ($do === 'mailjet' && !check::ready()) {
                     $errors['way'] = get_string('mail:way:notready', self::C);
+                } else if ($do === 'relay' && (settings::relay()['host'] === '' || settings::from()[0] === '')) {
+                    $errors['way'] = get_string('mail:way:relaynotready', self::C);
                 } else {
                     set_config('mailway', $do, self::C);
                 }
@@ -135,7 +137,8 @@ class page {
             }
             if ($do === 'apart') {
                 $email = \core_text::strtolower(optional_param('toolfrom', '', PARAM_RAW_TRIMMED));
-                $ready = validate_email($email) ? check::sender_ready($email) : 'invalid';
+                // By the relay, the server of the organization takes its own addresses; by Mailjet, Mailjet has to have it.
+                $ready = !validate_email($email) ? 'invalid' : (settings::relay_chosen() ? 'ok' : check::sender_ready($email));
                 if ($ready !== 'ok') {
                     $errors['sender:' . $component] = get_string('mail:senders:error:' . $ready, self::C, $email);
                 } else {
@@ -166,6 +169,8 @@ class page {
             return (new \moodle_url($baseurl, ['part' => $part]))->out(false) . '#mrd-' . $part;
         };
         $mailjet = settings::mailjet_chosen();
+        $relay = settings::relay_chosen();
+        $relayhost = settings::relay()['host'];
         $checked = check::last();
         $ready = check::ready();
         $paused = mailer::paused($now);
@@ -239,7 +244,7 @@ class page {
             ['start' => usergetmidnight($now)]
         );
         $todayline = [];
-        foreach (['site', 'mailjet', 'failed'] as $what) {
+        foreach (['site', 'mailjet', 'relay', 'failed'] as $what) {
             if (!empty($today[$what])) {
                 $todayline[] = get_string('mail:today:' . $what, self::C, self::number((int)$today[$what]->n));
             }
@@ -262,6 +267,10 @@ class page {
                 'homeerror' => $errors['mailhome'] ?? '',
                 'sitefrom' => $CFG->noreplyaddress ?? '',
                 'mailjet' => $mailjet,
+                'relay' => $relay,
+                'site' => !$mailjet && !$relay,
+                'relayshown' => $relay || ($relayhost !== '' && $from !== ''),
+                'outrelay' => get_string('mail:out:relay', self::C, (object)['host' => $relayhost, 'from' => $from]),
                 'ready' => $ready,
                 'wayerror' => $errors['way'] ?? '',
                 'canmailjet' => $ready || $mailjet,
@@ -295,7 +304,7 @@ class page {
             ],
             'month' => $month,
             'microsoft' => $mailjet ? self::microsoft($saved === 'microsoft', $action('microsoft'), $now) : false,
-            'senders' => $mailjet ? self::senders($saved === 'senders', $action('senders'), $errors) : false,
+            'senders' => $mailjet || $relay ? self::senders($saved === 'senders', $action('senders'), $errors, $relay) : false,
             'today' => $todayline ? get_string('mail:today', self::C, implode(', ', $todayline))
                 : get_string('mail:today:none', self::C),
             'recent' => $recent,
@@ -359,9 +368,10 @@ class page {
      * @param bool $saved
      * @param string $action
      * @param array $errors
+     * @param bool $relay Whether everything goes by the relay of the organization (else, by Mailjet).
      * @return array
      */
-    private static function senders(bool $saved, string $action, array $errors): array {
+    private static function senders(bool $saved, string $action, array $errors, bool $relay = false): array {
         global $DB;
         $own = settings::senders();
         $boxes = inbox::all();
@@ -381,7 +391,8 @@ class page {
                 'apart' => $mine !== null,
                 'from' => $mine ? $mine[0] : '',
                 'fromname' => $mine && $mine[1] !== $fromname ? $mine[1] : '',
-                'shown' => $mine ? get_string('mail:senders:apart', self::C, (object)['email' => $mine[0], 'name' => $mine[1]])
+                'shown' => $mine ? get_string('mail:senders:apart' . ($relay ? 'relay' : ''), self::C, (object)['email' => $mine[0],
+                    'name' => $mine[1]])
                     : get_string('mail:senders:together', self::C, (object)['email' => $from, 'name' => $fromname]),
                 'error' => $errors['sender:' . $component] ?? '',
                 'inbox' => self::inbox_line($boxes[$component] ?? null),
@@ -392,6 +403,7 @@ class page {
         return [
             'saved' => $saved,
             'action' => $action,
+            'lead' => get_string($relay ? 'mail:senders:leadrelay' : 'mail:senders:lead', self::C),
             'namehint' => $fromname,
             'tools' => array_values($rows),
             'hastools' => !empty($rows),

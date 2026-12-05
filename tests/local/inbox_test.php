@@ -27,8 +27,10 @@ use local_oksigeniamarandu\local\listening_plugin;
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oksigeniamarandu\local\mail\inbox
+ * @covers     \local_oksigeniamarandu\local\mail\events
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(inbox::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(events::class)]
 final class inbox_test extends \advanced_testcase {
     /** The plugin, which listens here as a tool. */
     private const C = 'local_oksigeniamarandu';
@@ -136,6 +138,7 @@ final class inbox_test extends \advanced_testcase {
      */
     protected function tearDown(): void {
         inbox::fake_for_tests(null);
+        mailer::fake_relay_for_tests(null);
         parent::tearDown();
     }
 
@@ -309,5 +312,78 @@ final class inbox_test extends \advanced_testcase {
         $this->assertSame('site', api::mail_way());
         settings::set_sender('mod_forum', 'cocina@example.org', 'Cocina');
         $this->assertSame(['cocina@example.org', 'Cocina'], api::mail_sender('mod_forum'));
+    }
+
+    /**
+     * What comes back by the relay to the mailbox of a tool is not an answer: each address that failed for good is noted
+     * and its tool hears it as a bounce, found by the Message-ID of the mail or, without it, by the address; what was only
+     * delayed is left.
+     */
+    public function test_returned(): void {
+        global $DB;
+        $sink = $this->redirectEmails();
+        set_config('mjfrom', 'avisos@example.net', self::C);
+        settings::set_relay('smtp-relay.example.org:587');
+        set_config('mailway', 'relay', self::C);
+        settings::set_sender(self::C, 'cocina@example.org', 'Cocina');
+        $this->assertSame('relay', api::mail('ana@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C,
+            'ref' => 'welcome']));
+        $this->assertSame('relay', api::mail('luis@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C,
+            'ref' => 'menu']));
+        $header = $sink->get_messages()[0]->header;
+        $sink->close();
+        $this->assertSame(1, preg_match('/^Message-ID: (<mrd-\d+\.[a-z0-9]+@example\.org>)/m', $header, $match));
+        $ana = $DB->get_record(mailer::TABLE, ['email' => 'ana@example.com']);
+        $DB->set_field(mailer::TABLE, 'timesent', self::NOW - HOURSECS, ['component' => self::C]);
+
+        $daemon = ['email' => 'mailer-daemon@googlemail.com', 'name' => 'Mail Delivery Subsystem', 'auto' => true,
+            'subject' => 'Delivery Status Notification (Failure)'];
+        $report = fn(string $email, string $action, string $status) => "Reporting-MTA: dns; googlemail.com\r\n"
+            . "Arrival-Date: Sat, 05 Dec 2026 05:00:00 -0800\r\n\r\nFinal-Recipient: rfc822; " . $email . "\r\n"
+            . "Action: " . $action . "\r\nStatus: " . $status . "\r\nRemote-MTA: dns; mx.example.com\r\n"
+            . "Diagnostic-Code: smtp; 550-5.1.1 The email account that you tried to reach does\r\n"
+            . " not exist.\r\n";
+        $this->messages = [
+            4 => $this->mail(4, '', 'No se ha podido entregar.', self::NOW - 600, $daemon + [
+                'report' => $report('ana@example.com', 'failed', '5.1.1'),
+                'returned' => "From: Cocina <cocina@example.org>\r\nMessage-ID:\r\n " . $match[1] . "\r\nSubject: El comedor\r\n"]),
+            5 => $this->mail(5, '', 'Retrasado.', self::NOW - 500, $daemon + [
+                'report' => $report('luis@example.com', 'delayed', '4.4.1'), 'returned' => '']),
+            6 => $this->mail(6, '', 'No se ha podido entregar.', self::NOW - 400, $daemon + [
+                'report' => $report('luis@example.com', 'failed', '5.2.1'), 'returned' => '']),
+            7 => $this->mail(7, 'eva@example.com', 'Gracias.', self::NOW - 300),
+        ];
+        $this->assertSame('', inbox::set(self::C, 'imap.example.org:993', 'cocina@example.org', 'abcd', self::NOW, self::NOW));
+
+        // Only the answer is kept and told.
+        $this->assertCount(1, listening_plugin::$mailin);
+        $this->assertSame('eva@example.com', listening_plugin::$mailin[0]['email']);
+        $this->assertSame(1, $DB->count_records(inbox::TABLE));
+        // Two bounces, each with its mail.
+        $this->assertCount(2, listening_plugin::$mail);
+        [$first, $second] = listening_plugin::$mail;
+        $this->assertSame(['ana@example.com', 'bounce', 'welcome'], [$first[0], $first[1], $first[3]]);
+        $this->assertSame('5.1.1 550-5.1.1 The email account that you tried to reach does not exist.', $first[2]);
+        $this->assertSame(['luis@example.com', 'bounce', 'menu'], [$second[0], $second[1], $second[3]]);
+        $this->assertSame('bounce', events::state('ana@example.com')['event']);
+        $this->assertSame('failed', $DB->get_field(mailer::TABLE, 'status', ['id' => $ana->id]));
+        $this->assertStringStartsWith('bounce: 5.1.1', $DB->get_field(mailer::TABLE, 'error', ['id' => $ana->id]));
+        // Nothing more goes to them.
+        $this->assertSame('bad', api::mail('ana@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C]));
+    }
+
+    /**
+     * The addresses a report says failed for good; what was delayed or failed for a while is not one.
+     */
+    public function test_failures(): void {
+        $report = "Reporting-MTA: dns; example.net\n\nOriginal-Recipient: rfc822;Ana@Example.com\nFinal-Recipient: rfc822;"
+            . " ana@example.com\nAction: failed\nStatus: 5.1.1 (bad mailbox)\nDiagnostic-Code: smtp; 550 No such user\n\n"
+            . "Final-Recipient: rfc822; bob@example.com\nAction: delayed\nStatus: 4.4.7\n\n"
+            . "Final-Recipient: rfc822; eva@example.com\nAction: failed\nStatus: 4.2.2\n";
+        $this->assertSame(
+            [['email' => 'ana@example.com', 'status' => '5.1.1', 'said' => '550 No such user']],
+            events::failures($report)
+        );
+        $this->assertSame([], events::failures('Esto no es un informe.'));
     }
 }

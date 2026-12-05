@@ -159,6 +159,8 @@ final class imap_box_test extends \advanced_testcase {
             'html' => '<p>Sí, se queda.</p>',
             'files' => ['informe.pdf'],
             'auto' => false,
+            'report' => '',
+            'returned' => '',
         ], $mail);
         // Only the text and the HTML are fetched, without marking them as read; never the attachment.
         $this->assertSame([['BODY.PEEK[1.1]'], ['BODY.PEEK[1.2]']], $asked);
@@ -181,5 +183,37 @@ final class imap_box_test extends \advanced_testcase {
             [$mail['email'], $mail['name'], $mail['messageid'], $mail['text'], $mail['html'], $mail['files'], $mail['auto']]
         );
         $this->assertSame([['BODY.PEEK[1]']], $asked);
+    }
+
+    /**
+     * A mail that came back, as Gmail writes it: its text for a person, the report of delivery and the mail itself, of
+     * which only the headers are fetched.
+     */
+    public function test_report(): void {
+        $header = new \rcube_message_header();
+        $header->from = 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>';
+        $header->subject = 'Delivery Status Notification (Failure)';
+        $header->timestamp = 1796407200;
+        $header->others = [];
+        $header->bodystructure = self::structure('(((("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" 300 8 NIL NIL NIL)'
+            . '("TEXT" "HTML" ("CHARSET" "UTF-8") NIL NIL "QUOTED-PRINTABLE" 2000 40 NIL NIL NIL) "ALTERNATIVE" ("BOUNDARY" "x")'
+            . ' NIL NIL)("IMAGE" "PNG" ("NAME" "icon.png") "<icon.png>" NIL "BASE64" 1000 NIL ("INLINE" ("FILENAME" "icon.png"))'
+            . ' NIL) "RELATED" ("BOUNDARY" "y") NIL NIL)("MESSAGE" "DELIVERY-STATUS" NIL NIL NIL "7BIT" 400 NIL NIL NIL NIL)'
+            . '("MESSAGE" "RFC822" NIL NIL NIL "7BIT" 5000 ("Sat, 5 Dec 2026 05:00:00 +0000" "El comedor" ((NIL NIL "cocina" '
+            . '"example.org")) ((NIL NIL "cocina" "example.org")) ((NIL NIL "cocina" "example.org")) ((NIL NIL "ana" '
+            . '"example.com")) NIL NIL NIL "<mrd-5.abc@example.org>") ("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" 10 1 NIL'
+            . ' NIL NIL) 120 NIL NIL NIL NIL) "REPORT" ("BOUNDARY" "z" "REPORT-TYPE" "delivery-status") NIL NIL)');
+        $report = "Reporting-MTA: dns; googlemail.com\r\n\r\nFinal-Recipient: rfc822; ana@example.com\r\nAction: failed\r\n"
+            . "Status: 5.1.1\r\n";
+        $returned = "From: Cocina <cocina@example.org>\r\nMessage-ID: <mrd-5.abc@example.org>\r\nSubject: El comedor\r\n\r\n";
+        $asked = [];
+        $mail = $this->box($header, ['1.1.1' => 'No se ha podido entregar.', '1.1.2' => '<p>No se ha podido entregar.</p>',
+            '2' => $report, '3.HEADER' => $returned], $asked)->message(5);
+        $this->assertSame(
+            ['mailer-daemon@googlemail.com', 'No se ha podido entregar.', ['icon.png'], true, $report, $returned],
+            [$mail['email'], $mail['text'], $mail['files'], $mail['auto'], $mail['report'], $mail['returned']]
+        );
+        $this->assertSame([['BODY.PEEK[1.1.1]'], ['BODY.PEEK[1.1.2]'], ['BODY.PEEK[2]'], ['BODY.PEEK[3.HEADER]']], $asked);
+        $this->assertSame([['email' => 'ana@example.com', 'status' => '5.1.1', 'said' => '']], events::failures($mail['report']));
     }
 }

@@ -17,7 +17,8 @@
 namespace local_oksigeniamarandu\local\mail;
 
 /**
- * What Mailjet tells of the mails (mailjet.php): a mail that came back for good, was blocked or was marked as spam. The
+ * What Mailjet tells of the mails (mailjet.php), and what comes back to a mailbox Marandu reads of the mails sent by the
+ * relay (returned()): a mail that came back for good, was blocked or was marked as spam. The
  * address is noted, so that it receives nothing more (or, after spam, no more sends to many), and the plugin whose mail
  * it was hears it; a mail Marandu did not send (the id it carries is not one of its own) goes to every plugin that
  * listens, and each knows its own.
@@ -63,6 +64,15 @@ class events {
             if (preg_match('/^mrd-(\d+)$/', (string)($event['CustomID'] ?? ''), $match)) {
                 $row = $DB->get_record(mailer::TABLE, ['id' => (int)$match[1]], 'id, component, ref, email, status');
             }
+            if ($what !== 'spam' && self::sender_refused($said)) {
+                // Refused for who sent it (its signature, DMARC, a policy), not for the address: the mail did not arrive,
+                // but the address receives as before, and the tool sends it again by another way if it wants.
+                if ($row) {
+                    $DB->update_record(mailer::TABLE, (object)['id' => $row->id, 'status' => 'failed',
+                        'error' => \core_text::substr($what . ': ' . $said, 0, 250)]);
+                }
+                continue;
+            }
             if ($row && $what !== 'spam') {
                 $DB->update_record(mailer::TABLE, (object)['id' => $row->id, 'status' => 'failed',
                     'error' => \core_text::substr($what . ': ' . $said, 0, 250)]);
@@ -72,6 +82,113 @@ class events {
             $taken++;
         }
         return $taken;
+    }
+
+    /**
+     * Takes what came back to a mailbox Marandu reads (a report of delivery, RFC 3464) of a mail sent by the relay: each
+     * address that failed for good is noted, so that it receives nothing more, and the tool hears it as a bounce. What
+     * failed for a while, or was only delayed, is left: the server tries it again.
+     *
+     * @param string $component The tool whose mailbox it is.
+     * @param string $report The part message/delivery-status.
+     * @param string $headers The headers of the mail that came back, if the report brings them.
+     * @param int $time When it came back.
+     * @param int $now
+     * @return int How many addresses were taken.
+     */
+    public static function returned(string $component, string $report, string $headers, int $time, int $now): int {
+        global $DB;
+        $row = null;
+        if (preg_match('/^message-id:\s*<?mrd-(\d+)\./im', self::unfold($headers), $match)) {
+            $row = $DB->get_record(mailer::TABLE, ['id' => (int)$match[1]], 'id, component, ref, email, status');
+        }
+        $taken = 0;
+        foreach (self::failures($report) as $failure) {
+            $email = $failure['email'];
+            $mine = $row && $row->email === $email ? $row : null;
+            if (!$mine) {
+                // Without the id of the mail: the last one of the tool to that address.
+                $last = $DB->get_records_select(
+                    mailer::TABLE,
+                    'email = :email AND component = :component AND timesent IS NOT NULL AND timesent <= :time',
+                    ['email' => $email, 'component' => $component, 'time' => $time + MINSECS],
+                    'timesent DESC, id DESC',
+                    'id, component, ref, email, status',
+                    0,
+                    1
+                );
+                $mine = $last ? reset($last) : null;
+            }
+            $said = trim($failure['status'] . ' ' . $failure['said']);
+            if (self::sender_refused($said)) {
+                // Refused for who sent it, not for the address: the mail did not arrive, the address receives as before.
+                if ($mine) {
+                    $DB->update_record(mailer::TABLE, (object)['id' => $mine->id, 'status' => 'failed',
+                        'error' => \core_text::substr('refused: ' . $said, 0, 250)]);
+                }
+                continue;
+            }
+            if ($mine) {
+                $DB->update_record(mailer::TABLE, (object)['id' => $mine->id, 'status' => 'failed',
+                    'error' => \core_text::substr('bounce: ' . $said, 0, 250)]);
+            }
+            $tool = $mine && $mine->component !== null ? (string)$mine->component : $component;
+            self::note($email, 'bounce', $said, $tool, $now);
+            mailer::tell($tool, $email, 'bounce', $said, $mine ? (string)$mine->ref : '', $time);
+            $taken++;
+        }
+        return $taken;
+    }
+
+    /**
+     * The addresses a report of delivery says failed for good (Action: failed, or a status 5.x.x).
+     *
+     * @param string $report
+     * @return array[] Each with email, status (such as 5.1.1) and said (what the server of the address said).
+     */
+    public static function failures(string $report): array {
+        $out = [];
+        foreach (preg_split('/\R\s*\R/', trim(self::unfold($report))) as $block) {
+            $fields = [];
+            foreach (preg_split('/\R/', $block) as $line) {
+                if (preg_match('/^([A-Za-z-]+)\s*:\s*(.*)$/', $line, $match)) {
+                    $fields[\core_text::strtolower($match[1])] = trim($match[2]);
+                }
+            }
+            $recipient = $fields['final-recipient'] ?? ($fields['original-recipient'] ?? '');
+            $email = \core_text::strtolower(trim(strpos($recipient, ';') !== false
+                ? substr($recipient, strpos($recipient, ';') + 1) : $recipient, " \t<>"));
+            $status = preg_match('/\d\.\d{1,3}\.\d{1,3}/', $fields['status'] ?? '', $match) ? $match[0] : '';
+            $action = \core_text::strtolower($fields['action'] ?? '');
+            if (!validate_email($email) || ($action !== 'failed' && $action !== '') || strpos($status, '5.') !== 0) {
+                continue;
+            }
+            $said = (string)($fields['diagnostic-code'] ?? '');
+            $said = trim(strpos($said, ';') !== false ? substr($said, strpos($said, ';') + 1) : $said);
+            $out[$email] = ['email' => $email, 'status' => $status, 'said' => \core_text::substr($said, 0, 200)];
+        }
+        return array_values($out);
+    }
+
+    /**
+     * Whether what the server said refuses the sender, not the address: authentication (DKIM, SPF, DMARC) or a policy,
+     * such as a mail Mailjet lets go once its signature is gone from the domain.
+     *
+     * @param string $said
+     * @return bool
+     */
+    public static function sender_refused(string $said): bool {
+        return (bool)preg_match('/dmarc|dkim|\bspf\b|policy|authenticat|unauthenticated|\b5\.7\.(1|2[0-9]|7)\b/i', $said);
+    }
+
+    /**
+     * Headers with their folded lines put back on one.
+     *
+     * @param string $text
+     * @return string
+     */
+    private static function unfold(string $text): string {
+        return preg_replace('/\R[ \t]+/', ' ', $text);
     }
 
     /**

@@ -186,11 +186,8 @@ class check {
         if ($routed) {
             // By the way a mail to that address goes now (the mail of the site for Microsoft, Mailjet for the rest).
             $way = mailer::send($letter, $now);
-            return ['ok' => in_array($way, ['site', 'mailjet'], true), 'way' => $way, 'error' => in_array(
-                $way,
-                ['site', 'mailjet'],
-                true
-            ) ? '' : $way];
+            $went = in_array($way, ['site', 'mailjet', 'relay'], true);
+            return ['ok' => $went, 'way' => $way, 'error' => $went ? '' : $way];
         }
         $result = mailer::test($letter, $now);
         set_config('mailtest', json_encode(['to' => $email, 'time' => $now] + $result), self::C);

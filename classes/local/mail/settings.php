@@ -17,9 +17,10 @@
 namespace local_oksigeniamarandu\local\mail;
 
 /**
- * How the mails of the plugins go out: the domains of home, which go by the mail of the site, and the way of the rest,
- * the mail of the site too or Mailjet from the authenticated domain of the organization, with its keys, its sender, the
- * address to answer to and the quota of the month.
+ * How the mails of the plugins go out: all by the SMTP relay of the organization, with its server and its pace; or the
+ * domains of home, which go by the mail of the site, and the way of the rest, the mail of the site too or Mailjet from the
+ * authenticated domain of the organization, with its keys, its sender, the address to answer to and the quota of the
+ * month.
  *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
@@ -40,6 +41,12 @@ class settings {
 
     /** The most mails a day to Microsoft by the mail of the site; past it, by Mailjet. */
     public const SITECAP = 1500;
+
+    /** The mails a minute of what waits, by the relay, until the site says another: a pace no server takes for a flood. */
+    public const RELAYRATE = 30;
+
+    /** The most mails a day of what waits, by the relay (Google takes some 10,000 recipients a day, with room left). */
+    public const RELAYCAP = 9000;
 
     /**
      * The domains of home: what is written on the page, or the domain of the no-reply address of the site.
@@ -99,6 +106,112 @@ class settings {
      */
     public static function mailjet_chosen(): bool {
         return get_config(self::C, 'mailway') === 'mailjet' && self::keys() !== null && self::from()[0] !== '';
+    }
+
+    /**
+     * Whether every mail of the tools goes by the SMTP relay of the organization (its own mail service, such as the relay
+     * of Google Workspace or of Microsoft 365): chosen, with its server and the sender of the organization. Then Mailjet is
+     * not used at all, and there is no lane for Microsoft: the relay is the mail of the organization itself.
+     *
+     * @return bool
+     */
+    public static function relay_chosen(): bool {
+        return get_config(self::C, 'mailway') === 'relay' && self::relay()['host'] !== '' && self::from()[0] !== '';
+    }
+
+    /**
+     * The SMTP relay of the organization, without its password.
+     *
+     * @return array host, port, secure (tls, ssl or empty), user, rate (mails a minute of what waits) and cap (mails a
+     *     day of what waits).
+     */
+    public static function relay(): array {
+        $server = trim((string)get_config(self::C, 'relayhost'));
+        $port = 587;
+        if (preg_match('/^(.+):(\d+)$/', $server, $match)) {
+            $server = $match[1];
+            $port = (int)$match[2];
+        }
+        $secure = (string)get_config(self::C, 'relaysecure');
+        $rate = get_config(self::C, 'relayrate');
+        $cap = get_config(self::C, 'relaycap');
+        return [
+            'host' => preg_match('/^[a-z0-9.-]+$/i', $server) ? \core_text::strtolower($server) : '',
+            'port' => $port,
+            'secure' => in_array($secure, ['tls', 'ssl', 'none'], true) ? ($secure === 'none' ? '' : $secure) : 'tls',
+            'user' => trim((string)get_config(self::C, 'relayuser')),
+            'rate' => $rate === false || $rate === '' ? self::RELAYRATE : max(1, (int)$rate),
+            'cap' => $cap === false || $cap === '' ? self::RELAYCAP : max(0, (int)$cap),
+        ];
+    }
+
+    /**
+     * The password of the relay, when it asks for one; empty when it takes the server by its address, as the relay of
+     * Google does.
+     *
+     * @return string
+     */
+    public static function relay_password(): string {
+        $kept = (string)get_config(self::C, 'relaypass');
+        if ($kept === '') {
+            return '';
+        }
+        try {
+            return \core\encryption::decrypt($kept);
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
+     * Keeps the relay of the organization: its server (with its port after a colon), how it is secured, its user and
+     * password (empty, for a relay that takes the server by its address), and its pace.
+     *
+     * @param string $host
+     * @param string $secure tls, ssl or none.
+     * @param string|null $user Null leaves it as it is.
+     * @param string|null $password Null leaves it as it is.
+     * @param int|null $rate
+     * @param int|null $cap
+     */
+    public static function set_relay(
+        string $host,
+        string $secure = 'tls',
+        ?string $user = null,
+        ?string $password = null,
+        ?int $rate = null,
+        ?int $cap = null
+    ): void {
+        set_config('relayhost', \core_text::strtolower(trim($host)), self::C);
+        set_config('relaysecure', in_array($secure, ['tls', 'ssl', 'none'], true) ? $secure : 'tls', self::C);
+        if ($user !== null) {
+            set_config('relayuser', trim($user), self::C);
+        }
+        if ($password !== null) {
+            set_config('relaypass', $password === '' ? '' : \core\encryption::encrypt($password), self::C);
+        }
+        if ($rate !== null) {
+            set_config('relayrate', max(1, $rate), self::C);
+        }
+        if ($cap !== null) {
+            set_config('relaycap', max(0, $cap), self::C);
+        }
+    }
+
+    /**
+     * The address that receives what comes back of a mail by the relay (its envelope sender): that of the tool, when it
+     * writes from its own, which Marandu reads; if not, the one the site gives, or the sender of the organization.
+     *
+     * @param string $component
+     * @return string
+     */
+    public static function relay_bounce(string $component): string {
+        $own = self::sender($component);
+        if ($own) {
+            return $own[0];
+        }
+        $email = trim((string)get_config(self::C, 'relaybounce'));
+        return validate_email($email) ? \core_text::strtolower($email) : self::from()[0];
     }
 
     /**

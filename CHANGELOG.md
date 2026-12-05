@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.88.0 (2026-12-05)
+
+- A new way for the mails of the tools: the SMTP relay of the organization (its own mail service, such as the relay of
+  Google Workspace). Once chosen (`cli/mail.php --relay-host=… --way=relay`, or on the page «Mail» once it is set),
+  every mail goes by it: out, home and to Microsoft, and the tools with an address of their own, from it. Mailjet is
+  not used then, and the notices of Moodle a tool marks go by the relay too.
+- What waits in the line goes at a pace a minute (30 by default, `--relay-rate`) and up to a cap a day (9,000 by
+  default, `--relay-cap`); a relay that takes nothing stops the pass, and the rest waits for the next minute. A mail to
+  one person goes at once; if the relay fails then, a tool with its own address waits and tries again, and the rest
+  goes by the mail of the site.
+- What comes back goes to a mailbox that is read: that of the tool with its own address, or the one the site gives
+  (`--relay-bounce`, read with `--inbox=local_oksigeniamarandu`). Each mail carries its id in its Message-ID. The reports
+  of delivery that arrive there are not answers: an address that failed for good is noted, and its tool hears it as a
+  bounce, as with Mailjet.
+- Every mail by the relay brings the way out of one touch (List-Unsubscribe with the page and the mail, and
+  List-Unsubscribe-Post).
+- An event of Mailjet, or a report of the relay, that refuses the sender (DMARC, DKIM, SPF, a policy) does not mark the
+  address: the mail failed, but the address receives as before.
+- `api::mail_way()` says relay; `api::mail()` says relay for a mail that went by it.
+
 ## 0.87.3 (2026-12-04)
 
 - A mailbox of a tool that cannot be read for half an hour is told, once, to whoever is told of the limits (the

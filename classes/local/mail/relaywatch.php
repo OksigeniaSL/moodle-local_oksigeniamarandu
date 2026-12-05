@@ -98,14 +98,17 @@ class relaywatch {
     }
 
     /**
-     * Who hears it: the addresses of the limits, or the administrators of the site when there are none.
+     * Who hears it: the addresses of the limits, or the administrators of the site who read their mail when there are
+     * none.
      *
      * @return string[]
      */
     public static function emails(): array {
         $emails = limits::emails();
         if (!$emails) {
-            $emails = array_values(array_filter(array_map(fn($user) => (string)$user->email, get_admins()), 'validate_email'));
+            // Without the accounts nobody reads: suspended, or that cannot log in (that of the server).
+            $admins = array_filter(get_admins(), fn($user) => !$user->suspended && $user->auth !== 'nologin');
+            $emails = array_values(array_filter(array_map(fn($user) => (string)$user->email, $admins), 'validate_email'));
         }
         return array_values(array_unique(array_map(fn($email) => \core_text::strtolower($email), $emails)));
     }

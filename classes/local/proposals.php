@@ -414,7 +414,8 @@ class proposals {
                 return $list;
             }
         }
-        return array_values(array_filter(get_admins(), fn($user) => !$user->suspended));
+        // Without the accounts nobody reads: suspended, or that cannot log in (that of the server, which the cron runs as).
+        return array_values(array_filter(get_admins(), fn($user) => !$user->suspended && $user->auth !== 'nologin'));
     }
 
     /**

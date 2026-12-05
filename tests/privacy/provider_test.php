@@ -75,9 +75,37 @@ final class provider_test extends provider_testcase {
             'local_oksigeniamarandu_bulk', 'local_oksigeniamarandu_teamconv', 'local_oksigeniamarandu_teammsg',
             'local_oksigeniamarandu_teamread', 'local_oksigeniamarandu_mail', 'local_oksigeniamarandu_mailbad',
             'local_oksigeniamarandu_mailout', 'mailjet', 'proposalreceiver', 'local_oksigeniamarandu_note',
-            'local_oksigeniamarandu_help', 'local_oksigeniamarandu_vmember', 'local_oksigeniamarandu_vpoll'],
+            'local_oksigeniamarandu_help', 'local_oksigeniamarandu_vmember', 'local_oksigeniamarandu_vpoll',
+            'local_oksigeniamarandu_mailin'],
             $names
         );
+    }
+
+    /**
+     * The answers of a person to the mails of a tool, matched to their account or from its address, are among their data;
+     * deleted, they go with their attachments.
+     */
+    public function test_answers(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user(['email' => 'Ana@Example.com']);
+        $now = time();
+        $row = fn(array $more) => $DB->insert_record(\local_oksigeniamarandu\local\mail\inbox::TABLE, (object)($more + [
+            'component' => 'local_oksigeniamarandu', 'subject' => 'Re: El comedor', 'body' => 'Se queda.', 'fresh' => 'Se queda.',
+            'auto' => 0, 'timesent' => $now, 'timecreated' => $now]));
+        $mine = $row(['email' => 'ana@example.com']);
+        $matched = $row(['email' => 'otra@example.com', 'userid' => $user->id]);
+        $other = $row(['email' => 'luis@example.com']);
+        get_file_storage()->create_file_from_string(['contextid' => \context_system::instance()->id,
+            'component' => 'local_oksigeniamarandu', 'filearea' => \local_oksigeniamarandu\local\mail\inbox::FILES,
+            'itemid' => $mine, 'filepath' => '/', 'filename' => 'justificante.pdf'], '%PDF');
+        $contexts = array_map('intval', provider::get_contexts_for_userid((int)$user->id)->get_contextids());
+        $this->assertContains((int)\context_system::instance()->id, $contexts);
+        provider::delete_user((int)$user->id);
+        $this->assertFalse($DB->record_exists(\local_oksigeniamarandu\local\mail\inbox::TABLE, ['id' => $mine]));
+        $this->assertFalse($DB->record_exists(\local_oksigeniamarandu\local\mail\inbox::TABLE, ['id' => $matched]));
+        $this->assertTrue($DB->record_exists(\local_oksigeniamarandu\local\mail\inbox::TABLE, ['id' => $other]));
+        $this->assertSame([], \local_oksigeniamarandu\local\mail\inbox::files('local_oksigeniamarandu', $mine));
     }
 
     /**

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.91.3 (2026-12-05)
+
+- The answers read from the mailbox of a tool, with their attachments, are declared to the privacy API, exported with
+  the data of a person and deleted with it (matched to their account, or from its address); so are the copies of
+  «Mail sent» and, of a proposal, what was answered and who passed it to Oksigenia.
+- The suggestions and the warnings of the mail that does not go, when they fall to the administrators, leave out the
+  accounts nobody reads: suspended, or that cannot log in (the account of the server, which the cron runs as).
+
 ## 0.91.2 (2026-12-05)
 
 - «Mail sent», with the review of the screens: in dark mode the lines of the list and the chips are no longer underlined

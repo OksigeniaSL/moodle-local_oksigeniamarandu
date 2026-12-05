@@ -47,8 +47,10 @@ use local_oksigeniamarandu\local\channel;
 use local_oksigeniamarandu\local\consent;
 use local_oksigeniamarandu\local\history;
 use local_oksigeniamarandu\local\joinask;
+use local_oksigeniamarandu\local\mail\inbox;
 use local_oksigeniamarandu\local\mail\mailer;
 use local_oksigeniamarandu\local\mail\optout;
+use local_oksigeniamarandu\local\mail\sent;
 use local_oksigeniamarandu\local\notes;
 use local_oksigeniamarandu\local\outside;
 use local_oksigeniamarandu\local\proposals;
@@ -180,6 +182,8 @@ class provider implements
             'doneby' => 'privacy:metadata:proposal:doneby',
             'browser' => 'privacy:metadata:proposal:browser',
             'anchors' => 'privacy:metadata:proposal:anchors',
+            'note' => 'privacy:metadata:proposal:note',
+            'remoteby' => 'privacy:metadata:proposal:remoteby',
             'timecreated' => 'privacy:metadata:proposal:timecreated',
         ], 'privacy:metadata:proposal');
         $collection->add_database_table(notes::TABLE, [
@@ -243,8 +247,18 @@ class provider implements
             'userid' => 'privacy:metadata:mail:userid',
             'email' => 'privacy:metadata:mail:email',
             'subject' => 'privacy:metadata:mail:subject',
+            'payload' => 'privacy:metadata:mail:payload',
             'timesent' => 'privacy:metadata:mail:timesent',
         ], 'privacy:metadata:mail');
+        $collection->add_database_table(inbox::TABLE, [
+            'email' => 'privacy:metadata:mailin:email',
+            'name' => 'privacy:metadata:mailin:name',
+            'subject' => 'privacy:metadata:mailin:subject',
+            'body' => 'privacy:metadata:mailin:body',
+            'files' => 'privacy:metadata:mailin:files',
+            'userid' => 'privacy:metadata:mailin:userid',
+            'timesent' => 'privacy:metadata:mailin:timesent',
+        ], 'privacy:metadata:mailin');
         $collection->add_database_table(mailer::BAD, [
             'email' => 'privacy:metadata:mailbad:email',
             'event' => 'privacy:metadata:mailbad:event',
@@ -301,7 +315,8 @@ class provider implements
             || $DB->record_exists(team::MESSAGES, ['userid' => $userid])
             || $DB->record_exists(team::READS, ['userid' => $userid])
             || $DB->record_exists_select(team::CONVS, 'usera = ? OR userb = ?', [$userid, $userid])
-            || $DB->record_exists_select(proposals::TABLE, 'userid = ? OR doneby = ?', [$userid, $userid])
+            || $DB->record_exists_select(proposals::TABLE, 'userid = ? OR doneby = ? OR remoteby = ?', [$userid, $userid, $userid])
+            || self::answers_of($userid)
             || $DB->record_exists(notes::TABLE, ['userid' => $userid])
             || $DB->record_exists(notes::HELP, ['userid' => $userid])
             || $DB->record_exists(mailer::TABLE, ['userid' => $userid])
@@ -340,6 +355,12 @@ class provider implements
         $userlist->add_from_sql('userb', 'SELECT userb FROM {' . team::CONVS . '} WHERE userb > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . proposals::TABLE . '}', []);
         $userlist->add_from_sql('doneby', 'SELECT doneby FROM {' . proposals::TABLE . '} WHERE doneby > 0', []);
+        $userlist->add_from_sql('remoteby', 'SELECT remoteby FROM {' . proposals::TABLE . '} WHERE remoteby > 0', []);
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT userid FROM {' . inbox::TABLE . '} WHERE userid > 0',
+            []
+        );
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . notes::TABLE . '} WHERE userid > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . notes::HELP . '} WHERE userid > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {' . mailer::TABLE . '} WHERE userid > 0', []);
@@ -440,6 +461,10 @@ class provider implements
                 return ['tool' => $one->component, 'piece' => (string)$one->label, 'text' => $one->body,
                     'time' => transform::datetime($one->timecreated)];
             }, $DB->get_records(notes::TABLE, ['userid' => $userid], 'id'))),
+            'answers' => array_values(array_map(function ($one) {
+                return ['tool' => $one->component, 'from' => $one->email, 'subject' => (string)$one->subject,
+                    'text' => (string)$one->body, 'time' => transform::datetime($one->timesent)];
+            }, self::answers_of($userid))),
             'mails' => array_values(array_map(function ($one) {
                 return ['subject' => (string)$one->subject, 'email' => $one->email, 'way' => (string)$one->way,
                     'status' => $one->status, 'time' => transform::datetime((int)($one->timesent ?: $one->timequeued))];
@@ -520,6 +545,9 @@ class provider implements
         $DB->delete_records(team::MESSAGES);
         $DB->delete_records(team::CONVS);
         get_file_storage()->delete_area_files($context->id, 'local_oksigeniamarandu', proposals::AREA);
+        get_file_storage()->delete_area_files($context->id, 'local_oksigeniamarandu', inbox::FILES);
+        get_file_storage()->delete_area_files($context->id, 'local_oksigeniamarandu', sent::AREA);
+        $DB->delete_records(inbox::TABLE);
         $DB->delete_records(proposals::TABLE);
         $DB->delete_records(notes::TABLE);
         $DB->delete_records(notes::HELP);
@@ -618,7 +646,18 @@ class provider implements
             $DB->delete_records(optout::TABLE, ['email' => \core_text::strtolower((string)$email)]);
         }
         $DB->delete_records(mailer::TABLE, ['userid' => $userid]);
+        // Their answers to the mails of a tool, with their attachments.
+        foreach (self::answers_of($userid) as $answer) {
+            get_file_storage()->delete_area_files(
+                \context_system::instance()->id,
+                'local_oksigeniamarandu',
+                inbox::FILES,
+                (int)$answer->id
+            );
+            $DB->delete_records(inbox::TABLE, ['id' => $answer->id]);
+        }
         $DB->set_field(proposals::TABLE, 'doneby', null, ['doneby' => $userid]);
+        $DB->set_field(proposals::TABLE, 'remoteby', null, ['remoteby' => $userid]);
         foreach ($links as $link) {
             if ($link->contactid && !$DB->record_exists(consent::LINKS, ['contactid' => $link->contactid])) {
                 $DB->delete_records(consent::LOG, ['contactid' => $link->contactid]);
@@ -635,5 +674,22 @@ class provider implements
                 $DB->delete_records(consent::CONTACTS, ['id' => $link->contactid]);
             }
         }
+    }
+
+    /**
+     * The answers to the mails of the tools of a person: matched to their account, or from its address.
+     *
+     * @param int $userid
+     * @return \stdClass[]
+     */
+    private static function answers_of(int $userid): array {
+        global $DB;
+        $email = \core_text::strtolower((string)$DB->get_field('user', 'email', ['id' => $userid]));
+        return $DB->get_records_select(
+            inbox::TABLE,
+            'userid = :userid' . ($email !== '' ? ' OR email = :email' : ''),
+            ['userid' => $userid, 'email' => $email],
+            'id'
+        );
     }
 }

@@ -145,8 +145,15 @@ final class relaywatch_test extends \advanced_testcase {
      * Without addresses for the limits, the administrators hear it.
      */
     public function test_emails(): void {
+        global $CFG;
         set_config('capemail', '', self::C);
+        // The account of the server (nologin, which the cron runs as) and a suspended one are administrators nobody reads.
+        $server = $this->getDataGenerator()->create_user(['auth' => 'nologin', 'email' => 'servidor@example.org']);
+        $away = $this->getDataGenerator()->create_user(['suspended' => 1, 'email' => 'fuera@example.org']);
+        set_config('siteadmins', implode(',', [get_admin()->id, $server->id, $away->id]));
         $this->assertSame([\core_text::strtolower(get_admin()->email)], relaywatch::emails());
+        $this->assertSame([(int)get_admin()->id], array_map(fn($user) => (int)$user->id, proposals::site_people()));
+        $this->assertNotEmpty($CFG->siteadmins);
     }
 
     /**

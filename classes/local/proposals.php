@@ -341,14 +341,16 @@ class proposals {
     }
 
     /**
-     * What to call a person, as the answers greet them and the cards name them: the name they go by in their family
-     * records (Oksigenia Family 0.3.48 or later), else the account's alternate name, else the first name. Here and not
-     * shared, so that the piece works in any plugin.
+     * What to call a person, as the answers greet them and the cards name them: as Oksigenia Family says it (0.3.48 or
+     * later); without it, the alternate name of the account of a person of the staff (a role of teacher, non-editing
+     * teacher, manager or course creator; anybody else may have written anything in it); else the first name. Here and
+     * not shared, so that the piece works in any plugin.
      *
      * @param \stdClass|null $user The account, with id, firstname and, if it has it, alternatename.
      * @return string Empty without an account.
      */
     public static function call_name(?\stdClass $user): string {
+        global $DB;
         if (!$user || empty($user->id)) {
             return '';
         }
@@ -357,9 +359,20 @@ class proposals {
             if ($name !== '') {
                 return $name;
             }
+        } else {
+            $alternate = trim((string)($user->alternatename ?? ''));
+            $staff = $alternate !== '' && $DB->record_exists_sql(
+                "SELECT 1
+                   FROM {role_assignments} ra
+                   JOIN {role} r ON r.id = ra.roleid
+                  WHERE ra.userid = :userid AND r.archetype IN ('editingteacher', 'teacher', 'manager', 'coursecreator')",
+                ['userid' => (int)$user->id]
+            );
+            if ($staff) {
+                return $alternate;
+            }
         }
-        $alternate = trim((string)($user->alternatename ?? ''));
-        return $alternate !== '' ? $alternate : trim((string)($user->firstname ?? ''));
+        return trim((string)($user->firstname ?? ''));
     }
 
     /**

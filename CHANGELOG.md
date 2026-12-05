@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.89.3 (2026-12-05)
+
+- The name a person goes by, as Oksigenia Family says it; without it, the alternate name of an account only for a
+  person of the staff (a role of teacher, non-editing teacher, manager or course creator): anybody else may have written
+  anything in it. The piece of the suggestions says the same.
+
 ## 0.89.2 (2026-12-05)
 
 - The mailbox of a tool may be read by a person too, who may archive or delete a mail before the pass: its folders change

@@ -26,8 +26,9 @@ namespace local_oksigeniamarandu\local;
  */
 class names {
     /**
-     * The name the person goes by: the one of their family records, with Oksigenia Family 0.3.48 or later; else the
-     * account's alternate name, which a site may fill for its staff; else the first name.
+     * The name the person goes by: as Oksigenia Family says it (0.3.48 or later: the name of their family records, or
+     * the alternate name of a person of the staff); without it, the alternate name of the account of a person of the
+     * staff (anybody else may have written anything in it); else the first name.
      *
      * @param \stdClass|null $user The account, with id, firstname and, if it has it, alternatename.
      * @return string Empty without an account.
@@ -41,8 +42,29 @@ class names {
             if ($name !== '') {
                 return $name;
             }
+        } else {
+            $alternate = trim((string)($user->alternatename ?? ''));
+            if ($alternate !== '' && self::staff((int)$user->id)) {
+                return $alternate;
+            }
         }
-        $alternate = trim((string)($user->alternatename ?? ''));
-        return $alternate !== '' ? $alternate : trim((string)($user->firstname ?? ''));
+        return trim((string)($user->firstname ?? ''));
+    }
+
+    /**
+     * Whether an account is of the staff: a role of teacher, non-editing teacher, manager or course creator somewhere.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public static function staff(int $userid): bool {
+        global $DB;
+        return $DB->record_exists_sql(
+            "SELECT 1
+               FROM {role_assignments} ra
+               JOIN {role} r ON r.id = ra.roleid
+              WHERE ra.userid = :userid AND r.archetype IN ('editingteacher', 'teacher', 'manager', 'coursecreator')",
+            ['userid' => $userid]
+        );
     }
 }

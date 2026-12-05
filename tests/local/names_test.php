@@ -28,21 +28,30 @@ namespace local_oksigeniamarandu\local;
 #[\PHPUnit\Framework\Attributes\CoversClass(names::class)]
 final class names_test extends \advanced_testcase {
     /**
-     * The alternate name of the account when it has one, else the first name; nothing without an account. The piece of
-     * the suggestions, which works in any plugin, says the same.
+     * The alternate name of a person of the staff, else the first name, whether Oksigenia Family is there or not: the
+     * alternate name of anybody else is not to be trusted. Nothing without an account. The piece of the suggestions,
+     * which works in any plugin, says the same.
      */
     public function test_call(): void {
         $this->resetAfterTest();
         $gen = $this->getDataGenerator();
         $plain = $gen->create_user(['firstname' => 'María Victoria', 'lastname' => 'Rojas', 'alternatename' => '']);
         $goesby = $gen->create_user(['firstname' => 'Francisco Javier', 'lastname' => 'Luis', 'alternatename' => 'Fran']);
+        $student = $gen->create_user(['firstname' => 'Pablo', 'lastname' => 'Ruiz', 'alternatename' => 'el mejor']);
+        $course = $gen->create_course();
+        $gen->enrol_user($goesby->id, $course->id, 'editingteacher');
+        $gen->enrol_user($student->id, $course->id, 'student');
 
+        $this->assertTrue(names::staff((int)$goesby->id));
+        $this->assertFalse(names::staff((int)$student->id));
         $this->assertSame('María Victoria', names::call($plain));
         $this->assertSame('Fran', names::call($goesby));
+        $this->assertSame('Pablo', names::call($student));
         $this->assertSame('', names::call(null));
         $this->assertSame('', names::call((object)['firstname' => 'Ana']));
         $this->assertSame('María Victoria', proposals::call_name($plain));
         $this->assertSame('Fran', proposals::call_name($goesby));
+        $this->assertSame('Pablo', proposals::call_name($student));
         $this->assertSame('', proposals::call_name(null));
     }
 

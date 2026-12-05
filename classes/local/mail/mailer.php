@@ -773,6 +773,7 @@ class mailer {
         foreach (self::headers($letter, $answers) as $name => $value) {
             $mail->addCustomHeader($name, $value);
         }
+        $mail->addCustomHeader('Content-Language', self::language($letter));
         if (stripos((string)($CFG->smtphosts ?? ''), 'mailjet') !== false) {
             // No tracking, said to the SMTP of Mailjet when the site sends by it; to any other they would only be noise.
             $mail->addCustomHeader('X-Mailjet-TrackOpen', '0');
@@ -917,6 +918,7 @@ class mailer {
         foreach (self::headers($letter, $copy ? '' : $answers) as $name => $value) {
             $mail->addCustomHeader($name, $value);
         }
+        $mail->addCustomHeader('Content-Language', self::language($letter));
         // A copy apart has a Message-ID that finds no mail: what comes back of it is nobody's.
         $mail->MessageID = '<' . ($copy ? 'mrdc-' : 'mrd-') . $id . '.' . \core_text::strtolower(random_string(12)) . '.'
             . self::site_mark() . '@' . substr(strrchr($from, '@'), 1) . '>';
@@ -974,6 +976,25 @@ class mailer {
             self::by_relay(self::copy_of($letter, $copyto), $id, $now, $keep);
         }
         return ['ok' => true, 'stage' => 'ok', 'error' => ''];
+    }
+
+    /**
+     * The language of a mail, for its Content-Language: what its HTML declares (the common look says the language of its
+     * reader), else the one it was given, else that of the site; as mail programs take it («es», «pt-BR»). Without it,
+     * Gmail guesses from a few lines, and offers to translate from English a short mail in Spanish.
+     *
+     * @param array $letter
+     * @return string
+     */
+    private static function language(array $letter): string {
+        $lang = preg_match('/<html\b[^>]*\blang\s*=\s*"([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*)"/', (string)$letter['html'], $match)
+            ? $match[1] : ((string)($letter['lang'] ?? '') ?: current_language());
+        $parts = explode('-', str_replace('_', '-', clean_param($lang, PARAM_LANG) ?: $lang));
+        $parts[0] = \core_text::strtolower($parts[0]);
+        if (isset($parts[1]) && strlen($parts[1]) === 2) {
+            $parts[1] = \core_text::strtoupper($parts[1]);
+        }
+        return implode('-', $parts);
     }
 
     /**

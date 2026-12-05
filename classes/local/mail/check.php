@@ -183,6 +183,8 @@ class check {
             'images' => $built['images'],
             'component' => $component !== '' ? $component : self::C,
             'ref' => $component !== '' ? 'test' : '',
+            // A test never has a copy apart, by whatever way it goes.
+            'nocopy' => true,
         ];
         if ($routed) {
             // By the way a mail to that address goes now (the mail of the site for Microsoft, Mailjet for the rest).

@@ -131,6 +131,8 @@ final class sent_test extends \advanced_testcase {
         $this->assertSame('direccion@example.org', $copy->to);
         $this->assertSame('Copy to ana@example.com: El comedor', $copy->subject);
         $this->assertStringContainsString('List-Unsubscribe', $letter->header);
+        // Its language said, so that a mail program does not guess it from a few lines.
+        $this->assertStringContainsString('Content-Language: en', $letter->header);
         $this->assertStringNotContainsString('List-Unsubscribe', $copy->header);
         $this->assertMatchesRegularExpression('/^Message-ID: <mrdc-\d+\./m', $copy->header);
         $this->assertStringNotContainsString('k=123', quoted_printable_decode($copy->body));
@@ -157,6 +159,9 @@ final class sent_test extends \advanced_testcase {
             time()
         )['ok']);
         $this->assertCount(2, $sink->get_messages());
+        // Nor a test of the page or of the line, by the way the address goes now.
+        $this->assertTrue(\local_oksigeniamarandu\local\mail\check::test('rosa@example.com', time(), true)['ok']);
+        $this->assertCount(3, $sink->get_messages());
         $sink->close();
         $this->assertTrue(settings::set_copy_to(''));
         $this->assertSame('', settings::copy_to());

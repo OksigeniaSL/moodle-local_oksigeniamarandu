@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.91.4 (2026-12-05)
+
+- A test of the page «Mail» or of the line (`--send-test`, `--test`) never has a copy apart, by whatever way it goes.
+- Every mail says its language (Content-Language: what its HTML declares, else the one it was given, else that of the
+  site): Gmail guessed it from a few lines, and offered to translate from English a short mail in Spanish.
+
 ## 0.91.3 (2026-12-05)
 
 - The answers read from the mailbox of a tool, with their attachments, are declared to the privacy API, exported with

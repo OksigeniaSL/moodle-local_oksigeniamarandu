@@ -309,6 +309,17 @@ class inbox {
     }
 
     /**
+     * Whether an address is of a machine that nobody may write to: no-reply, do-not-reply and the like, the daemon of
+     * the mail and the postmaster.
+     *
+     * @param string $email
+     * @return bool
+     */
+    public static function noreply(string $email): bool {
+        return (bool)preg_match('/^(?:[^@]*(?:no-?reply|do-?not-?reply)[^@]*|mailer-daemon|postmaster)@/i', trim($email));
+    }
+
+    /**
      * The text of an answer without what it quotes nor the signature: up to the line that says who wrote what comes
      * below, a quote, or the line that opens a signature («-- » alone, as mail clients write it).
      *
@@ -412,7 +423,9 @@ class inbox {
                         }
                         continue;
                     }
-                    if ($returns || ($own && $mail['email'] === \core_text::strtolower($own[0]))) {
+                    // Not an answer: its own mails, or a machine's that nobody may answer (the notices of the provider of
+                    // the mailbox, such as Google's alerts of security when it is set up or shared).
+                    if ($returns || ($own && $mail['email'] === \core_text::strtolower($own[0])) || self::noreply($mail['email'])) {
                         continue;
                     }
                     if (self::keep_one($component, $mail, (int)$state['since'], $now)) {

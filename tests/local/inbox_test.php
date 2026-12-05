@@ -518,6 +518,31 @@ final class inbox_test extends \advanced_testcase {
     }
 
     /**
+     * The notices of the provider of the mailbox (Google's alerts when it is set up or shared) and any other machine that
+     * nobody may answer are not answers: neither kept nor told.
+     */
+    public function test_noreply(): void {
+        global $DB;
+        $this->messages = [
+            3 => $this->mail(3, 'no-reply@accounts.google.com', 'Alerta de seguridad', self::NOW - 600, ['name' => 'Google']),
+            4 => $this->mail(4, 'mail-noreply@google.com', 'Consejos para tu bandeja', self::NOW - 500),
+            5 => $this->mail(5, 'eva@example.com', 'Se queda al comedor.', self::NOW - 400),
+        ];
+        $this->assertSame('', inbox::set(self::C, 'imap.example.org:993', 'cocina@example.org', 'abcd', self::NOW, self::NOW));
+        $this->assertSame(1, $DB->count_records(inbox::TABLE));
+        $this->assertCount(1, listening_plugin::$mailin);
+        $this->assertSame('eva@example.com', listening_plugin::$mailin[0]['email']);
+        $machines = ['no-reply@accounts.google.com', 'mail-noreply@google.com', 'noreply@example.org', 'do-not-reply@example.net',
+            'DoNotReply@example.net', 'mailer-daemon@googlemail.com', 'postmaster@example.org'];
+        foreach ($machines as $machine) {
+            $this->assertTrue(inbox::noreply($machine), $machine);
+        }
+        foreach (['eva@example.com', 'reply@example.com', 'noemi@example.com', 'norberto.reply@example.com'] as $person) {
+            $this->assertFalse(inbox::noreply($person), $person);
+        }
+    }
+
+    /**
      * A person who reads the mailbox too may archive or delete before the pass: the folders change alone, with the
      * password kept; the new ones (all the mail, the bin) bring nothing twice, neither an answer nor a mail that came
      * back; and what the mailbox sent itself is not even fetched.

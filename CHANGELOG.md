@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.90.1 (2026-12-05)
+
+- The mails of a machine that nobody may answer (no-reply, do-not-reply and the like, the daemon of the mail, the
+  postmaster) are not answers to a tool: neither kept nor told. The provider of a mailbox writes to it when it is set up
+  or shared (Google's alerts of security), and a folder read later, such as the bin, may bring those.
+
 ## 0.90.0 (2026-12-05)
 
 - «Mail sent» (`sent.php`), only for whoever runs the site: every mail of the tools in one place, with its day, tool,

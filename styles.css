@@ -8287,6 +8287,24 @@ body.oks-a11y-pause .local-oksigeniamarandu-dash .mrd-confetti {
     color: var(--mrd-ink-soft);
 }
 
+/* Who left these mails: the tool did what it had to; neither the pill nor the reason in red. */
+.local-oksigeniamarandu-sent .mrd-es-quiet .mrd-pildora {
+    background: var(--mrd-bg-chip);
+    color: var(--mrd-ink-soft);
+}
+
+.local-oksigeniamarandu-sent .mrd-es-quiet .mrd-porque {
+    color: var(--mrd-ink-soft);
+}
+
+/* In dark the theme underlines every link of the main region, by its id, which no class here outweighs: the lines of the
+   list and the chips are whole cards, not links in prose. Back to the list and an attachment stay underlined. */
+[data-bs-theme="dark"] .local-oksigeniamarandu-sent .mrd-enviada a,
+[data-bs-theme="dark"] .local-oksigeniamarandu-sent .mrd-filtro {
+    /* stylelint-disable-next-line declaration-no-important */
+    text-decoration: none !important;
+}
+
 .local-oksigeniamarandu-sent .mrd-porque small {
     color: var(--mrd-muted);
     overflow-wrap: anywhere;

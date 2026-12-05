@@ -25,12 +25,12 @@
     @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Context variables required for this template:
-    * back, subject, state, statelabel, why, said, facts (label, value, small), hascopy, nocopy, html, hashtml, text,
+    * back, subject, state, quiet, statelabel, why, said, facts (label, value, small), hascopy, nocopy, html, hashtml, text,
       hastext, both, files (name, size, url), hasfiles.
 
     Example context (json):
     {
-        "back": "#", "subject": "The dining room in January", "state": "bounced", "statelabel": "Came back",
+        "back": "#", "subject": "The dining room in January", "state": "bounced", "quiet": false, "statelabel": "Came back",
         "why": "The address does not exist or does not receive.", "said": "5.1.1 550 No such user",
         "facts": [{"label": "To", "value": "Ana Pérez <ana@example.com>", "small": false},
             {"label": "From", "value": "Kitchen <kitchen@example.org>", "small": false},
@@ -43,7 +43,7 @@
 <section data-sent-letter>
 <p class="mrd-volver"><a href="{{back}}">{{#str}} sent:back, local_oksigeniamarandu {{/str}}</a></p>
 
-<section class="mrd-part mrd-carta mrd-es-{{state}}" aria-labelledby="mrd-carta-t">
+<section class="mrd-part mrd-carta mrd-es-{{state}}{{#quiet}} mrd-es-quiet{{/quiet}}" aria-labelledby="mrd-carta-t">
     <div class="mrd-cab"><h2 id="mrd-carta-t">{{subject}}</h2><span class="mrd-pildora">{{statelabel}}</span></div>
     {{#why}}<p class="mrd-porque">{{.}}{{#said}}<br><small>{{said}}</small>{{/said}}</p>{{/why}}
     <dl class="mrd-datos">

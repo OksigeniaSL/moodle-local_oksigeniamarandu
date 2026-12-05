@@ -27,7 +27,7 @@
 
     Context variables required for this template:
     * lead, gone, q, from, to, today, action, hidden (name, value), states (key, label, count, url, on), tools (label,
-      count, url, on), hastools, rows (url, subject, name, email, tool, when, state, statelabel, why, said), hasrows,
+      count, url, on), hastools, rows (url, subject, name, email, tool, when, state, quiet, statelabel, why, said), hasrows,
       count, none, clear, cleardays, newer, older, paging, keep.
 
     Example context (json):
@@ -40,10 +40,10 @@
             {"label": "Oksigenia Meals", "count": "2", "url": "#", "on": false},
             {"label": "Felicitaciones", "count": "1", "url": "#", "on": false}], "hastools": true,
         "rows": [{"url": "#", "subject": "The dining room in January", "name": "Ana Pérez", "email": "ana@example.com",
-            "tool": "Oksigenia Meals", "when": "Today at 7:01", "state": "bounced", "statelabel": "Came back",
+            "tool": "Oksigenia Meals", "when": "Today at 7:01", "state": "bounced", "quiet": false, "statelabel": "Came back",
             "why": "The address does not exist or does not receive.", "said": "5.1.1 550 No such user"},
             {"url": "#", "subject": "Season's greetings", "name": "", "email": "luis@example.com",
-            "tool": "Felicitaciones", "when": "Yesterday at 18:00", "state": "delivered", "statelabel": "Delivered",
+            "tool": "Felicitaciones", "when": "Yesterday at 18:00", "state": "delivered", "quiet": false, "statelabel": "Delivered",
             "why": "", "said": ""}], "hasrows": true,
         "count": "1 to 2 of 2", "none": "", "clear": "", "cleardays": "", "newer": "", "older": "#", "paging": true,
         "keep": "Each mail is kept whole 90 days; its line, always."
@@ -80,7 +80,7 @@
 {{#hasrows}}
 <ol class="mrd-enviadas">
     {{#rows}}
-    <li class="mrd-enviada mrd-es-{{state}}">
+    <li class="mrd-enviada mrd-es-{{state}}{{#quiet}} mrd-es-quiet{{/quiet}}">
         <a href="{{url}}">
             <span class="mrd-enviada-asunto">{{subject}}</span>
             <span class="mrd-enviada-quien">{{#name}}<b>{{.}}</b> {{/name}}<span class="mrd-dir">{{email}}</span></span>

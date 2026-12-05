@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.91.2 (2026-12-05)
+
+- «Mail sent», with the review of the screens: in dark mode the lines of the list and the chips are no longer underlined
+  (the theme underlines every link of the main region); a mail that did not go because its person left these mails is
+  not shown as a failure, in red, but as what it is.
+
 ## 0.91.1 (2026-12-05)
 
 - The foot of the mails in the common look carries the postal address of the organization and a link to its page about

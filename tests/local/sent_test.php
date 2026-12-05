@@ -298,6 +298,18 @@ final class sent_test extends \advanced_testcase {
         $this->assertTrue($all['hastools']);
         $this->assertCount(4, $all['tools']);
         $this->assertSame('', $all['none']);
+
+        // Who left these mails: the tool did what it had to, not a failure in red.
+        $left = sent::log('local_oksigeniameals', 'eva@example.com', 'El comedor', '<p>Hola</p>', '', ['status' => 'failed',
+            'error' => 'optedout']);
+        $quiet = sent_page::list(
+            ['q' => 'eva@', 'tool' => '', 'state' => '', 'from' => 0, 'to' => 0, 'page' => 0],
+            $now,
+            new \moodle_url('/local/oksigeniamarandu/sent.php')
+        );
+        $this->assertSame(['failed', true], [$quiet['rows'][0]['state'], $quiet['rows'][0]['quiet']]);
+        $this->assertFalse($list['rows'][0]['quiet']);
+        $this->assertGreaterThan(0, $left);
     }
 
     /**

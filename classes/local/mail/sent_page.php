@@ -94,6 +94,7 @@ class sent_page {
                 'tool' => self::tool_name((string)$row->component),
                 'when' => page::when((int)($row->timesent ?: $row->timequeued), $now, true),
                 'state' => $state,
+                'quiet' => self::quiet($state, $said),
                 'statelabel' => get_string('sent:state:' . $state, self::C),
                 'why' => self::why($state, $kind, $said),
                 'said' => $said !== '' && $state !== 'failed' ? \core_text::substr($said, 0, 140) : '',
@@ -217,6 +218,7 @@ class sent_page {
             'back' => (new \moodle_url($base, self::params($filter)))->out(false),
             'subject' => trim((string)$row->subject) !== '' ? (string)$row->subject : get_string('sent:nosubject', self::C),
             'state' => $state,
+            'quiet' => self::quiet($state, $said),
             'statelabel' => get_string('sent:state:' . $state, self::C),
             'why' => self::why($state, $kind, $said),
             'said' => $said,
@@ -252,6 +254,17 @@ class sent_page {
             return page::plugin_name($component);
         }
         return \core_text::strtoupper(\core_text::substr($component, 0, 1)) . \core_text::substr($component, 1);
+    }
+
+    /**
+     * Whether a mail that did not go did what it had to: its person left these mails. Not a failure, not in red.
+     *
+     * @param string $state
+     * @param string $said
+     * @return bool
+     */
+    private static function quiet(string $state, string $said): bool {
+        return $state === 'failed' && trim($said) === 'optedout';
     }
 
     /**

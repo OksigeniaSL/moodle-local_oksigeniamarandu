@@ -1453,6 +1453,7 @@ $string['mail:keys:secret'] = 'Clave secreta';
 $string['mail:keys:set'] = 'Puestas {$a}. No se vuelven a enseñar: para cambiarlas, escribe las nuevas.';
 $string['mail:lead'] = 'Los correos de las herramientas del sitio: los de casa salen por el correo del sitio y los de fuera por el camino que elijas, con sus imágenes dentro, su versión de texto y sin rastreo.';
 $string['mail:letter:open'] = 'Abrir';
+$string['mail:letter:privacy'] = 'Protección de datos';
 $string['mail:letter:reason:limits'] = 'Te llega porque tu dirección está en los avisos de «Horas de silencio y topes».';
 $string['mail:letter:reason:notice'] = 'Te llega porque tienes los avisos de {$a} también por correo.';
 $string['mail:letter:reason:test'] = 'Te llega porque alguien la mandó como prueba desde la página «Correo».';

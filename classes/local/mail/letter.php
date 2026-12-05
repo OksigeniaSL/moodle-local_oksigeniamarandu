@@ -135,6 +135,14 @@ final class letter {
 
         $rtl = ($mail['dir'] ?? 'ltr') === 'rtl';
         $unsub = !empty($mail['unsub']['unsuburl']) ? $mail['unsub'] : false;
+        // The page of the protection of the data of the organization, a link at the foot.
+        $privacyurl = (string)($mail['privacy']['privacyurl'] ?? '');
+        $privacy = preg_match('~^https://~i', $privacyurl)
+            ? ['privacyurl' => $privacyurl, 'privacytext' => (string)($mail['privacy']['privacytext'] ?? '')] : false;
+        $said = !empty($mail['signature']['signer'])
+            ? [(string)$mail['signature']['signer'], (string)($mail['signature']['signrole'] ?? '')] : [];
+        $low = fn($one) => \core_text::strtolower(trim((string)$one));
+        $signed = in_array($low($name), array_map($low, $said), true);
         $context = [
             'lang' => (string)($mail['lang'] ?? 'en'),
             'dir' => $rtl ? 'rtl' : 'ltr',
@@ -161,6 +169,10 @@ final class letter {
             'signature' => !empty($mail['signature']['signer']) ? $mail['signature'] : false,
             'contact' => implode("\n", self::contactlines($mail['contact'] ?? '')),
             'contactlines' => self::contactlines($mail['contact'] ?? ''),
+            'privacy' => $privacy,
+            // The name of the centre at the foot, unless the signature says it already.
+            'footname' => $signed ? '' : $name,
+            'foothead' => !$signed || (string)($brand['site'] ?? '') !== '',
             'reason' => (string)($mail['reason'] ?? ''),
             'unsub' => $unsub,
             'sample' => (string)($mail['sample'] ?? ''),

@@ -89,6 +89,7 @@ $string['join:greeting'] = 'Olá, queremos receber os avisos {$a} por aqui.';
 $string['join:nowords'] = 'não, nao, não obrigado, não obrigada';
 $string['join:yeswords'] = 'sim, sim obrigado, sim obrigada, sim por favor, correto, está correto';
 $string['mail:letter:open'] = 'Abrir';
+$string['mail:letter:privacy'] = 'Proteção de dados';
 $string['mail:letter:reason:notice'] = 'Você recebe isto porque tem os avisos de {$a} também por e-mail.';
 $string['mail:letter:signoff'] = 'Um abraço,';
 $string['mail:letter:unsubhint'] = 'Prefere não receber estes e-mails?';

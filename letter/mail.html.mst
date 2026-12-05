@@ -55,6 +55,9 @@
     * signature - signoff, signer, signrole; or false
     * contactlines, reason - the foot: how to reach the centre (address, telephone, mail), one per line, set by
         letter.php from contact; why this mail arrives
+    * privacy - privacyurl and privacytext: the page of the centre about the protection of the data, a link at the foot
+    * footname, foothead - the name of the centre at the foot, empty when the signature says it; whether the first line
+        of the foot has anything
     * unsub - unsuburl, unsubtext, unsubhint: only in mails to many, with List-Unsubscribe in the headers; or false
     * sample - a line under the card, only in samples; or empty
 
@@ -91,6 +94,8 @@
         ],
         "signature": {"signoff": "Un saludo,", "signer": "Secretaría", "signrole": "Colegio Los Arces"},
         "contactlines": ["Calle de los Arces 14, Valle Alto", "+34 900 000 014"],
+        "privacy": {"privacyurl": "https://losarces.example/privacidad", "privacytext": "Protección de datos"},
+        "footname": "Colegio Los Arces", "foothead": true,
         "reason": "Te llega porque tienes cuenta en la plataforma del Colegio Los Arces.",
         "unsub": {"unsuburl": "https://losarces.example/baja", "unsubtext": "Darme de baja",
             "unsubhint": "¿Prefieres no recibir estos correos?"},
@@ -279,8 +284,9 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 <tr><td class="om-pad" style="padding:18px 40px 0;font-size:0;line-height:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;"><tr><td class="om-line om-gap" height="1" bgcolor="{{colours.line}}" style="height:1px;padding:0;background-color:{{colours.line}};font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>
 {{/hasstripe}}
 <tr><td class="om-pad" style="padding:18px 40px 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-<p class="om-ink2" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:{{colours.ink2}};"><strong class="om-title" style="font-weight:700;color:{{colours.title}};">{{brand.name}}</strong>{{#brand.site}}<br><a class="om-link" href="{{brand.siteurl}}" target="_blank" style="color:{{colours.link}};text-decoration:none;">{{brand.site}}</a>{{/brand.site}}</p>
+{{#foothead}}<p class="om-ink2" style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:{{colours.ink2}};">{{#footname}}<strong class="om-title" style="font-weight:700;color:{{colours.title}};">{{footname}}</strong>{{/footname}}{{#brand.site}}{{#footname}}<br>{{/footname}}<a class="om-link" href="{{brand.siteurl}}" target="_blank" style="color:{{colours.link}};text-decoration:none;">{{brand.site}}</a>{{/brand.site}}</p>{{/foothead}}
 {{#contactlines}}<p class="om-ink2" style="margin:2px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:{{colours.ink2}};">{{.}}</p>{{/contactlines}}
+{{#privacy}}<p class="om-ink2" style="margin:2px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:{{colours.ink2}};"><a class="om-link" href="{{privacyurl}}" target="_blank" style="color:{{colours.ink2}};text-decoration:underline;">{{privacytext}}</a></p>{{/privacy}}
 {{#reason}}<p class="om-ink2" style="margin:12px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.55;color:{{colours.ink2}};">{{reason}}</p>{{/reason}}
 {{#unsub}}<p class="om-ink2" style="margin:10px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.55;color:{{colours.ink2}};">{{unsubhint}} <a class="om-baja" href="{{unsuburl}}" target="_blank" style="display:inline-block;margin:2px 0;padding:5px 12px;border:1px solid {{colours.border}};border-radius:6px;font-weight:700;color:{{colours.link}};text-decoration:none;">{{unsubtext}}</a></p>{{/unsub}}
 </td></tr>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.91.1 (2026-12-05)
+
+- The foot of the mails in the common look carries the postal address of the organization and a link to its page about
+  the protection of the data, each on its line (`cli/mail.php --org-address=… --privacy-url=…`; both empty by default),
+  after the lines the tool gives. The name of the centre at the foot only when the signature does not say it already,
+  and in the plain text the unit under the name, without a dot between them.
+- `api::mail_foot($lang)`: the address, the page and its words, for a mail a tool writes without the common look.
+
 ## 0.91.0 (2026-12-05)
 
 - When the mail of the tools does not go, whoever receives the warnings of the limits (else the administrators) hears

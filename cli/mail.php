@@ -82,6 +82,8 @@ use local_oksigeniamarandu\local\mail\settings;
     'relay-cap' => null,
     'relay-bounce' => null,
     'copy-to' => null,
+    'org-address' => null,
+    'privacy-url' => null,
     'log' => '',
 ], ['h' => 'help']);
 
@@ -100,6 +102,7 @@ $nothing = $options['keys-file'] === '' && $options['from'] === null && $options
     && !$options['inbox-read'] && $options['relay-host'] === null && $options['relay-secure'] === null
     && $options['relay-user'] === null && $options['relay-password-file'] === '' && $options['relay-rate'] === null
     && $options['relay-cap'] === null && $options['relay-bounce'] === null && $options['copy-to'] === null
+    && $options['org-address'] === null && $options['privacy-url'] === null
     && $options['log'] === '';
 if ($options['help'] || ($nothing && !$options['status'])) {
     echo "The way of the mails of the tools: every mail by the SMTP relay of the organization (its own mail service);
@@ -131,6 +134,9 @@ Options:
 --relay-bounce=EMAIL The address that receives what comes back of the mails from the address of the organization (that
                      of a tool with its own address is always its own); empty for the --from address. Read its
                      mailbox with --inbox=local_oksigeniamarandu, so that what comes back is noted.
+--org-address=TEXT   The postal address of the organization, at the foot of every mail in the common look (\n for a new
+                     line); empty for none.
+--privacy-url=URL    Its page about the protection of the data (https), a link at the foot; empty for none.
 --copy-to=EMAIL      Who receives a copy apart of every mail that goes from the address of the organization (not
                      from that of a tool, nor a test), by the same way: «Copy to <address>: <subject>», its links
                      without their address and without the way to leave. Empty for nobody. It is not a recipient:
@@ -272,6 +278,14 @@ if ($options['relay-bounce'] !== null) {
     }
     set_config('relaybounce', $bounce, $c);
     echo 'What comes back, to: ' . settings::relay_bounce('') . "\n";
+}
+if ($options['org-address'] !== null || $options['privacy-url'] !== null) {
+    $address = $options['org-address'] === null ? null : str_replace('\n', "\n", (string)$options['org-address']);
+    if (!settings::set_foot($address, $options['privacy-url'] === null ? null : (string)$options['privacy-url'])) {
+        cli_error('--privacy-url is an https address, or empty.');
+    }
+    echo 'Foot: ' . (implode(', ', settings::address()) ?: 'no address') . '; ' . (settings::privacy_url() ?: 'no page of privacy')
+        . "\n";
 }
 if ($options['copy-to'] !== null) {
     if (!settings::set_copy_to((string)$options['copy-to'])) {
@@ -494,6 +508,8 @@ if ($options['status'] || !$nothing) {
     [$from, $name] = settings::from();
     $checked = check::last();
     $relay = settings::relay();
+    echo 'Foot of the mails: ' . (implode(', ', settings::address()) ?: 'no address') . '; '
+        . (settings::privacy_url() ?: 'no page of privacy') . "\n";
     if (settings::relay_chosen()) {
         echo 'Every mail: by the relay ' . $relay['host'] . ':' . $relay['port'] . ' (' . ($relay['secure'] ?: 'none')
             . ($relay['user'] !== '' ? ', user ' . $relay['user'] : ', by the address of the server') . '), '

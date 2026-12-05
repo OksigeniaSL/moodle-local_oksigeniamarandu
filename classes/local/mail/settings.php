@@ -215,6 +215,47 @@ class settings {
     }
 
     /**
+     * The postal address of the organization, for the foot of its mails: one line, or several.
+     *
+     * @return string[] Its lines; none if it gave none.
+     */
+    public static function address(): array {
+        $lines = preg_split('/\R/u', trim((string)get_config(self::C, 'mailaddress')));
+        return array_values(array_filter(array_map('trim', $lines), 'strlen'));
+    }
+
+    /**
+     * The page of the organization about the protection of the data, for the foot of its mails.
+     *
+     * @return string An https address; empty if it gave none.
+     */
+    public static function privacy_url(): string {
+        $url = trim((string)get_config(self::C, 'mailprivacy'));
+        return preg_match('~^https://[^\s<>"]+$~i', $url) ? $url : '';
+    }
+
+    /**
+     * Sets the address and the page of the protection of the data of the foot (address(), privacy_url()); null leaves one
+     * as it is, empty takes it away.
+     *
+     * @param string|null $address Its lines, apart by new lines.
+     * @param string|null $privacy An https address.
+     * @return bool Whether the page was an https address, or none.
+     */
+    public static function set_foot(?string $address, ?string $privacy): bool {
+        if ($privacy !== null && trim($privacy) !== '' && !preg_match('~^https://[^\s<>"]+$~i', trim($privacy))) {
+            return false;
+        }
+        if ($address !== null) {
+            set_config('mailaddress', trim($address), self::C);
+        }
+        if ($privacy !== null) {
+            set_config('mailprivacy', trim($privacy), self::C);
+        }
+        return true;
+    }
+
+    /**
      * Who receives a copy apart of every mail that goes from the address of the organization (not from that of a tool,
      * nor a test): a copy of those is kept in no mailbox, and a person may want to see them. The copy is a mail of its
      * own, «Copy to <address>: <subject>», without the links of its reader nor the way to leave (mailer::copy_of()).

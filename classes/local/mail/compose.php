@@ -54,6 +54,18 @@ class compose {
         if (!empty($pieces['unsub']['unsuburl'])) {
             $pieces['unsub'] += ['unsubtext' => $say('unsubtext'), 'unsubhint' => $say('unsubhint')];
         }
+        // The foot of the organization, from its settings: its address after what the tool gives, and its page of the
+        // protection of the data.
+        $contact = letter::contactlines($pieces['contact'] ?? '');
+        foreach (settings::address() as $line) {
+            if (!in_array($line, $contact, true)) {
+                $contact[] = $line;
+            }
+        }
+        $pieces['contact'] = $contact;
+        if (settings::privacy_url() !== '') {
+            $pieces['privacy'] = ['privacyurl' => settings::privacy_url(), 'privacytext' => $say('privacy')];
+        }
         $pieces['lang'] = $lang;
         $pieces['dir'] = $manager->get_string('thisdirection', 'langconfig', null, $lang) === 'rtl' ? 'rtl' : 'ltr';
         $built = letter::build(self::brand((string)($pieces['unit'] ?? '')), $pieces);

@@ -34,11 +34,16 @@
         ],
         "signature": {"signoff": "Un saludo,", "signer": "Secretaría", "signrole": "Colegio Los Arces"},
         "contactlines": ["Calle de los Arces 14, Valle Alto"], "reason": "Te llega porque tienes cuenta en la plataforma.",
+        "privacy": {"privacyurl": "https://losarces.example/privacidad", "privacytext": "Protección de datos"},
+        "footname": "Colegio Los Arces", "foothead": true,
         "unsub": {"unsuburl": "https://losarces.example/baja", "unsubtext": "Darme de baja",
             "unsubhint": "¿Prefieres no recibir estos correos?"}
     }
 }}
-{{{brand.name}}}{{#brand.unit}} · {{{brand.unit}}}{{/brand.unit}}
+{{{brand.name}}}
+{{#brand.unit}}
+{{{brand.unit}}}
+{{/brand.unit}}
 
 {{{heading}}}
 {{#hello}}
@@ -107,13 +112,18 @@
 {{/signature}}
 
 --
-{{{brand.name}}}
+{{#footname}}
+{{{footname}}}
+{{/footname}}
 {{#brand.site}}
 {{{brand.siteurl}}}
 {{/brand.site}}
 {{#contactlines}}
 {{{.}}}
 {{/contactlines}}
+{{#privacy}}
+{{{privacytext}}}: {{{privacyurl}}}
+{{/privacy}}
 {{#reason}}
 
 {{{reason}}}

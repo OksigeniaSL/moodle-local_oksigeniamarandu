@@ -1453,6 +1453,7 @@ $string['mail:keys:secret'] = 'Secret key';
 $string['mail:keys:set'] = 'Set {$a}. They are not shown again: to change them, write the new ones.';
 $string['mail:lead'] = 'The mails of the tools of the site: those to home go by the mail of the site and the rest by the way you choose, with their pictures inside, their text version and no tracking.';
 $string['mail:letter:open'] = 'Open';
+$string['mail:letter:privacy'] = 'Data protection';
 $string['mail:letter:reason:limits'] = 'You get this because your address is among the warnings of «Quiet hours and limits».';
 $string['mail:letter:reason:notice'] = 'You get this because you have the notices of {$a} by email too.';
 $string['mail:letter:reason:test'] = 'You get this because somebody sent it as a test from the page «Mail».';

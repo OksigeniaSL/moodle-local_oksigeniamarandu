@@ -89,6 +89,7 @@ $string['join:greeting'] = 'مرحبًا، نودّ أن تصلنا إشعارا
 $string['join:nowords'] = 'لا, لا شكرا';
 $string['join:yeswords'] = 'نعم, أجل, نعم شكرا, صحيح';
 $string['mail:letter:open'] = 'فتح';
+$string['mail:letter:privacy'] = 'حماية البيانات';
 $string['mail:letter:reason:notice'] = 'تصلك هذه الرسالة لأنك تتلقى إشعارات {$a} عبر البريد أيضًا.';
 $string['mail:letter:signoff'] = 'مع التحية،';
 $string['mail:letter:unsubhint'] = 'هل تفضّل ألّا تصلك هذه الرسائل؟';

@@ -963,6 +963,29 @@ class api {
     }
 
     /**
+     * The foot of the organization, for a mail a tool writes without the common look (an answer, as a person writes it):
+     * its postal address and its page about the protection of the data, from the settings of the site. The mails in the
+     * common look carry them on their own.
+     *
+     * @param string $lang The language of the reader, for privacytext; that of the site if empty.
+     * @return array address (its lines), privacyurl and privacytext; empty strings and lines where the site gave none.
+     */
+    public static function mail_foot(string $lang = ''): array {
+        global $CFG;
+        $url = local\mail\settings::privacy_url();
+        return [
+            'address' => local\mail\settings::address(),
+            'privacyurl' => $url,
+            'privacytext' => $url === '' ? '' : get_string_manager()->get_string(
+                'mail:letter:privacy',
+                'local_oksigeniamarandu',
+                null,
+                $lang !== '' ? $lang : (string)$CFG->lang
+            ),
+        ];
+    }
+
+    /**
      * The attachments of an answer to a tool, with their bytes, ready to pass on (as the files of api::mail()): kept from
      * its mailbox, up to 25 MB an answer, for 90 days. The answers keep only their names in mail_answers().
      *

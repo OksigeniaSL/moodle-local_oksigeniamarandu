@@ -609,6 +609,27 @@ final class mail_test extends \advanced_testcase {
         $this->assertStringNotContainsString('&amp;amp;', $built['html']);
         $this->assertStringContainsString('Colegio Sol & Mar', $built['text']);
 
+        // The foot of the organization from its settings: its address after the tool's lines and its page of the
+        // protection of the data, each on its line; its name only when the signature does not say it; the unit under the
+        // name in the text, without a dot between them.
+        $this->assertTrue(settings::set_foot("Calle del Ejemplo 1\nLa Laguna", 'https://example.org/privacidad'));
+        $this->assertFalse(settings::set_foot(null, 'http://example.org/privacidad'));
+        $built = api::mail_html(['heading' => 'Hola', 'unit' => 'Comedor', 'blocks' => [['paragraph' => 'Texto.']],
+            'signature' => ['signer' => 'Comedor', 'signrole' => 'Colegio Sol & Mar'], 'contact' => ['Teléfono: 922 000 000']], 'es');
+        $privacy = get_string_manager()->get_string('mail:letter:privacy', self::C, null, 'es');
+        $this->assertStringContainsString("Teléfono: 922 000 000\nCalle del Ejemplo 1\nLa Laguna\n" . $privacy . ': '
+            . 'https://example.org/privacidad', $built['text']);
+        $this->assertStringContainsString('href="https://example.org/privacidad"', $built['html']);
+        $this->assertStringContainsString('>' . $privacy . '</a>', $built['html']);
+        $this->assertStringStartsWith("Colegio Sol & Mar\nComedor\n", $built['text']);
+        $this->assertStringNotContainsString('·', $built['text']);
+        $this->assertSame(2, substr_count($built['text'], 'Colegio Sol & Mar'));
+        $this->assertStringNotContainsString("--\nColegio Sol & Mar", $built['text']);
+        $this->assertSame(['address' => ['Calle del Ejemplo 1', 'La Laguna'], 'privacyurl' => 'https://example.org/privacidad',
+            'privacytext' => $privacy], api::mail_foot('es'));
+        $this->assertTrue(settings::set_foot('', ''));
+        $this->assertSame(['address' => [], 'privacyurl' => '', 'privacytext' => ''], api::mail_foot());
+
         // Built and sent at once: a send to many, with its way out.
         $this->choose_mailjet();
         $this->assertSame('queued', api::mail_letter('ana@example.com', $pieces, ['component' => self::C]));

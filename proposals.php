@@ -194,7 +194,7 @@ if ($tab === 'doubts') {
         foreach ($group['doubts'] as $doubt) {
             $asker = core_user::get_user((int)$doubt->userid);
             if ($asker) {
-                $askers[(int)$doubt->userid] = (string)$asker->firstname;
+                $askers[(int)$doubt->userid] = proposals::call_name($asker);
             }
         }
         $doubts[] = [

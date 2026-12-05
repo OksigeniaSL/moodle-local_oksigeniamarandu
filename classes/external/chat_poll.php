@@ -23,6 +23,7 @@ use core_external\external_value;
 use local_oksigeniamarandu\local\chat\directory;
 use local_oksigeniamarandu\local\chat\message;
 use local_oksigeniamarandu\local\chat\mirror;
+use local_oksigeniamarandu\local\names;
 
 /**
  * What the page of the conversations asks every few seconds: the trays, the conversations that changed and the new
@@ -172,7 +173,7 @@ class chat_poll extends chat_base {
     protected static function readby($viewer, \stdClass $row): array {
         global $DB;
         $rows = $DB->get_records_sql(
-            "SELECT s.userid, s.timeseen, u.firstname
+            "SELECT s.userid, s.timeseen, u.firstname, u.alternatename
                                         FROM {" . \local_oksigeniamarandu\local\chat\viewer::SEEN . "} s
                                         JOIN {user} u ON u.id = s.userid
                                        WHERE s.convid = :convid AND s.userid <> :me AND s.timeseen >= :since
@@ -181,7 +182,8 @@ class chat_poll extends chat_base {
         );
         $list = [];
         foreach ($rows as $one) {
-            $list[] = ['name' => (string)$one->firstname, 'at' => (int)$one->timeseen];
+            $person = (object)['id' => $one->userid, 'firstname' => $one->firstname, 'alternatename' => $one->alternatename];
+            $list[] = ['name' => names::call($person), 'at' => (int)$one->timeseen];
         }
         return $list;
     }

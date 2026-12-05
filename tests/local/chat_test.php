@@ -353,14 +353,15 @@ final class chat_test extends \advanced_testcase {
     }
 
     /**
-     * A user of Moodle for a person of the account.
+     * A user of Moodle for a person of the account, without the alternate name the generator makes up: the
+     * conversations call people by it.
      *
      * @param string $email Their email.
      * @param string $firstname Their first name.
      * @return \stdClass
      */
     private function person(string $email, string $firstname): \stdClass {
-        return $this->getDataGenerator()->create_user(['email' => $email, 'firstname' => $firstname]);
+        return $this->getDataGenerator()->create_user(['email' => $email, 'firstname' => $firstname, 'alternatename' => '']);
     }
 
     /**

@@ -21,6 +21,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_oksigeniamarandu\local\bulk;
+use local_oksigeniamarandu\local\names;
 use local_oksigeniamarandu\local\spend;
 
 /**
@@ -145,7 +146,7 @@ class chat_spend extends chat_base {
             'canapprove' => $approver,
             'canchoose' => $admin,
             'approvers' => array_values(array_map(function ($user) {
-                return ['userid' => (int)$user->id, 'firstname' => (string)$user->firstname, 'name' => fullname($user)];
+                return ['userid' => (int)$user->id, 'firstname' => names::call($user), 'name' => fullname($user)];
             }, spend::people())),
             'pending' => $recent['pending'],
             'decided' => $recent['decided'],

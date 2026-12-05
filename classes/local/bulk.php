@@ -568,7 +568,7 @@ class bulk {
             'askerpicture' => $picture,
             'asked' => (int)$bulk->timecreated,
             'decidedby' => $by ? fullname($by) : '',
-            'decidedbyfirst' => $by ? (string)$by->firstname : '',
+            'decidedbyfirst' => names::call($by ?: null),
             'deciderid' => $by ? (int)$by->id : 0,
             'decided' => (int)$bulk->timedecided,
             'reason' => (string)$bulk->reason,
@@ -589,11 +589,11 @@ class bulk {
      */
     public static function said(\stdClass $bulk): string {
         $by = $bulk->decidedby ? \core_user::get_user((int)$bulk->decidedby) : null;
-        $a = (object)['by' => $by ? $by->firstname : '', 'reason' => (string)$bulk->reason];
+        $a = (object)['by' => names::call($by ?: null), 'reason' => (string)$bulk->reason];
         switch ($bulk->status) {
             case 'pending':
                 $names = array_values(array_map(function ($user) {
-                    return $user->firstname;
+                    return names::call($user);
                 }, self::approvers()));
                 $last = array_pop($names);
                 $who = $names ? get_string('bulk:or', self::COMPONENT, (object)['list' => implode(', ', $names),
@@ -855,7 +855,7 @@ class bulk {
     private static function ask_approvers(\stdClass $bulk): void {
         $asker = \core_user::get_user((int)$bulk->userid);
         $a = (object)[
-            'by' => $asker ? $asker->firstname : '',
+            'by' => names::call($asker ?: null),
             'label' => (string)$bulk->label,
             'count' => (int)$bulk->whatsapp,
             'cost' => format_float((float)$bulk->cost, 2) . ' ' . $bulk->currency,

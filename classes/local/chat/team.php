@@ -17,6 +17,7 @@
 namespace local_oksigeniamarandu\local\chat;
 
 use local_oksigeniamarandu\external\chat_extras;
+use local_oksigeniamarandu\local\names;
 
 /**
  * The messages of the team, among its people and never seen by a family: one conversation between two people (dm), and
@@ -115,7 +116,7 @@ class team {
             }
         }
         return ['userid' => $userid, 'name' => $user ? fullname($user) : '',
-            'firstname' => $user ? (string)$user->firstname : '', 'agentid' => $agentid,
+            'firstname' => names::call($user ?: null), 'agentid' => $agentid,
             'picture' => $user ? chat_extras::picture($user) : ''];
     }
 

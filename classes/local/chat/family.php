@@ -237,7 +237,9 @@ class family {
         $adults = [];
         foreach ($household['adults'] ?? [] as $one) {
             $one = (array)$one;
-            $adults[] = ['name' => trim(($one['firstname'] ?? '') . ' ' . ($one['lastname'] ?? '')),
+            // The name they go by, from Oksigenia Family 0.3.48 on, as its lists show it.
+            $call = trim((string)($one['usename'] ?? '')) ?: trim((string)($one['firstname'] ?? ''));
+            $adults[] = ['name' => trim($call . ' ' . ($one['lastname'] ?? '')),
                 'phone' => preg_replace('/[^0-9]/', '', (string)($one['phone'] ?? '')),
                 'verified' => !empty($one['phoneverified'])];
         }

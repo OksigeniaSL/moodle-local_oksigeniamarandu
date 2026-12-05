@@ -16,6 +16,8 @@
 
 namespace local_oksigeniamarandu\local\chat;
 
+use local_oksigeniamarandu\local\names;
+
 /**
  * A person of the team at the page of the conversations: their user of Moodle, the person of Chatwoot with the same
  * email, their departments and what they see. The administrators of the account of Chatwoot and whoever has the
@@ -32,7 +34,7 @@ class viewer {
     /** @var int The user of Moodle. */
     public $userid;
 
-    /** @var string Their first name. */
+    /** @var string What to call them: the name they go by, or their first name (names::call()). */
     public $firstname;
 
     /** @var array The person of Chatwoot: id, name, email and role. */
@@ -57,7 +59,7 @@ class viewer {
      * The person.
      *
      * @param int $userid The user of Moodle.
-     * @param string $firstname Their first name.
+     * @param string $firstname What to call them.
      * @param array $agent The person of Chatwoot.
      * @param bool $seesall Whether they see everything.
      * @param int[] $teams Their departments.
@@ -107,10 +109,10 @@ class viewer {
                 return null;
             }
             $agent = ['id' => 0, 'name' => fullname($user), 'email' => '', 'role' => ''];
-            return new self((int)$user->id, (string)$user->firstname, $agent, true, [], true);
+            return new self((int)$user->id, names::call($user), $agent, true, [], true);
         }
         $seesall = $seesall || $agent['role'] === 'administrator';
-        return new self((int)$user->id, (string)$user->firstname, $agent, $seesall, directory::teams_of($agent['id']));
+        return new self((int)$user->id, names::call($user), $agent, $seesall, directory::teams_of($agent['id']));
     }
 
     /**
@@ -222,7 +224,7 @@ class viewer {
         $tomyteam = !$row->passedto && in_array((int)$row->passedteam, $this->teams);
         if ($row->passedat && $row->passedby != $this->userid && ($tome || $tomyteam)) {
             $by = \core_user::get_user((int)$row->passedby);
-            $passed = ['by' => $by ? (string)$by->firstname : '', 'at' => (int)$row->passedat, 'toteam' => !$tome];
+            $passed = ['by' => names::call($by ?: null), 'at' => (int)$row->passedat, 'toteam' => !$tome];
         }
         // Who it is: the marks of the team, and a family if the records have the number, whatever else it is.
         $marks = marks::parse((string)$row->kind);

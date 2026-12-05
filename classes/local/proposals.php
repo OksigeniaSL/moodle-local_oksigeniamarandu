@@ -341,6 +341,28 @@ class proposals {
     }
 
     /**
+     * What to call a person, as the answers greet them and the cards name them: the name they go by in their family
+     * records (Oksigenia Family 0.3.48 or later), else the account's alternate name, else the first name. Here and not
+     * shared, so that the piece works in any plugin.
+     *
+     * @param \stdClass|null $user The account, with id, firstname and, if it has it, alternatename.
+     * @return string Empty without an account.
+     */
+    public static function call_name(?\stdClass $user): string {
+        if (!$user || empty($user->id)) {
+            return '';
+        }
+        if (method_exists('\local_oksigeniafamily\api', 'call_name_of_user')) {
+            $name = \local_oksigeniafamily\api::call_name_of_user((int)$user->id);
+            if ($name !== '') {
+                return $name;
+            }
+        }
+        $alternate = trim((string)($user->alternatename ?? ''));
+        return $alternate !== '' ? $alternate : trim((string)($user->firstname ?? ''));
+    }
+
+    /**
      * The people who receive the suggestions and the doubts of a scope and answer them: those the tool names for it (its
      * <plugin>_oks_personas(string $ambito), the user ids), and without them, those of the whole site (site_people()).
      *
@@ -1107,7 +1129,7 @@ class proposals {
             'preheader' => $done ? \core_text::substr(preg_replace('/\s+/u', ' ', (string)$record->body), 0, 120)
                 : trim((string)$record->note),
             'heading' => $heading,
-            'hello' => $say('proposal:tell:hello', $to->firstname),
+            'hello' => $say('proposal:tell:hello', self::call_name($to)),
             'blocks' => $blocks,
             'signature' => [
                 'signoff' => $say($issue ? 'proposal:tell:signoff:issue' : 'proposal:tell:signoff:idea'),
@@ -1350,7 +1372,7 @@ class proposals {
     public static function card(\stdClass $record, int $now): array {
         $c = self::COMPONENT;
         $author = \core_user::get_user((int)$record->userid);
-        $first = $author ? (string)$author->firstname : '';
+        $first = self::call_name($author ?: null);
         $issue = $record->kind === 'issue';
         $screen = (string)$record->screen !== '' ? ', «' . $record->screen . '»' : '';
         $where = self::tool_name((string)$record->component) . $screen;

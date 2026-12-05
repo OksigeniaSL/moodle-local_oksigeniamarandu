@@ -56,9 +56,9 @@ final class notes_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->preventResetByRollback();
-        $ruben = $this->getDataGenerator()->create_user(['firstname' => 'Rubén']);
-        $marcos = $this->getDataGenerator()->create_user(['firstname' => 'Marcos']);
-        $carmen = $this->getDataGenerator()->create_user(['firstname' => 'Carmen']);
+        $ruben = $this->getDataGenerator()->create_user(['firstname' => 'Rubén', 'alternatename' => '']);
+        $marcos = $this->getDataGenerator()->create_user(['firstname' => 'Marcos', 'alternatename' => '']);
+        $carmen = $this->getDataGenerator()->create_user(['firstname' => 'Carmen', 'alternatename' => '']);
         $other = $this->getDataGenerator()->create_user();
         $a = $this->doubt((int)$ruben->id, '¿Renovar cambia la fecha?');
         $b = $this->doubt((int)$marcos->id, '¿Cuántas veces se puede renovar?');
@@ -99,7 +99,7 @@ final class notes_test extends \advanced_testcase {
     public function test_undo_answer(): void {
         global $DB;
         $this->resetAfterTest();
-        $ruben = $this->getDataGenerator()->create_user(['firstname' => 'Rubén']);
+        $ruben = $this->getDataGenerator()->create_user(['firstname' => 'Rubén', 'alternatename' => '']);
         $carmen = $this->getDataGenerator()->create_user();
         $first = $this->doubt((int)$ruben->id, '¿Renovar cambia la fecha?');
         notes::answer([$first], 'Primera ayuda.', true, true, (int)$carmen->id);

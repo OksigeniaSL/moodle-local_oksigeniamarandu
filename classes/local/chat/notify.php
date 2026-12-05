@@ -16,6 +16,8 @@
 
 namespace local_oksigeniamarandu\local\chat;
 
+use local_oksigeniamarandu\local\names;
+
 /**
  * Who of the team hears of what happens in a conversation, on the phone and in the bell of the site: whoever has it,
  * when the contact writes; the people of its department, when nobody has it and the contact starts waiting; whoever it
@@ -105,7 +107,7 @@ class notify {
         $by = \core_user::get_user($byuserid);
         $team = directory::teams()[(int)$row->teamid]['name'] ?? '';
         self::queue((int)$row->cwid, [[(int)$row->passedto, 'passed', ['name' => $row->name !== '' ? $row->name : '+' . $row->phone,
-            'by' => $by ? $by->firstname : '', 'team' => $team], false]], time(), $byuserid);
+            'by' => names::call($by ?: null), 'team' => $team], false]], time(), $byuserid);
     }
 
     /**

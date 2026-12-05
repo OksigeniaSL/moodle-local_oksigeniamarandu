@@ -372,7 +372,7 @@ class notes {
             $told = $told && (bool)$doubt->timetold;
             $who = \core_user::get_user((int)$doubt->userid);
             if ($who) {
-                $names[(int)$doubt->userid] = (string)$who->firstname;
+                $names[(int)$doubt->userid] = proposals::call_name($who);
             }
         }
         $c = self::COMPONENT;
@@ -566,7 +566,7 @@ class notes {
         $c = self::COMPONENT;
         $questions = (array)json_decode((string)$row->questions, true);
         $author = $row->userid ? \core_user::get_user((int)$row->userid) : null;
-        $by = $author && !$author->deleted ? (string)$author->firstname : '';
+        $by = $author && !$author->deleted ? proposals::call_name($author) : '';
         if ($row->kind === 'centre') {
             $line = $by !== '' ? get_string('notes:line:centre', $c, $by) : get_string('notes:line:centrenone', $c);
         } else {
@@ -577,7 +577,7 @@ class notes {
                 if ((int)($q['userid'] ?? 0) === $userid) {
                     $you = true;
                 } else if ($asker && !$asker->deleted) {
-                    $names[(int)$q['userid']] = (string)$asker->firstname;
+                    $names[(int)$q['userid']] = proposals::call_name($asker);
                 }
             }
             $names = array_values($names);
@@ -710,7 +710,7 @@ class notes {
             'subject' => $subject,
             'preheader' => \core_text::substr(preg_replace('/\s+/u', ' ', trim((string)$record->note)), 0, 120),
             'heading' => $subject,
-            'hello' => $say('proposal:tell:hello', $to->firstname),
+            'hello' => $say('proposal:tell:hello', proposals::call_name($to)),
             'blocks' => $blocks,
             'signature' => ['signoff' => $say('notes:tell:signoff'), 'signer' => $by, 'signrole' => $say('proposal:tell:role')],
             'reason' => $say('notes:tell:reason'),

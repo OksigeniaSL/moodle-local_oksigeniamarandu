@@ -17,6 +17,7 @@
 namespace local_oksigeniamarandu\local\chat;
 
 use local_oksigeniamarandu\external\chat_extras;
+use local_oksigeniamarandu\local\names;
 
 /**
  * The board of the team: notices for some departments, or the whole team, that each person marks seen with one press,
@@ -242,7 +243,7 @@ class board {
                 $user = \core_user::get_user($userid);
                 $agent = $user && $user->email !== '' ? directory::agent_by_email((string)$user->email) : null;
                 $users[$userid] = ['userid' => $userid, 'name' => $user ? fullname($user) : '',
-                    'firstname' => $user ? (string)$user->firstname : '', 'agentid' => $agent ? (int)$agent['id'] : 0,
+                    'firstname' => names::call($user ?: null), 'agentid' => $agent ? (int)$agent['id'] : 0,
                     'picture' => $user ? chat_extras::picture($user) : ''];
             }
             return $users[$userid];

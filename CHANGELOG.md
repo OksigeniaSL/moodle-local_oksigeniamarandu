@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.89.1 (2026-12-05)
+
+- Each person is called by the name they go by wherever Marandu says their name alone: the greeting of the answers to a
+  suggestion or a doubt («Hello, Raquel:»), who passed, approved, put up or saw something in the conversations, and the
+  signature of whoever has none of their own. That name is the one of their family records with Oksigenia Family 0.3.48
+  or later, else the alternate name of their account, else their first name (`local\names::call()`; the piece of the
+  suggestions has its own, `proposals::call_name()`, so that it works in any plugin).
+- The adults of a family in a conversation, with the name they go by and their surnames.
+
 ## 0.89.0 (2026-12-05)
 
 - «Your work» says how many things wait (contract v3 of the block Tembiapo): each line of the doors of the conversations

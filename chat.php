@@ -131,9 +131,9 @@ $config = [
     'me' => [
         'userid' => (int)$USER->id,
         'agentid' => (int)$viewer->agent['id'],
-        // First name and first surname, whatever the order of names of the site.
-        'name' => trim($USER->firstname . ' ' . strtok((string)$USER->lastname, ' ')),
-        'firstname' => (string)$USER->firstname,
+        // The name they go by and their first surname, whatever the order of names of the site.
+        'name' => trim($viewer->firstname . ' ' . strtok((string)$USER->lastname, ' ')),
+        'firstname' => $viewer->firstname,
         'signature' => $viewer->readonly ? '' : message::signature($viewer),
         'seesall' => $viewer->seesall,
         'picture' => \local_oksigeniamarandu\external\chat_extras::picture($USER),

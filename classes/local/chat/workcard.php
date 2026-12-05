@@ -16,6 +16,8 @@
 
 namespace local_oksigeniamarandu\local\chat;
 
+use local_oksigeniamarandu\local\names;
+
 /**
  * The card of the conversations in «Your work» (the dashboard of the block Tembiapo and of the app): what waits for
  * this person, and what has waited too long, counting only the hours of the department of each conversation. Each line
@@ -144,7 +146,7 @@ class workcard {
         foreach ($passed as $row) {
             $by = \core_user::get_user((int)$row->passedby);
             $alerts[] = ['text' => get_string('chat:work:passed', self::COMPONENT, (object)[
-                'by' => $by ? $by->firstname : '',
+                'by' => names::call($by ?: null),
                 'team' => $teams[(int)$row->teamid]['name'] ?? '',
             ]), 'url' => (new \moodle_url($page, ['c' => $row->cwid]))->out(false), 'level' => 'today',
                 'count' => isset($counted[(int)$row->cwid]) ? 0 : 1];

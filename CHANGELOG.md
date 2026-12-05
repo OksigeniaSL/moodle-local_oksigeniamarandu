@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.88.1 (2026-12-05)
+
+- The mailbox of what comes back of the mails from the address of the organization (`--inbox=local_oksigeniamarandu`)
+  may be shared with other programs: there only the reports of mails of Marandu are taken, by their Message-ID, and
+  nothing is kept as an answer. The Message-ID of a mail by the relay carries a mark of the site too, so that what comes
+  back of another site that writes from the same address is not taken.
+- A mailbox may be read in several folders (`--inbox-folders=INBOX,[Gmail]/Papelera,[Gmail]/Spam`), each from where it
+  stopped, and each report once though it is in more than one. Each folder is opened with EXAMINE: the server changes
+  nothing in it.
+- A mailbox of the same account as the mail of the site enters with its password (`--inbox-site-password`), read each
+  time and never kept by Marandu.
+- With the relay chosen, the test of the page and of `cli/mail.php --test` no longer says it was sent by Mailjet, and
+  `--status` no longer shows the lane of Microsoft, which the relay does not use.
+
 ## 0.88.0 (2026-12-05)
 
 - A new way for the mails of the tools: the SMTP relay of the organization (its own mail service, such as the relay of

@@ -170,7 +170,8 @@ class check {
             $subject = get_string('mail:test:subject', self::C, $a);
             $built = compose::build(compose::from_text(
                 $subject,
-                get_string($routed ? 'mail:test:bodyroute' : 'mail:test:body', self::C, $a),
+                // By Mailjet, it says so; by the way of the address or by the relay, it does not name it.
+                get_string($routed || settings::relay_chosen() ? 'mail:test:bodyroute' : 'mail:test:body', self::C, $a),
                 get_string('mail:letter:reason:test', self::C)
             ));
         }

@@ -94,18 +94,34 @@ class events {
      * @param string $headers The headers of the mail that came back, if the report brings them.
      * @param int $time When it came back.
      * @param int $now
+     * @param bool $byaddress Without the id of the mail in its Message-ID, the last mail of the tool to that address; false
+     *     in a mailbox other programs share, where what has not the id of Marandu is not of Marandu.
      * @return int How many addresses were taken.
      */
-    public static function returned(string $component, string $report, string $headers, int $time, int $now): int {
+    public static function returned(
+        string $component,
+        string $report,
+        string $headers,
+        int $time,
+        int $now,
+        bool $byaddress = true
+    ): int {
         global $DB;
         $row = null;
-        if (preg_match('/^message-id:\s*<?mrd-(\d+)\./im', self::unfold($headers), $match)) {
+        $pattern = '/^message-id:\s*<?mrd-(\d+)\.[a-z0-9]+\.' . mailer::site_mark() . '@/im';
+        if (preg_match($pattern, self::unfold($headers), $match)) {
             $row = $DB->get_record(mailer::TABLE, ['id' => (int)$match[1]], 'id, component, ref, email, status');
+        }
+        if (!$row && !$byaddress) {
+            return 0;
         }
         $taken = 0;
         foreach (self::failures($report) as $failure) {
             $email = $failure['email'];
             $mine = $row && $row->email === $email ? $row : null;
+            if (!$mine && !$byaddress) {
+                continue;
+            }
             if (!$mine) {
                 // Without the id of the mail: the last one of the tool to that address.
                 $last = $DB->get_records_select(

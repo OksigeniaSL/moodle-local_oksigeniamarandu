@@ -795,8 +795,8 @@ class mailer {
     /**
      * Sends a mail by the SMTP relay of the organization: from the address of its tool or of the organization, with what
      * comes back to a mailbox Marandu reads (that of the tool; else the one the site gives), the answers where they go
-     * by the other ways, and the way out of one touch. Its Message-ID carries the id of the mail, so that what comes back
-     * finds it.
+     * by the other ways, and the way out of one touch. Its Message-ID carries the id of the mail and the mark of the site,
+     * so that what comes back finds it.
      *
      * @param array $letter
      * @param int $id
@@ -861,7 +861,7 @@ class mailer {
         foreach (self::headers($letter, $replyto) as $name => $value) {
             $mail->addCustomHeader($name, $value);
         }
-        $mail->MessageID = '<mrd-' . $id . '.' . \core_text::strtolower(random_string(12)) . '@'
+        $mail->MessageID = '<mrd-' . $id . '.' . \core_text::strtolower(random_string(12)) . '.' . self::site_mark() . '@'
             . substr(strrchr($from, '@'), 1) . '>';
         if ($letter['html'] !== '') {
             $mail->isHTML(true);
@@ -908,6 +908,17 @@ class mailer {
         self::finish($id, $now, 'sent', 'relay');
         self::relay_today($now, 1);
         return ['ok' => true, 'stage' => 'ok', 'error' => ''];
+    }
+
+    /**
+     * The mark of this site in the Message-ID of its mails by the relay: what comes back of another site that writes from
+     * the same address (a site of tests) is not taken as its own.
+     *
+     * @return string Six letters and digits.
+     */
+    public static function site_mark(): string {
+        global $CFG;
+        return substr(sha1((string)$CFG->wwwroot), 0, 6);
     }
 
     /**

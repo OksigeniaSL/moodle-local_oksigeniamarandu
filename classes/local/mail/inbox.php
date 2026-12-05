@@ -22,6 +22,11 @@ namespace local_oksigeniamarandu\local\mail;
  * that address, and told to the tool in <plugin>_marandu_mail_in(array $mail). A mail that came back (a report of
  * delivery, as the relay sends them to that mailbox) is not an answer: it goes to events::returned().
  *
+ * A mailbox of what comes back (returns; that of Marandu itself, local_oksigeniamarandu, for the mails from the address of
+ * the organization) is often shared with other programs: there only the reports of mails of Marandu (by their Message-ID)
+ * are taken, and nothing is kept as an answer. A mailbox may be read in several folders (such as the bin, where a rule of the
+ * server sends what arrives), and with the password of the mail of the site, so that it is not kept twice.
+ *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -56,7 +61,8 @@ class inbox {
 
     /**
      * The mailboxes read, by tool, without their passwords: host, user, since (the day from which it reads), read (when
-     * it was last read), error (what went wrong then, or empty) and count (the answers kept).
+     * it was last read), error (what went wrong then, or empty), count (the answers kept), folders and sitepass (it
+     * enters with the password of the mail of the site) and returns (only what comes back).
      *
      * @return array
      */
@@ -66,9 +72,21 @@ class inbox {
         foreach (self::states() as $component => $state) {
             $out[$component] = ['host' => (string)$state['host'], 'user' => (string)$state['user'],
                 'since' => (int)$state['since'], 'read' => (int)($state['read'] ?? 0), 'error' => (string)($state['error'] ?? ''),
-                'count' => $DB->count_records(self::TABLE, ['component' => $component])];
+                'count' => $DB->count_records(self::TABLE, ['component' => $component]), 'folders' => self::folders($state),
+                'sitepass' => !empty($state['sitepass']), 'returns' => !empty($state['returns'])];
         }
         return $out;
+    }
+
+    /**
+     * The folders of a mailbox that are read.
+     *
+     * @param array $state
+     * @return string[]
+     */
+    private static function folders(array $state): array {
+        $folders = array_values(array_filter(array_map('strval', (array)($state['folders'] ?? [])), 'strlen'));
+        return $folders ?: [imap_box::INBOX];
     }
 
     /**
@@ -77,9 +95,14 @@ class inbox {
      * @param string $component
      * @param string $host The server, with its port after a colon, such as imap.example.org:993.
      * @param string $user
-     * @param string $password Spaces go out (some show their passwords of applications in groups).
+     * @param string $password Spaces go out (some show their passwords of applications in groups). Empty, with $sitepass.
      * @param int $since From this day on.
      * @param int|null $now
+     * @param string[] $folders The folders read; none, the inbox.
+     * @param bool $sitepass It enters with the password of the mail of the site (the same account), read each time and
+     *     never kept here.
+     * @param bool $returns A mailbox only of what comes back, shared with other programs: only the reports of mails of
+     *     Marandu are taken, by their Message-ID; nothing is kept as an answer.
      * @return string What went wrong, or empty: then it is kept and read.
      */
     public static function set(
@@ -88,22 +111,32 @@ class inbox {
         string $user,
         string $password,
         int $since,
-        ?int $now = null
+        ?int $now = null,
+        array $folders = [],
+        bool $sitepass = false,
+        bool $returns = false
     ): string {
-        $password = preg_replace('/\s+/', '', $password);
+        $password = $sitepass ? self::site_password() : preg_replace('/\s+/', '', $password);
         $host = trim($host);
         $user = trim($user);
         if ($component === '' || $host === '' || $user === '' || $password === '') {
             return 'missing';
         }
+        $folders = array_values(array_unique(array_filter(array_map('trim', $folders), 'strlen'))) ?: [imap_box::INBOX];
         $box = self::box($host, $user, $password);
         $error = $box->open();
+        foreach ($folders as $folder) {
+            if ($error === null && !$box->folder($folder)) {
+                $error = 'folder ' . $folder;
+            }
+        }
         $box->close();
         if ($error !== null) {
             return $error;
         }
         $states = self::states();
-        $states[$component] = ['host' => $host, 'user' => $user, 'pass' => \core\encryption::encrypt($password),
+        $states[$component] = ['host' => $host, 'user' => $user, 'pass' => $sitepass ? '' : \core\encryption::encrypt($password),
+            'sitepass' => (int)$sitepass, 'folders' => $folders, 'returns' => (int)$returns,
             'since' => usergetmidnight($since, \core_date::get_server_timezone()), 'validity' => 0, 'lastuid' => 0, 'read' => 0,
             'error' => ''];
         self::keep($states);
@@ -137,7 +170,7 @@ class inbox {
                 continue;
             }
             try {
-                $password = \core\encryption::decrypt((string)$state['pass']);
+                $password = !empty($state['sitepass']) ? self::site_password() : \core\encryption::decrypt((string)$state['pass']);
             } catch (\Throwable $e) {
                 $password = '';
             }
@@ -284,47 +317,82 @@ class inbox {
             return [0, $error, $state];
         }
         $count = 0;
+        $errors = [];
+        // A mailbox of what comes back, shared: only the reports of mails of Marandu.
+        $returns = !empty($state['returns']);
+        $own = settings::sender($component);
+        $seen = [];
         try {
-            $validity = $box->validity();
-            $last = (int)$state['lastuid'];
-            if ($validity !== (int)$state['validity']) {
-                // The first time, or the server numbered its mails again: from the day on, without what is kept.
-                $uids = $box->since((int)$state['since']);
-                $state['validity'] = $validity;
-                $last = 0;
-            } else {
-                $uids = $box->after($last);
-            }
-            $uids = array_values(array_unique(array_filter(array_map('intval', $uids), fn($uid) => $uid > $last)));
-            sort($uids);
-            $own = settings::sender($component);
-            foreach (array_slice($uids, 0, self::MOST) as $uid) {
-                $mail = $box->message($uid);
-                $state['lastuid'] = $uid;
-                if ($mail !== null && trim((string)($mail['report'] ?? '')) !== '') {
-                    // A mail that came back is not an answer: the address is noted and the tool hears it as a bounce.
-                    if ((int)$mail['time'] >= (int)$state['since']) {
-                        events::returned(
-                            $component,
-                            (string)$mail['report'],
-                            (string)($mail['returned'] ?? ''),
-                            (int)$mail['time'] ?: $now,
-                            $now
-                        );
+            foreach (self::folders($state) as $folder) {
+                if (!$box->folder($folder)) {
+                    $errors[] = 'folder ' . $folder;
+                    continue;
+                }
+                // Where each folder stopped; the inbox of a mailbox read before folders, where it stopped then.
+                $mark = $state['marks'][$folder] ?? ($folder === imap_box::INBOX
+                    ? ['validity' => (int)($state['validity'] ?? 0), 'lastuid' => (int)($state['lastuid'] ?? 0)]
+                    : ['validity' => 0, 'lastuid' => 0]);
+                $validity = $box->validity();
+                $last = (int)$mark['lastuid'];
+                if ($validity !== (int)$mark['validity']) {
+                    // The first time, or the server numbered its mails again: from the day on, without what is kept.
+                    $uids = $box->since((int)$state['since']);
+                    $mark['validity'] = $validity;
+                    $last = 0;
+                } else {
+                    $uids = $box->after($last);
+                }
+                $uids = array_values(array_unique(array_filter(array_map('intval', $uids), fn($uid) => $uid > $last)));
+                sort($uids);
+                foreach (array_slice($uids, 0, self::MOST) as $uid) {
+                    $mail = $box->message($uid);
+                    $mark['lastuid'] = $uid;
+                    $id = $mail === null ? '' : (string)$mail['messageid'];
+                    if ($mail === null || ($id !== '' && isset($seen[$id]))) {
+                        continue;
                     }
-                    continue;
+                    $seen[$id] = true;
+                    if (trim((string)($mail['report'] ?? '')) !== '') {
+                        // A mail that came back is not an answer: the address is noted and the tool hears it as a bounce.
+                        if ((int)$mail['time'] >= (int)$state['since']) {
+                            events::returned(
+                                $component,
+                                (string)$mail['report'],
+                                (string)($mail['returned'] ?? ''),
+                                (int)$mail['time'] ?: $now,
+                                $now,
+                                !$returns
+                            );
+                        }
+                        continue;
+                    }
+                    if ($returns || ($own && $mail['email'] === \core_text::strtolower($own[0]))) {
+                        continue;
+                    }
+                    if (self::keep_one($component, $mail, (int)$state['since'], $now)) {
+                        $count++;
+                    }
                 }
-                if ($mail === null || ($own && $mail['email'] === \core_text::strtolower($own[0]))) {
-                    continue;
-                }
-                if (self::keep_one($component, $mail, (int)$state['since'], $now)) {
-                    $count++;
+                $state['marks'][$folder] = $mark;
+                if ($folder === imap_box::INBOX) {
+                    $state['validity'] = $mark['validity'];
+                    $state['lastuid'] = $mark['lastuid'];
                 }
             }
         } finally {
             $box->close();
         }
-        return [$count, '', $state];
+        return [$count, implode(', ', $errors), $state];
+    }
+
+    /**
+     * The password of the mail of the site (its SMTP), for a mailbox of the same account.
+     *
+     * @return string
+     */
+    private static function site_password(): string {
+        global $CFG;
+        return (string)($CFG->smtppass ?? '');
     }
 
     /**

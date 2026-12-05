@@ -966,7 +966,10 @@ final class mail_test extends \advanced_testcase {
         $this->assertStringContainsString('baja.php', $messages[0]->header);
         $this->assertStringContainsString('<mailto:secretaria@example.org?subject=', $messages[0]->header);
         $this->assertStringContainsString('List-Unsubscribe-Post: List-Unsubscribe=One-Click', $messages[0]->header);
-        $this->assertMatchesRegularExpression('/^Message-ID: <mrd-\d+\.[a-z0-9]{12}@example\.net>/m', $messages[0]->header);
+        $this->assertMatchesRegularExpression(
+            '/^Message-ID: <mrd-\d+\.[a-z0-9]{12}\.' . mailer::site_mark() . '@example\.net>/m',
+            $messages[0]->header
+        );
         $this->assertStringNotContainsString('X-Mailjet', $messages[0]->header);
         $this->assertSame('relay', $DB->get_field(mailer::TABLE, 'way', ['email' => 'rosa@hotmail.com']));
 
@@ -1033,6 +1036,12 @@ final class mail_test extends \advanced_testcase {
         $this->assertSame('day', $DB->get_field(mailer::TABLE, 'waiting', ['email' => 'l8@example.com']));
         $this->assertSame('relay', api::mail('nora@example.com', 'Hola', '<p>Hola</p>'));
         $this->assertSame($calls, count($this->sends()));
+
+        // A test of the page goes by the relay, and its text does not say Mailjet.
+        $this->assertSame('relay', check::test('prueba@example.com', null, false)['way']);
+        $messages = $sink->get_messages();
+        $this->assertSame('prueba@example.com', end($messages)->to);
+        $this->assertStringNotContainsString('Mailjet', end($messages)->body);
 
         // The page says it, with the address of each tool; one of its own is kept without asking Mailjet.
         $context = page::context('', [], new \moodle_url('/local/oksigeniamarandu/mail.php'), time());

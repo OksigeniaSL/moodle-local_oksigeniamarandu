@@ -71,6 +71,8 @@ use local_oksigeniamarandu\local\mail\settings;
     'inbox-password-file' => '',
     'inbox-since' => '',
     'inbox-off' => false,
+    'inbox-folders' => '',
+    'inbox-site-password' => false,
     'inbox-read' => false,
     'relay-host' => null,
     'relay-secure' => null,
@@ -151,12 +153,18 @@ Options:
 --tool=COMPONENT     With --way-for, --send-test or --test, as if that tool sent it.
 --inbox=TOOL         Reads the mailbox of a tool by IMAP every five minutes, only reading (nothing is marked as read),
                      and tells its tool each answer; what came back is noted as a bounce. With the relay,
-                     local_oksigeniamarandu is the mailbox of --relay-bounce. With:
+                     local_oksigeniamarandu is the mailbox of --relay-bounce, which may be shared with other
+                     programs: there only what comes back of the mails of Marandu is taken (by its Message-ID), and
+                     nothing is kept as an answer. With:
   --inbox-host=HOST:PORT     Its server, such as imap.example.org:993 (993 is SSL; any other port, STARTTLS).
   --inbox-user=USER          Its user, most often the address.
   --inbox-password-file=PATH Its password (of an application, if the account asks for a second step) in PATH; - reads it
                              from the standard input. Kept encrypted and never shown.
   --inbox-since=YYYY-MM-DD   The first time, it reads from that day on (today if not given).
+  --inbox-folders=LIST       The folders it reads, comma separated, such as INBOX,[Gmail]/Papelera,[Gmail]/Spam (only
+                             INBOX if not given). Each is opened only to read (EXAMINE).
+  --inbox-site-password      It enters with the password of the mail of the site (the same account as its SMTP), read
+                             each time and never kept here; without --inbox-user, with its user too.
   --inbox-off                Stops reading it; what was read stays.
 --inbox-read         Reads every mailbox now, and says how many answers it kept.
 --status             Shows how it is.
@@ -317,6 +325,12 @@ if ($options['inbox'] !== '') {
     } else {
         $file = (string)$options['inbox-password-file'];
         $password = $file === '-' ? stream_get_contents(STDIN) : ($file !== '' ? @file_get_contents($file) : '');
+        $sitepass = !empty($options['inbox-site-password']);
+        $user = (string)$options['inbox-user'];
+        if ($sitepass && trim($user) === '') {
+            $user = (string)($CFG->smtpuser ?? '');
+        }
+        $folders = $options['inbox-folders'] !== '' ? explode(',', (string)$options['inbox-folders']) : [];
         $since = time();
         if ($options['inbox-since'] !== '') {
             $zone = \core_date::get_server_timezone_object();
@@ -326,12 +340,25 @@ if ($options['inbox'] !== '') {
             }
             $since = $date->getTimestamp();
         }
-        $error = inbox::set($box, (string)$options['inbox-host'], (string)$options['inbox-user'], (string)$password, $since);
+        // The mailbox of Marandu itself is that of what comes back of the mails of the organization.
+        $error = inbox::set(
+            $box,
+            (string)$options['inbox-host'],
+            $user,
+            (string)$password,
+            $since,
+            null,
+            $folders,
+            $sitepass,
+            $box === $c
+        );
         if ($error !== '') {
             cli_error('The mailbox of ' . $box . ' did not open: ' . $error . '. Nothing was kept.');
         }
         $state = inbox::all()[$box];
-        echo 'Mailbox of ' . $box . ': ' . $state['user'] . ' at ' . $state['host'] . ', read from '
+        echo 'Mailbox of ' . $box . ': ' . $state['user'] . ' at ' . $state['host'] . ' (' . implode(', ', $state['folders'])
+            . ($state['sitepass'] ? ', with the password of the mail of the site' : '')
+            . ($state['returns'] ? ', only what comes back of the mails of Marandu' : '') . '), read from '
             . userdate($state['since'], '%d-%m-%Y') . '; answers kept: ' . $state['count'] . "\n";
     }
 }
@@ -415,14 +442,18 @@ if ($options['status'] || !$nothing) {
             . (settings::relay_chosen() ? 'the relay' : 'Mailjet') . "\n";
     }
     foreach (inbox::all() as $component => $box) {
-        echo 'Mailbox of ' . $component . ': ' . $box['user'] . ' at ' . $box['host'] . ', from '
+        echo 'Mailbox of ' . $component . ': ' . $box['user'] . ' at ' . $box['host'] . ' (' . implode(', ', $box['folders'])
+            . ($box['sitepass'] ? ', with the password of the mail of the site' : '')
+            . ($box['returns'] ? ', only what comes back of the mails of Marandu' : '') . '), from '
             . userdate($box['since'], '%d-%m-%Y') . ', ' . $box['count'] . ' answers, last read '
             . ($box['read'] ? userdate($box['read']) : 'never') . ($box['error'] !== '' ? ' (' . $box['error'] . ')' : '')
             . "\n";
     }
-    echo 'Microsoft: ' . (settings::microsoft_way() === 'site' ? 'by the mail of the site, ' . settings::warm()
-        . ' a day by Mailjet first, up to ' . settings::site_cap() . ' a day' : 'by Mailjet, as the rest') . ' ('
-        . implode(', ', settings::microsoft_domains()) . ")\n";
+    if (!settings::relay_chosen()) {
+        echo 'Microsoft: ' . (settings::microsoft_way() === 'site' ? 'by the mail of the site, ' . settings::warm()
+            . ' a day by Mailjet first, up to ' . settings::site_cap() . ' a day' : 'by Mailjet, as the rest') . ' ('
+            . implode(', ', settings::microsoft_domains()) . ")\n";
+    }
     echo 'Month: ' . $state['used'] . ($state['quota'] ? ' of ' . $state['quota'] . ' (routine by the site from '
         . $state['routine'] . ')' : '') . ($state['counted'] ? ', Mailjet counted ' . $state['counted']['sent'] : '')
         . ', waiting for the quota ' . $state['waiting'] . "\n";

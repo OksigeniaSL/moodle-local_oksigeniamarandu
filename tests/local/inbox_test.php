@@ -50,6 +50,12 @@ final class inbox_test extends \advanced_testcase {
     /** @var array The logins: host, user and password. */
     public array $logins = [];
 
+    /** @var string[] The folders opened. */
+    public array $folders = [];
+
+    /** @var string[] The folders the mailbox does not have. */
+    public array $missing = [];
+
     /**
      * A mailbox in memory.
      */
@@ -83,6 +89,17 @@ final class inbox_test extends \advanced_testcase {
                  */
                 public function open(): ?string {
                     return $this->test->fail;
+                }
+
+                /**
+                 * Opens a folder, to read.
+                 *
+                 * @param string $name
+                 * @return bool
+                 */
+                public function folder(string $name): bool {
+                    $this->test->folders[] = $name;
+                    return !in_array($name, $this->test->missing, true);
                 }
 
                 /**
@@ -332,7 +349,7 @@ final class inbox_test extends \advanced_testcase {
             'ref' => 'menu']));
         $header = $sink->get_messages()[0]->header;
         $sink->close();
-        $this->assertSame(1, preg_match('/^Message-ID: (<mrd-\d+\.[a-z0-9]+@example\.org>)/m', $header, $match));
+        $this->assertSame(1, preg_match('/^Message-ID: (<mrd-\d+\.[a-z0-9]+\.[a-f0-9]{6}@example\.org>)/m', $header, $match));
         $ana = $DB->get_record(mailer::TABLE, ['email' => 'ana@example.com']);
         $DB->set_field(mailer::TABLE, 'timesent', self::NOW - HOURSECS, ['component' => self::C]);
 
@@ -385,5 +402,88 @@ final class inbox_test extends \advanced_testcase {
             events::failures($report)
         );
         $this->assertSame([], events::failures('Esto no es un informe.'));
+    }
+
+    /**
+     * The mailbox of what comes back of the mails of the organization, shared with other programs: read in its folders,
+     * with the password of the mail of the site (never kept), each report once; only those of mails of this site, by
+     * their Message-ID; nothing kept as an answer.
+     */
+    public function test_returns_shared(): void {
+        global $CFG, $DB;
+        $sink = $this->redirectEmails();
+        set_config('mjfrom', 'avisos@example.net', self::C);
+        settings::set_relay('smtp-relay.example.org:587');
+        set_config('mailway', 'relay', self::C);
+        $this->assertSame('avisos@example.net', settings::relay_bounce(self::C));
+        $this->assertSame('relay', api::mail('ana@example.com', 'Aviso', '<p>Hola</p>', '', [], ['component' => self::C,
+            'ref' => 'aviso']));
+        $header = $sink->get_messages()[0]->header;
+        $sink->close();
+        $this->assertSame(1, preg_match('/^Message-ID: (<mrd-(\d+)\.[a-z0-9]+\.[a-f0-9]{6}@example\.net>)/m', $header, $match));
+        $DB->set_field(mailer::TABLE, 'timesent', self::NOW - HOURSECS, ['component' => self::C]);
+        $CFG->smtpuser = 'noreply@example.org';
+        $CFG->smtppass = 'clave-de-la-app';
+
+        $daemon = ['email' => 'mailer-daemon@googlemail.com', 'name' => 'Mail Delivery Subsystem', 'auto' => true,
+            'subject' => 'Delivery Status Notification (Failure)'];
+        $report = fn(string $email) => "Reporting-MTA: dns; googlemail.com\n\nFinal-Recipient: rfc822; " . $email
+            . "\nAction: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 No such user\n";
+        $this->messages = [
+            2 => $this->mail(2, '', 'No entregado.', self::NOW - 600, $daemon + ['report' => $report('ana@example.com'),
+                'returned' => 'Message-ID: ' . $match[1] . "\n"]),
+            3 => $this->mail(3, '', 'No entregado.', self::NOW - 500, $daemon + ['report' => $report('luis@example.com'),
+                'returned' => "Message-ID: <eguahe-1.abc@example.net>\n"]),
+            4 => $this->mail(4, '', 'No entregado.', self::NOW - 400, $daemon + ['report' => $report('ana@example.com'),
+                'returned' => 'Message-ID: <mrd-' . $match[2] . ".abc.000000@example.net>\n"]),
+            5 => $this->mail(5, '', 'No entregado.', self::NOW - 350, $daemon + ['report' => $report('rosa@example.invalid'),
+                'returned' => '']),
+            6 => $this->mail(6, 'eva@example.com', 'Gracias.', self::NOW - 300),
+        ];
+        $folders = ['INBOX', '[Gmail]/Papelera', '[Gmail]/Spam'];
+
+        // A folder the mailbox does not have: nothing is kept.
+        $this->missing = ['[Gmail]/Spam'];
+        $this->assertSame('folder [Gmail]/Spam', inbox::set(
+            self::C,
+            'imap.example.org:993',
+            'noreply@example.org',
+            '',
+            self::NOW,
+            self::NOW,
+            $folders,
+            true,
+            true
+        ));
+        $this->assertSame([], inbox::all());
+        $this->missing = [];
+        $this->folders = [];
+        $this->assertSame('', inbox::set(
+            self::C,
+            'imap.example.org:993',
+            'noreply@example.org',
+            '',
+            self::NOW,
+            self::NOW,
+            $folders,
+            true,
+            true
+        ));
+        $this->assertSame('clave-de-la-app', end($this->logins)[2]);
+        $this->assertStringNotContainsString('clave-de-la-app', (string)get_config(self::C, 'mailinboxes'));
+        $state = inbox::all()[self::C];
+        $this->assertSame([$folders, true, true], [$state['folders'], $state['sitepass'], $state['returns']]);
+        // Each folder opened when it was set and when it was read; the same mails in the three, taken once.
+        $this->assertSame(array_merge($folders, $folders), $this->folders);
+        $this->assertCount(1, listening_plugin::$mail);
+        $this->assertSame(['ana@example.com', 'bounce', 'aviso'], [listening_plugin::$mail[0][0], listening_plugin::$mail[0][1],
+            listening_plugin::$mail[0][3]]);
+        $this->assertNull(events::state('luis@example.com'));
+        $this->assertNull(events::state('rosa@example.invalid'));
+        $this->assertSame(0, $DB->count_records(inbox::TABLE));
+        $this->assertCount(0, listening_plugin::$mailin);
+        // Read again: where each folder stopped, nothing twice.
+        inbox::read(self::NOW + 300);
+        $this->assertCount(1, listening_plugin::$mail);
     }
 }

@@ -17,16 +17,17 @@
 namespace local_oksigeniamarandu\local\mail;
 
 /**
- * A mailbox read by IMAP, with the client Moodle carries for its incoming mail: only reading, every part with PEEK, so
- * that nothing is marked as read nor moved, and whoever reads that mailbox sees each mail as new still.
+ * A mailbox read by IMAP, with the client Moodle carries for its incoming mail: only reading, each folder opened with
+ * EXAMINE and every part with PEEK, so that nothing is marked as read nor moved, and whoever reads that mailbox (a person,
+ * or another program) sees each mail as it was.
  *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class imap_box {
-    /** The folder read. */
-    private const FOLDER = 'INBOX';
+    /** The folder opened first. */
+    public const INBOX = 'INBOX';
 
     /** The files of the client, in the incoming mail of Moodle. */
     private const FILES = ['rcube_charset.php', 'rcube_imap_generic.php', 'rcube_message_header.php', 'rcube_mime.php',
@@ -34,6 +35,9 @@ class imap_box {
 
     /** @var \rcube_imap_generic|null */
     private $client = null;
+
+    /** @var string The folder open now. */
+    private string $folder = self::INBOX;
 
     /** @var string The server and its port. */
     private string $host;
@@ -83,10 +87,36 @@ class imap_box {
         if (!$ok) {
             return trim((string)$this->client->error) ?: 'connect';
         }
-        if (!$this->client->select(self::FOLDER)) {
+        if (!$this->folder(self::INBOX)) {
             return trim((string)$this->client->error) ?: 'inbox';
         }
         return null;
+    }
+
+    /**
+     * Opens a folder only to read it (EXAMINE, not SELECT): the server changes nothing in it, not even what is new.
+     *
+     * @param string $name Such as INBOX or [Gmail]/Spam.
+     * @return bool Whether it opened.
+     */
+    public function folder(string $name): bool {
+        [$code, $response] = $this->client->execute('EXAMINE', [\rcube_imap_generic::escape($name)]);
+        if ($code != \rcube_imap_generic::ERROR_OK) {
+            return false;
+        }
+        // What SELECT would have kept: the number of the folder and how many mails it has; then the client takes it as
+        // open, and does not open it again with SELECT to search or fetch.
+        $data = [];
+        if (preg_match('/\[UIDVALIDITY (\d+)\]/i', (string)$response, $match)) {
+            $data['UIDVALIDITY'] = (int)$match[1];
+        }
+        if (preg_match('/^\* (\d+) EXISTS/mi', (string)$response, $match)) {
+            $data['EXISTS'] = (int)$match[1];
+        }
+        $this->client->data = $data;
+        $this->client->selected = $name;
+        $this->folder = $name;
+        return true;
     }
 
     /**
@@ -126,7 +156,7 @@ class imap_box {
      * @return array|null uid, messageid, email, name, subject, time, text, html, files, auto, report and returned.
      */
     public function message(int $uid): ?array {
-        $headers = $this->client->fetchHeaders(self::FOLDER, $uid, true, true, ['MESSAGE-ID', 'AUTO-SUBMITTED',
+        $headers = $this->client->fetchHeaders($this->folder, $uid, true, true, ['MESSAGE-ID', 'AUTO-SUBMITTED',
             'X-AUTOREPLY', 'X-AUTORESPOND', 'PRECEDENCE']);
         $header = is_array($headers) ? reset($headers) : null;
         if (!$header) {
@@ -177,7 +207,7 @@ class imap_box {
      * @return int[]
      */
     private function search(string $criteria): array {
-        $result = $this->client->search(self::FOLDER, $criteria, true);
+        $result = $this->client->search($this->folder, $criteria, true);
         return $result ? array_map('intval', $result->get()) : [];
     }
 
@@ -245,7 +275,7 @@ class imap_box {
      */
     private function part(int $uid, string $section, array $part, array $params): string {
         // With PEEK, so that it is not marked as read; decoded here, as Moodle does with its incoming mail.
-        $fetched = $this->client->fetch(self::FOLDER, $uid, true, ['BODY.PEEK[' . $section . ']']);
+        $fetched = $this->client->fetch($this->folder, $uid, true, ['BODY.PEEK[' . $section . ']']);
         $one = is_array($fetched) ? reset($fetched) : null;
         $body = $one ? ($one->bodypart[$section] ?? null) : null;
         if (!is_string($body)) {

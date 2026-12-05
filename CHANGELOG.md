@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.91.5 (2026-12-05)
+
+- «I don't understand something»: when the rounded piece fills the window (a full-screen panel that does not scroll) or
+  is taller than it, there is room for the balloon neither below nor above the piece; it stayed below, out of sight. Now
+  it stays inside the window, over the piece, without its point.
+
 ## 0.91.4 (2026-12-05)
 
 - A test of the page «Mail» or of the line (`--send-test`, `--test`) never has a copy apart, by whatever way it goes.

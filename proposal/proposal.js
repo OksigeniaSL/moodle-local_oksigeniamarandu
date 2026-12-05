@@ -1400,10 +1400,17 @@
             y = r.top - h - 12;
             above = true;
         }
+        // A piece that fills the window (a full-screen panel, or one taller than the window) leaves room on neither side:
+        // the balloon stays in the window, over the piece, without a point.
+        var inside = false;
+        if (y + h > root.innerHeight && !above) {
+            y = Math.max(10, root.innerHeight - h - 10);
+            inside = true;
+        }
         b.style.left = (x + sx) + 'px';
         b.style.top = (y + sy) + 'px';
         // Its point, towards the piece.
-        b.classList.toggle('sg-punta-arriba', !!node && !above);
+        b.classList.toggle('sg-punta-arriba', !!node && !above && !inside);
         b.classList.toggle('sg-punta-abajo', !!node && above);
         if (node) {
             var mid = r.left + Math.min(r.width, 120) / 2 - x;

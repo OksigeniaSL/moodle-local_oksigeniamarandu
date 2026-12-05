@@ -145,6 +145,50 @@ class inbox {
     }
 
     /**
+     * Changes the folders read of a mailbox already kept, with its same server, user and password, once they all open:
+     * each folder it read goes on where it stopped, and a new one is read from the day of the mailbox, without taking
+     * again what was taken. A folder of all the mail (Gmail's «[Gmail]/All Mail», «[Gmail]/Todos» in Spanish) and the
+     * bin keep what a person archives or deletes before it is read.
+     *
+     * @param string $component
+     * @param string[] $folders
+     * @param int|null $now
+     * @return string What went wrong, or empty: then they are kept and read.
+     */
+    public static function set_folders(string $component, array $folders, ?int $now = null): string {
+        $states = self::states();
+        $state = $states[$component] ?? null;
+        $folders = array_values(array_unique(array_filter(array_map('trim', $folders), 'strlen')));
+        if (!$state || !$folders) {
+            return 'missing';
+        }
+        try {
+            $password = !empty($state['sitepass']) ? self::site_password() : \core\encryption::decrypt((string)$state['pass']);
+        } catch (\Throwable $e) {
+            $password = '';
+        }
+        if ($password === '') {
+            return 'password';
+        }
+        $box = self::box((string)$state['host'], (string)$state['user'], $password);
+        $error = $box->open();
+        foreach ($folders as $folder) {
+            if ($error === null && !$box->folder($folder)) {
+                $error = 'folder ' . $folder;
+            }
+        }
+        $box->close();
+        if ($error !== null) {
+            return $error;
+        }
+        $states = self::states();
+        $states[$component]['folders'] = $folders;
+        self::keep($states);
+        self::read($now, $component);
+        return '';
+    }
+
+    /**
      * Stops reading the mailbox of a tool; what was kept stays.
      *
      * @param string $component
@@ -321,6 +365,8 @@ class inbox {
         // A mailbox of what comes back, shared: only the reports of mails of Marandu.
         $returns = !empty($state['returns']);
         $own = settings::sender($component);
+        // What the mailbox sent itself is not fetched: a folder of all the mail (Gmail's) keeps every letter sent too.
+        $notfrom = $returns ? (string)(settings::from()[0] ?? '') : (string)($own[0] ?? '');
         $seen = [];
         try {
             foreach (self::folders($state) as $folder) {
@@ -336,11 +382,11 @@ class inbox {
                 $last = (int)$mark['lastuid'];
                 if ($validity !== (int)$mark['validity']) {
                     // The first time, or the server numbered its mails again: from the day on, without what is kept.
-                    $uids = $box->since((int)$state['since']);
+                    $uids = $box->since((int)$state['since'], $notfrom);
                     $mark['validity'] = $validity;
                     $last = 0;
                 } else {
-                    $uids = $box->after($last);
+                    $uids = $box->after($last, $notfrom);
                 }
                 $uids = array_values(array_unique(array_filter(array_map('intval', $uids), fn($uid) => $uid > $last)));
                 sort($uids);

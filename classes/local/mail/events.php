@@ -135,6 +135,11 @@ class events {
                 );
                 $mine = $last ? reset($last) : null;
             }
+            if ($mine && $mine->status === 'failed') {
+                // Told already: the same report, found again in another folder (a mail archived, deleted or in all the
+                // mail), says nothing new.
+                continue;
+            }
             $said = trim($failure['status'] . ' ' . $failure['said']);
             if (self::sender_refused($said)) {
                 // Refused for who sent it, not for the address: the mail did not arrive, the address receives as before.

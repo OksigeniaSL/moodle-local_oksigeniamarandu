@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.89.2 (2026-12-05)
+
+- The mailbox of a tool may be read by a person too, who may archive or delete a mail before the pass: its folders change
+  alone (`cli/mail.php --inbox=TOOL --inbox-folders=…`, without the password again; `inbox::set_folders()`), each folder
+  it read goes on where it stopped, and a new one, such as all the mail of Gmail (`[Gmail]/Todos` in Spanish) or the
+  bin, is read from the day of the mailbox without taking anything twice.
+- What a mailbox sent itself is not even fetched (`NOT FROM` its own address in the search): Gmail keeps every letter
+  sent by the relay in its sent mail and in all the mail.
+- A report of a mail that already failed says nothing new: found again in another folder, it is not told to the tool a
+  second time.
+
 ## 0.89.1 (2026-12-05)
 
 - Each person is called by the name they go by wherever Marandu says their name alone: the greeting of the answers to a

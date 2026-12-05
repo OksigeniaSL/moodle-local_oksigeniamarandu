@@ -132,20 +132,35 @@ class imap_box {
      * The mails that arrived from a day on.
      *
      * @param int $time
+     * @param string $notfrom Without those from this address: the mails the mailbox sent itself, which a folder of all
+     *     the mail keeps too (Gmail's), are not even fetched.
      * @return int[] Their numbers.
      */
-    public function since(int $time): array {
-        return $this->search('SINCE ' . date('j-M-Y', $time));
+    public function since(int $time, string $notfrom = ''): array {
+        return $this->search('SINCE ' . date('j-M-Y', $time) . self::not_from($notfrom));
     }
 
     /**
      * The mails that arrived after one.
      *
      * @param int $uid
+     * @param string $notfrom Without those from this address, as in since().
      * @return int[] Their numbers.
      */
-    public function after(int $uid): array {
-        return array_values(array_filter($this->search('UID ' . ($uid + 1) . ':*'), fn($one) => $one > $uid));
+    public function after(int $uid, string $notfrom = ''): array {
+        $found = $this->search('UID ' . ($uid + 1) . ':*' . self::not_from($notfrom));
+        return array_values(array_filter($found, fn($one) => $one > $uid));
+    }
+
+    /**
+     * The part of a search that leaves out the mails from an address; nothing for one that is not a plain address.
+     *
+     * @param string $address
+     * @return string
+     */
+    private static function not_from(string $address): string {
+        $address = trim($address);
+        return preg_match('/^[^\s"\\\\@]+@[^\s"\\\\@]+$/', $address) ? ' NOT FROM "' . $address . '"' : '';
     }
 
     /**

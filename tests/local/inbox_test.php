@@ -56,6 +56,9 @@ final class inbox_test extends \advanced_testcase {
     /** @var string[] The folders the mailbox does not have. */
     public array $missing = [];
 
+    /** @var int[] The mails fetched, by number. */
+    public array $fetched = [];
+
     /**
      * A mailbox in memory.
      */
@@ -112,23 +115,28 @@ final class inbox_test extends \advanced_testcase {
                 }
 
                 /**
-                 * From a day on.
+                 * From a day on, without those from an address.
                  *
                  * @param int $time
+                 * @param string $notfrom
                  * @return int[]
                  */
-                public function since(int $time): array {
-                    return array_keys(array_filter($this->test->messages, fn($mail) => $mail['time'] >= $time));
+                public function since(int $time, string $notfrom = ''): array {
+                    return array_keys(array_filter($this->test->messages, fn($mail) => $mail['time'] >= $time
+                        && ($notfrom === '' || \core_text::strtolower($mail['email']) !== \core_text::strtolower($notfrom))));
                 }
 
                 /**
-                 * After one.
+                 * After one, without those from an address.
                  *
                  * @param int $uid
+                 * @param string $notfrom
                  * @return int[]
                  */
-                public function after(int $uid): array {
-                    return array_values(array_filter(array_keys($this->test->messages), fn($one) => $one > $uid));
+                public function after(int $uid, string $notfrom = ''): array {
+                    return array_values(array_filter(array_keys($this->test->messages), fn($one) => $one > $uid
+                        && ($notfrom === ''
+                            || \core_text::strtolower($this->test->messages[$one]['email']) !== \core_text::strtolower($notfrom))));
                 }
 
                 /**
@@ -138,6 +146,7 @@ final class inbox_test extends \advanced_testcase {
                  * @return array|null
                  */
                 public function message(int $uid): ?array {
+                    $this->test->fetched[] = $uid;
                     return $this->test->messages[$uid] ?? null;
                 }
 
@@ -390,9 +399,14 @@ final class inbox_test extends \advanced_testcase {
         $this->assertSame('bad', api::mail('ana@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C]));
 
         // A mailbox that was full: that mail failed, the tool hears it as such, and the address still receives.
+        events::forget('luis@example.com');
+        $sink = $this->redirectEmails();
+        $this->assertSame('relay', api::mail('luis@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C,
+            'ref' => 'menu']));
+        $sink->close();
+        $DB->set_field_select(mailer::TABLE, 'timesent', self::NOW - 250, 'timesent > ?', [self::NOW - HOURSECS]);
         $this->messages[8] = $this->mail(8, '', 'Buzón lleno.', self::NOW - 200, $daemon + [
             'report' => $report('luis@example.com', 'failed', '5.2.2'), 'returned' => '']);
-        events::forget('luis@example.com');
         inbox::read(self::NOW);
         $this->assertSame(['luis@example.com', 'failed', 'menu'], [end(listening_plugin::$mail)[0],
             end(listening_plugin::$mail)[1], end(listening_plugin::$mail)[3]]);
@@ -501,5 +515,58 @@ final class inbox_test extends \advanced_testcase {
         // Read again: where each folder stopped, nothing twice.
         inbox::read(self::NOW + 300);
         $this->assertCount(1, listening_plugin::$mail);
+    }
+
+    /**
+     * A person who reads the mailbox too may archive or delete before the pass: the folders change alone, with the
+     * password kept; the new ones (all the mail, the bin) bring nothing twice, neither an answer nor a mail that came
+     * back; and what the mailbox sent itself is not even fetched.
+     */
+    public function test_folders(): void {
+        global $DB;
+        $sink = $this->redirectEmails();
+        set_config('mjfrom', 'avisos@example.net', self::C);
+        settings::set_relay('smtp-relay.example.org:587');
+        set_config('mailway', 'relay', self::C);
+        settings::set_sender(self::C, 'cocina@example.org', 'Cocina');
+        $this->assertSame('relay', api::mail('ana@example.com', 'El comedor', '<p>Hola</p>', '', [], ['component' => self::C,
+            'ref' => 'welcome']));
+        $header = $sink->get_messages()[0]->header;
+        $sink->close();
+        $this->assertSame(1, preg_match('/^Message-ID: (<mrd-\d+\.[a-z0-9]+\.[a-f0-9]{6}@example\.org>)/m', $header, $match));
+        $DB->set_field(mailer::TABLE, 'timesent', self::NOW - HOURSECS, ['component' => self::C]);
+        $daemon = ['email' => 'mailer-daemon@googlemail.com', 'name' => 'Mail Delivery Subsystem', 'auto' => true,
+            'subject' => 'Delivery Status Notification (Failure)'];
+        $this->messages = [
+            4 => $this->mail(4, '', 'No se ha podido entregar.', self::NOW - 600, $daemon + [
+                'report' => "Reporting-MTA: dns; googlemail.com\n\nFinal-Recipient: rfc822; ana@example.com\n"
+                    . "Action: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 No such user\n",
+                'returned' => 'Message-ID: ' . $match[1] . "\n"]),
+            5 => $this->mail(5, 'eva@example.com', 'Gracias.', self::NOW - 500),
+            // A letter the mailbox sent, as Gmail keeps it in its sent mail and in all the mail.
+            6 => $this->mail(6, 'Cocina@Example.org', 'El menú de la semana.', self::NOW - 400),
+        ];
+        $this->assertSame('', inbox::set(self::C, 'imap.example.org:993', 'cocina@example.org', 'abcd', self::NOW, self::NOW));
+        $this->assertCount(1, listening_plugin::$mail);
+        $this->assertCount(1, listening_plugin::$mailin);
+        $this->assertNotContains(6, $this->fetched);
+
+        // Other folders, with the same password: the new ones are read from the day of the mailbox, nothing twice.
+        $logins = count($this->logins);
+        $this->assertSame('', inbox::set_folders(self::C, ['INBOX', '[Gmail]/Todos', '[Gmail]/Papelera'], self::NOW + 60));
+        $this->assertSame(['INBOX', '[Gmail]/Todos', '[Gmail]/Papelera'], inbox::all()[self::C]['folders']);
+        $this->assertSame(['imap.example.org:993', 'cocina@example.org', 'abcd'], $this->logins[$logins]);
+        $this->assertContains('[Gmail]/Todos', $this->folders);
+        $this->assertCount(1, listening_plugin::$mail);
+        $this->assertCount(1, listening_plugin::$mailin);
+        $this->assertSame(1, $DB->count_records(inbox::TABLE));
+        $this->assertNotContains(6, $this->fetched);
+        $this->assertSame('', inbox::all()[self::C]['error']);
+
+        // A folder that is not there: the folders stay as they were; and a tool without a mailbox has none to change.
+        $this->missing = ['[Gmail]/Bin'];
+        $this->assertSame('folder [Gmail]/Bin', inbox::set_folders(self::C, ['INBOX', '[Gmail]/Bin'], self::NOW + 120));
+        $this->assertSame(['INBOX', '[Gmail]/Todos', '[Gmail]/Papelera'], inbox::all()[self::C]['folders']);
+        $this->assertSame('missing', inbox::set_folders('local_nothing', ['INBOX'], self::NOW + 120));
     }
 }

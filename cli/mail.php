@@ -162,7 +162,10 @@ Options:
                              from the standard input. Kept encrypted and never shown.
   --inbox-since=YYYY-MM-DD   The first time, it reads from that day on (today if not given).
   --inbox-folders=LIST       The folders it reads, comma separated, such as INBOX,[Gmail]/Papelera,[Gmail]/Spam (only
-                             INBOX if not given). Each is opened only to read (EXAMINE).
+                             INBOX if not given). Each is opened only to read (EXAMINE). Alone with --inbox, it changes
+                             only the folders of a mailbox already read, with its password: each goes on where it
+                             stopped. A folder of all the mail ([Gmail]/Todos in Spanish) and the bin keep what a person
+                             archives or deletes before it is read; what the mailbox sent itself is not fetched.
   --inbox-site-password      It enters with the password of the mail of the site (the same account as its SMTP), read
                              each time and never kept here; without --inbox-user, with its user too.
   --inbox-off                Stops reading it; what was read stays.
@@ -331,6 +334,8 @@ if ($options['inbox'] !== '') {
             $user = (string)($CFG->smtpuser ?? '');
         }
         $folders = $options['inbox-folders'] !== '' ? explode(',', (string)$options['inbox-folders']) : [];
+        $onlyfolders = $folders && trim((string)$options['inbox-host']) === '' && trim($user) === '' && $file === ''
+            && !$sitepass && $options['inbox-since'] === '';
         $since = time();
         if ($options['inbox-since'] !== '') {
             $zone = \core_date::get_server_timezone_object();
@@ -341,7 +346,7 @@ if ($options['inbox'] !== '') {
             $since = $date->getTimestamp();
         }
         // The mailbox of Marandu itself is that of what comes back of the mails of the organization.
-        $error = inbox::set(
+        $error = $onlyfolders ? inbox::set_folders($box, $folders) : inbox::set(
             $box,
             (string)$options['inbox-host'],
             $user,
@@ -352,6 +357,9 @@ if ($options['inbox'] !== '') {
             $sitepass,
             $box === $c
         );
+        if ($error !== '' && $onlyfolders) {
+            cli_error('The folders of the mailbox of ' . $box . ' did not open: ' . $error . '. They stay as they were.');
+        }
         if ($error !== '') {
             cli_error('The mailbox of ' . $box . ' did not open: ' . $error . '. Nothing was kept.');
         }

@@ -79,7 +79,8 @@ class mailer {
      * @param array $letter email, name, userid, subject, html, text, images (each with cid, name, mime and data), files
      *     (attachments, each with name, mime and data), component, ref, replyto, bulk, routine, unsubscribe (the address
      *     to leave, for a send to many), later, category (its kind of mail), essential (false if it can be done without:
-     *     then an address that left that kind does not get it) and lang (of the page to leave).
+     *     then an address that left that kind does not get it), lang (of the page to leave) and inreplyto (the
+     *     Message-ID it answers, without < >).
      * @param int|null $now
      * @param bool $onlymailjet Only if it goes by Mailjet, now; if not, nothing (the mail of Moodle sends it).
      * @return string site, mailjet or relay (the way it went), queued, bad (the address does not receive), optedout (it
@@ -451,8 +452,11 @@ class mailer {
         $letter += ['email' => '', 'name' => '', 'userid' => 0, 'subject' => '', 'html' => '', 'text' => '', 'images' => [],
             'files' => [],
             'component' => '', 'ref' => '', 'replyto' => '', 'bulk' => false, 'routine' => false, 'unsubscribe' => '',
-            'later' => false, 'released' => false, 'category' => '', 'essential' => true, 'lang' => ''];
+            'later' => false, 'released' => false, 'category' => '', 'essential' => true, 'lang' => '', 'inreplyto' => ''];
         $letter['essential'] = (bool)$letter['essential'];
+        // A Message-ID, without its < > and only as one: anything else is left out.
+        $inreplyto = trim((string)$letter['inreplyto'], " \t<>");
+        $letter['inreplyto'] = preg_match('/^[^\s<>@]{1,200}@[^\s<>@]{1,200}$/', $inreplyto) ? $inreplyto : '';
         $letter['email'] = \core_text::strtolower(trim((string)$letter['email']));
         $letter['subject'] = \core_text::substr(trim(str_replace(["\r", "\n"], ' ', (string)$letter['subject'])), 0, 250);
         $letter['name'] = trim(str_replace(["\r", "\n", '"'], ' ', (string)$letter['name']));
@@ -853,12 +857,15 @@ class mailer {
         $mail->Sender = settings::relay_bounce((string)$letter['component']);
         $mail->Subject = $subject;
         $mail->addAddress($email, $letter['name']);
-        $replyto = $letter['replyto'] ?: ($own ? $own[0] : settings::replyto());
-        if ($replyto === '' || !validate_email($replyto)) {
-            $replyto = $from;
+        // The answers where the tool says (another address for one mail, such as a family's for a mail passed on); the
+        // mail to leave, always to the tool or the organization, where a person reads it.
+        $answers = $own ? $own[0] : settings::replyto();
+        if ($answers === '' || !validate_email($answers)) {
+            $answers = $from;
         }
+        $replyto = $letter['replyto'] !== '' && validate_email($letter['replyto']) ? $letter['replyto'] : $answers;
         $mail->addReplyTo($replyto);
-        foreach (self::headers($letter, $replyto) as $name => $value) {
+        foreach (self::headers($letter, $answers) as $name => $value) {
             $mail->addCustomHeader($name, $value);
         }
         $mail->MessageID = '<mrd-' . $id . '.' . \core_text::strtolower(random_string(12)) . '.' . self::site_mark() . '@'
@@ -970,8 +977,8 @@ class mailer {
     }
 
     /**
-     * The headers of every mail: automatic, so that no automatic answer comes back; and, for a send to many, how to
-     * leave it with one click.
+     * The headers of every mail: automatic, so that no automatic answer comes back; the thread, for an answer to a mail;
+     * and, for a send to many, how to leave it with one click.
      *
      * Mailjet puts its own way out on every mail that does not bring one with an https and its one click, and whoever
      * takes it may be stopped for every mail of the account. So a mail by Mailjet without a way out of its own brings
@@ -984,6 +991,11 @@ class mailer {
      */
     private static function headers(array $letter, string $answers = ''): array {
         $headers = ['Auto-Submitted' => 'auto-generated'];
+        if ($letter['inreplyto'] !== '') {
+            // An answer to a mail: in its thread.
+            $headers['In-Reply-To'] = '<' . $letter['inreplyto'] . '>';
+            $headers['References'] = '<' . $letter['inreplyto'] . '>';
+        }
         if ($letter['unsubscribe'] !== '' && preg_match('~^https://~i', $letter['unsubscribe'])) {
             $headers['List-Unsubscribe'] = '<' . $letter['unsubscribe'] . '>';
             $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';

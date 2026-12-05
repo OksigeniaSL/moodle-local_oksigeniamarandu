@@ -840,9 +840,10 @@ class api {
      *     (to the line, even to one person), files (attachments, each with name, mime and data: 9 MB at most in all),
      *     category (the kind of mail, in letters, digits, - and _, such as «invitation») and essential (true unless the
      *     plugin says false: a mail that can be done without does not go to an address that left that kind, or every
-     *     kind, of the plugin; an enrolment, an appointment or what the person asked for are essential), and lang (of
-     *     the page to leave). By Mailjet or the relay, a mail without unsubscribe brings the way out of Marandu:
-     *     api::mail_optout_url().
+     *     kind, of the plugin; an enrolment, an appointment or what the person asked for are essential), lang (of the
+     *     page to leave) and inreplyto (the Message-ID of the mail it answers, without < >: In-Reply-To and References,
+     *     so that it goes in the same thread). By Mailjet or the relay, a mail without unsubscribe brings the way out of
+     *     Marandu: api::mail_optout_url().
      * @return string site, mailjet or relay (the way it went), queued, bad (the address came back for good, was blocked, or marked
      *     a mail as spam and this is a send to many or routine), optedout (it can be done without, and the address left
      *     it), invalid, toobig (the attachments pass 9 MB: it does not go) or failed.
@@ -872,7 +873,7 @@ class api {
             $letter['email'] = (string)$to;
         }
         $allowed = array_intersect_key($options, array_flip(['component', 'ref', 'replyto', 'bulk', 'unsubscribe', 'routine',
-            'later', 'files', 'category', 'essential', 'lang']));
+            'later', 'files', 'category', 'essential', 'lang', 'inreplyto']));
         return local\mail\mailer::send($letter + $allowed + ['subject' => $subject, 'html' => $html, 'text' => $text,
             'images' => $images]);
     }
@@ -938,9 +939,9 @@ class api {
     /**
      * The address a tool writes from when the organization gave it one of its own: with Mailjet as the way, all its mails
      * go by Mailjet from it (home and Microsoft too), and its answers go there. Its mailbox, if Marandu reads it, brings
-     * them to <plugin>_marandu_mail_in(array $mail) in its lib.php: id, email, name, subject, text (without what it
-     * quotes), full, time, ref, userid and mailid (of the last mail of the tool to that address), files (the names of
-     * the attachments) and auto (a machine wrote it).
+     * them to <plugin>_marandu_mail_in(array $mail) in its lib.php: id, messageid (without < >: give it as inreplyto to
+     * answer in the same thread), email, name, subject, text (without what it quotes), full, time, ref, userid and mailid
+     * (of the last mail of the tool to that address), files (the names of the attachments) and auto (a machine wrote it).
      *
      * @param string $component
      * @return string[]|null [address, name], or null for the address of the organization.

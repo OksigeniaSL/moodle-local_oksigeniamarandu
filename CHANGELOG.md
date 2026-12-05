@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.88.2 (2026-12-05)
+
+- An answer goes in the thread of the mail it answers: `inreplyto` in the options of `api::mail()` and
+  `api::mail_letter()` (a Message-ID, without < >) puts In-Reply-To and References, by every way and from the line too.
+  The answers a tool hears (`marandu_mail_in`, `api::mail_answers()`) bring their `messageid`.
+- By the relay, a mail with its own `replyto` (a mail passed on, answered to the family) still has the mail to leave of
+  its tool or of the organization in List-Unsubscribe, not that `replyto`.
+
 ## 0.88.1 (2026-12-05)
 
 - The mailbox of what comes back of the mails from the address of the organization (`--inbox=local_oksigeniamarandu`)

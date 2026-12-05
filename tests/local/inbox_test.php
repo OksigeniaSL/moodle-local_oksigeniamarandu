@@ -222,6 +222,7 @@ final class inbox_test extends \advanced_testcase {
         $this->assertCount(2, listening_plugin::$mailin);
         [$ana, $bob] = listening_plugin::$mailin;
         $this->assertSame('ana@example.com', $ana['email']);
+        $this->assertSame('m5@example.com', $ana['messageid']);
         $this->assertSame("Sí, se queda al comedor.\nGracias.", $ana['text']);
         $this->assertStringContainsString('> ¿Se queda?', $ana['full']);
         $this->assertSame(['welcome', (int)$sent->id, ['informe.pdf'], false], [$ana['ref'], $ana['mailid'], $ana['files'],

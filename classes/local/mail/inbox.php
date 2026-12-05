@@ -455,12 +455,13 @@ class inbox {
      * An answer as the tool hears it.
      *
      * @param \stdClass $row
-     * @return array id, email, name, subject, text (without what it quotes), full, time, ref, userid, mailid, files (their
-     *     names) and auto (a machine wrote it, such as an answer of holidays).
+     * @return array id, messageid (without < >), email, name, subject, text (without what it quotes), full, time, ref,
+     *     userid, mailid, files (their names) and auto (a machine wrote it, such as an answer of holidays).
      */
     private static function mail(\stdClass $row): array {
         return [
             'id' => (int)$row->id,
+            'messageid' => (string)$row->messageid,
             'email' => (string)$row->email,
             'name' => (string)$row->name,
             'subject' => (string)$row->subject,

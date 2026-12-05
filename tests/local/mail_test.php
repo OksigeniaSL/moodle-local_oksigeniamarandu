@@ -984,6 +984,22 @@ final class mail_test extends \advanced_testcase {
         $this->assertSame('comedor@example.net', end($messages)->from);
         $this->assertMatchesRegularExpression('/^Reply-To: comedor@example\.net/m', end($messages)->header);
         $this->assertSame($calls, count($this->sends()));
+        // An answer, in the thread of the mail it answers; passed on with the answers to the family, but the mail to leave
+        // still to the tool.
+        $this->assertSame('relay', api::mail('secretaria@example.org', 'Re: Comedor', '<p>Hola</p>', '', [], [
+            'component' => 'mod_forum', 'inreplyto' => '<CAB12@mail.gmail.com>', 'replyto' => 'ana@example.com']));
+        $messages = $sink->get_messages();
+        $header = end($messages)->header;
+        $this->assertStringContainsString('In-Reply-To: <CAB12@mail.gmail.com>', $header);
+        $this->assertStringContainsString('References: <CAB12@mail.gmail.com>', $header);
+        $this->assertMatchesRegularExpression('/^Reply-To: ana@example\.com/m', $header);
+        $this->assertStringContainsString('<mailto:comedor@example.net?subject=', $header);
+        $this->assertStringNotContainsString('mailto:ana@example.com', $header);
+        // A Message-ID that is not one is left out.
+        api::mail('ines@example.com', 'Comedor', '<p>Hola</p>', '', [], ['component' => 'mod_forum',
+            'inreplyto' => "a@b\r\nBcc: x@example.com"]);
+        $messages = $sink->get_messages();
+        $this->assertStringNotContainsString('In-Reply-To', end($messages)->header);
 
         // What waits goes at its pace: two a minute.
         foreach (['l1', 'l2', 'l3', 'l4', 'l5'] as $name) {

@@ -56,6 +56,9 @@ class api {
     /** A notice declared with 'ownjoin' reaches only what the user joined with a code of its own plugin (since 0.51.1). */
     public const OWNJOIN = true;
 
+    /** The area of what notify_adults() queues, whose item is an adult of the family records (since 0.93.0). */
+    public const ADULTS = 'familyadult';
+
     /**
      * A code that links whoever writes it on WhatsApp with something of a plugin, or with a user.
      *
@@ -1608,6 +1611,75 @@ class api {
     }
 
     /**
+     * Sends a notice to some adults of the family records of Oksigenia Family, by what stands for each of them, as
+     * notify_child() does for the adults of a student: for children with no account (a nursery's day, whose adults the
+     * records give by the child's key), or for the adults a plugin chose. Each adult gets it by the channels it would
+     * reach now (adults_reach() says which, without sending); a number or chat that stands for two of them, once. It
+     * goes with the adult as its item and ADULTS as its area, so that <plugin>_marandu_notice_done() says what became of
+     * it for each adult, and notices_cancel() takes it back.
+     *
+     * @param string $component The plugin that declares the notice.
+     * @param string $notice The notice.
+     * @param string[]|\Closure $params One value for each {{n}} of its text, in order; plain text. Or a function of the
+     *                                 language that gives them, as notify() takes it.
+     * @param \moodle_url|null $url Where its link goes, on this site.
+     * @param int[] $adultids The adults of the records.
+     * @param bool $urgent Whether it goes out in the quiet hours and over the notices a day too: only what cannot wait,
+     *                     such as a child with a fever.
+     * @param int $validfor Seconds after which it is no longer worth sending.
+     * @param array $rich A card on Telegram instead of its text, as notify() takes it.
+     * @param string $lang The language to write it in, as notify() takes it.
+     * @return array By adult, the channels it goes by (whatsapp, telegram); empty for an adult it does not reach, to be
+     *     told another way, such as by mail().
+     * @throws \coding_exception If the notice is not declared or takes another number of values.
+     */
+    public static function notify_adults(
+        string $component,
+        string $notice,
+        array|\Closure $params,
+        ?\moodle_url $url,
+        array $adultids,
+        bool $urgent = false,
+        int $validfor = 2 * DAYSECS,
+        array $rich = [],
+        string $lang = ''
+    ): array {
+        [$declared, $params] = self::prepare($component, $notice, $params);
+        $reach = self::reach_of_adults($declared, $adultids);
+        $queued = [];
+        foreach ($reach as $adultid => $contacts) {
+            $mine = array_values(array_diff(array_keys($contacts), $queued));
+            if ($mine) {
+                self::queue_for($mine, $declared, $params, $url, $urgent, $validfor, $rich, $lang, $adultid, self::ADULTS);
+                $queued = array_merge($queued, $mine);
+            }
+        }
+        return array_map(fn(array $contacts) => array_values(array_unique($contacts)), $reach);
+    }
+
+    /**
+     * By which channels a notice would reach each of some adults of the family records now, without sending anything,
+     * as item_reaches() says it of an item: what stands for the adult joined there, said no neither to everything nor to
+     * the plugin, the site has the notice switched on for that channel and the channel works; on WhatsApp, inside the
+     * 24 hours or with its template approved.
+     *
+     * @param string $component The plugin.
+     * @param string $notice The notice.
+     * @param int[] $adultids The adults of the records.
+     * @return array By adult, some of whatsapp and telegram; empty for an adult it would not reach.
+     */
+    public static function adults_reach(string $component, string $notice, array $adultids): array {
+        $declared = notices::get($component, $notice);
+        if (!$declared) {
+            return array_fill_keys(self::adult_ids($adultids), []);
+        }
+        return array_map(
+            fn(array $contacts) => array_values(array_unique($contacts)),
+            self::reach_of_adults($declared, $adultids)
+        );
+    }
+
+    /**
      * A notice by Telegram from the organization's own programs, outside the platform (cli/outside.php): its text as it
      * comes, to the chats joined to one of their items (an area, such as keys, and its number), as Marandu's notice
      * «outside». With a reference, it goes once to that item: a program that tries again after a failure halfway does not
@@ -2147,6 +2219,56 @@ class api {
                                         FROM {" . consent::LINKS . "} l
                                         JOIN {" . consent::CONTACTS . "} c ON c.id = l.contactid
                                        WHERE $where AND c.status = :active", $sqlparams + ['active' => 'active']);
+    }
+
+    /**
+     * The adults of the family records asked for, each once.
+     *
+     * @param array $adultids The adults, as a plugin gives them.
+     * @return int[]
+     */
+    private static function adult_ids(array $adultids): array {
+        return array_values(array_unique(array_filter(array_map('intval', $adultids), fn(int $id) => $id > 0)));
+    }
+
+    /**
+     * What stands for each of some adults of the family records and a notice would reach now, as item_reaches() looks.
+     *
+     * @param \stdClass $declared The notice.
+     * @param array $adultids The adults.
+     * @return array By adult, its contacts the notice reaches, each with its channel (id => whatsapp or telegram).
+     */
+    private static function reach_of_adults(\stdClass $declared, array $adultids): array {
+        global $DB;
+        $adultids = self::adult_ids($adultids);
+        $reach = array_fill_keys($adultids, []);
+        if (!$adultids || !family::available()) {
+            return $reach;
+        }
+        $channels = $declared->channels ?? array_keys(notices::SETTING);
+        [$insql, $params] = $DB->get_in_or_equal($adultids, SQL_PARAMS_NAMED, 'a');
+        $links = $DB->get_records_sql(
+            "SELECT l.id, l.itemid, l.contactid
+               FROM {" . consent::LINKS . "} l
+               JOIN {" . consent::CONTACTS . "} c ON c.id = l.contactid
+              WHERE l.component = :component AND l.itemid $insql AND c.status = :active
+           ORDER BY l.itemid, l.contactid",
+            $params + ['component' => family::COMPONENT, 'active' => 'active']
+        );
+        $contacts = $links ? $DB->get_records_list(consent::CONTACTS, 'id', array_unique(array_column($links, 'contactid'))) : [];
+        $goes = [];
+        foreach ($links as $link) {
+            $contactid = (int)$link->contactid;
+            if (!isset($goes[$contactid])) {
+                $contact = $contacts[$contactid];
+                $channel = telegram::is_chat((string)$contact->phone) ? 'telegram' : 'whatsapp';
+                $goes[$contactid] = in_array($channel, $channels, true) && queue::can_go($declared, $contact) ? $channel : '';
+            }
+            if ($goes[$contactid] !== '') {
+                $reach[(int)$link->itemid][$contactid] = $goes[$contactid];
+            }
+        }
+        return $reach;
     }
 
     /**

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.93.0 (2026-12-06)
+
+- A notice to some adults of the family records: `api::notify_adults()`, for children with no account (a nursery's
+  day, whose adults the records give by the child's key) or for the adults a plugin chose. Each adult gets it by what
+  stands for them and the notice would reach now; a number that stands for two of them, once. It goes with the adult as
+  its item and `api::ADULTS` as its area, so `<plugin>_marandu_notice_done()` says what became of it for each adult and
+  `notices_cancel()` takes it back. It returns the channels of each adult, empty for those it does not reach, to be told
+  another way, such as by mail. `api::adults_reach()` says the same without sending.
+
 ## 0.92.1 (2026-12-06)
 
 - «Your work» says the class of each line, as the dashboard block reads them since its contract 4: urgent (it cannot

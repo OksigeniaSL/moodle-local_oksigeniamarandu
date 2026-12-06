@@ -34,6 +34,11 @@ use local_oksigeniamarandu\local\proposals;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class notes extends external_api {
+    /** @var int The most votes on helps of a person in a session. */
+    public const VOTES = 40;
+
+    /** @var int The most pieces or notes a session remembers of each kind. */
+    private const REMEMBER = 500;
     /**
      * The parameters.
      *
@@ -78,25 +83,40 @@ class notes extends external_api {
         $out = [];
         switch ($params['action']) {
             case 'get':
-                $out = ['notes' => notes_store::for_page($component, $path, $userid, $keeper, null, $scope), 'keeper' => $keeper];
+                $notes = notes_store::for_page($component, $path, $userid, $keeper, null, $scope);
+                // The notes this page was given: only of them can it say later whether it saw their pieces.
+                self::remember('served', $component . '|' . $scope . '|' . $path, array_column($notes, 'id'));
+                $out = ['notes' => $notes, 'keeper' => $keeper];
                 break;
             case 'help':
+                self::remember('helped', $component . '|' . $scope, [$key]);
                 $out = ['help' => notes_store::help($component, $key, $scope), 'key' => $key,
                     'canadopt' => $keeper && !notes_store::tool_has_help($component, $key, $scope)];
                 break;
             case 'vote':
-                notes_store::vote($component, $key, !empty($in['clear']), $scope);
-                $out = ['ok' => true];
+                // Once a person and piece, on a help they were shown, and a few in a session.
+                $voted = self::remembered('voted', $component . '|' . $scope);
+                $counted = in_array($key, self::remembered('helped', $component . '|' . $scope), true) &&
+                    !in_array($key, $voted, true) && count($voted) < self::VOTES;
+                if ($counted) {
+                    self::remember('voted', $component . '|' . $scope, [$key]);
+                    notes_store::vote($component, $key, !empty($in['clear']), $scope);
+                }
+                $out = ['ok' => true, 'counted' => $counted];
                 break;
             case 'seen':
-                notes_store::seen(
-                    array_map('intval', (array)($in['found'] ?? [])),
-                    array_map('intval', (array)($in['missing'] ?? [])),
-                    $path,
-                    null,
-                    $component,
-                    $scope
-                );
+                // Only of the notes given to this page, and each once in a session.
+                $served = self::remembered('served', $component . '|' . $scope . '|' . $path);
+                $said = [];
+                foreach (['found', 'missing'] as $what) {
+                    $before = self::remembered($what, $component . '|' . $scope . '|' . $path);
+                    $said[$what] = array_values(array_diff(
+                        array_intersect(array_map('intval', (array)($in[$what] ?? [])), $served),
+                        $before
+                    ));
+                    self::remember($what, $component . '|' . $scope . '|' . $path, $said[$what]);
+                }
+                notes_store::seen($said['found'], $said['missing'], $path, null, $component, $scope);
                 $out = ['ok' => true];
                 break;
             case 'pin':
@@ -131,6 +151,36 @@ class notes extends external_api {
                 throw new \invalid_parameter_exception('Unknown action: ' . $params['action']);
         }
         return ['json' => json_encode($out, JSON_UNESCAPED_UNICODE)];
+    }
+
+    /**
+     * Remember in the session of the person some pieces or notes of a kind, under a key.
+     *
+     * @param string $kind served, helped, voted, found or missing.
+     * @param string $key The tool, its scope and, for notes, the page.
+     * @param array $values
+     */
+    private static function remember(string $kind, string $key, array $values): void {
+        global $SESSION;
+        if (!$values) {
+            return;
+        }
+        $all = (array)($SESSION->local_oksigeniamarandu_notes ?? []);
+        $list = array_values(array_unique(array_merge((array)($all[$kind][$key] ?? []), $values), SORT_REGULAR));
+        $all[$kind][$key] = array_slice($list, -self::REMEMBER);
+        $SESSION->local_oksigeniamarandu_notes = $all;
+    }
+
+    /**
+     * What the session of the person remembers of a kind, under a key.
+     *
+     * @param string $kind
+     * @param string $key
+     * @return array
+     */
+    private static function remembered(string $kind, string $key): array {
+        global $SESSION;
+        return (array)(((array)($SESSION->local_oksigeniamarandu_notes ?? []))[$kind][$key] ?? []);
     }
 
     /**

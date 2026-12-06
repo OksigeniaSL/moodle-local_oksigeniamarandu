@@ -460,6 +460,11 @@
         });
     }
 
+    // Why it was not sent, in words: too many in a while, or any other failure.
+    function failure(e) {
+        var words = root.MaranduProposalStrings || data().strings || {};
+        return e && e.code === 'proposal:toomany' && words.toomany ? words.toomany : str('failed');
+    }
     function call(args, service) {
         var d = data();
         if (typeof d.send === 'function') {
@@ -504,7 +509,9 @@
         }).then(function (d) {
             var one = Array.isArray(d) ? d[0] : d;
             if (!one || one.error || (d && d.error)) {
-                throw new Error((one && one.exception && one.exception.message) || (d && d.error) || 'error');
+                var err = new Error((one && one.exception && one.exception.message) || (d && d.error) || 'error');
+                err.code = (one && one.exception && one.exception.errorcode) || '';
+                throw err;
             }
             return one.data;
         });
@@ -1104,11 +1111,11 @@
                 show('sent');
             }
             return true;
-        }).catch(function () {
+        }).catch(function (e) {
             if (layer) {
                 layer.classList.remove('sg-enviando');
                 button.disabled = false;
-                status.textContent = str('failed');
+                status.textContent = failure(e);
             }
         });
     }
@@ -1521,9 +1528,9 @@
                 }, opts.service).then(function () {
                     b.innerHTML = head + '<h3>' + esc(str('doubtsent')) + '</h3><p>' + esc(str('doubtsenttext')) + '</p>';
                     return setTimeout(closeBalloon, 2600);
-                }).catch(function () {
+                }).catch(function (e) {
                     t.disabled = false;
-                    b.querySelector('.sg-manda').textContent = str('failed');
+                    b.querySelector('.sg-manda').textContent = failure(e);
                 });
             } else if (what === 'pin' && area && area.value.trim()) {
                 t.disabled = true;

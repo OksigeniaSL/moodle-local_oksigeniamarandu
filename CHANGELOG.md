@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.92.0 (2026-12-06)
+
+- Suggestions and «I don't understand something», with a security review: a person sends at most 10 proposals and
+  doubts in an hour and 30 in a day (the sheet says so in words); the picture is read whole and drawn again, so that
+  only a picture is kept (3 MB, 6,000 px a side and 16 million pixels at most); a proposal names a tool that is on the
+  site. A vote on a help counts once a person and piece, only on a help they were shown; a page tells only of the notes
+  it was given, each once in a session.
+
 ## 0.91.5 (2026-12-05)
 
 - «I don't understand something»: when the rounded piece fills the window (a full-screen panel that does not scroll) or

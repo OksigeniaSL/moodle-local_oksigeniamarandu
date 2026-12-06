@@ -23,7 +23,10 @@ namespace local_oksigeniamarandu\local;
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oksigeniamarandu\local\notes
+ * @covers     \local_oksigeniamarandu\external\notes
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(notes::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_oksigeniamarandu\external\notes::class)]
 final class notes_test extends \advanced_testcase {
     /**
      * A doubt about a piece, as the page sends it.
@@ -218,5 +221,39 @@ final class notes_test extends \advanced_testcase {
             'pin',
             json_encode(['name' => 'a.b', 'label' => 'A', 'url' => '/x', 'text' => 'Nota'])
         );
+    }
+
+    /**
+     * The service counts a vote once a person and piece, and only on a help they were shown; a page tells only of the
+     * notes it was given, each once.
+     */
+    public function test_service_once(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $c = 'local_oksigeniamarandu';
+        $url = 'https://www.example.com/moodle/local/oksigeniamarandu/index.php';
+        $path = notes::path($url);
+        $note = notes::pin($c, 'loan.renew', 'Renovar', $path, 'Renueva por quince días.', (int)get_admin()->id);
+        $other = notes::pin($c, 'loan.return', 'Devolver', '/otra.php', 'En el mostrador.', (int)get_admin()->id);
+        $person = $this->getDataGenerator()->create_user();
+        $this->setUser($person);
+        $call = function (string $action, array $data) use ($c) {
+            return json_decode(\local_oksigeniamarandu\external\notes::execute($c, $action, json_encode($data))['json'], true);
+        };
+        // A vote on a piece whose help was not asked for: not counted.
+        $this->assertFalse($call('vote', ['name' => 'loan.invented', 'clear' => false])['counted']);
+        $this->assertSame(0, $DB->count_records(notes::HELP));
+        $call('help', ['name' => 'loan.renew', 'label' => 'Renovar']);
+        $this->assertTrue($call('vote', ['name' => 'loan.renew', 'clear' => false])['counted']);
+        $this->assertFalse($call('vote', ['name' => 'loan.renew', 'clear' => false])['counted']);
+        $this->assertSame(1, notes::missed($c, 'loan.renew'));
+
+        // Before the page was given its notes, it tells of none; then of its own, once.
+        $call('seen', ['url' => $url, 'missing' => [$note, $other]]);
+        $this->assertNull($DB->get_field(notes::TABLE, 'timemissed', ['id' => $note]));
+        $call('get', ['url' => $url]);
+        $call('seen', ['url' => $url, 'missing' => [$note, $other]]);
+        $this->assertGreaterThan(0, (int)$DB->get_field(notes::TABLE, 'timemissed', ['id' => $note]));
+        $this->assertNull($DB->get_field(notes::TABLE, 'timemissed', ['id' => $other]));
     }
 }

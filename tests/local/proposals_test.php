@@ -483,4 +483,71 @@ final class proposals_test extends \advanced_testcase {
         $record = $DB->get_record(proposals::TABLE, ['id' => $id]);
         $this->assertSame(['Botón de enviar más grande', 'local_oksigeniamarandu'], [$record->summary, $record->tool]);
     }
+
+    /**
+     * A person sends a few in an hour and in a day, doubts included; then the service says so, in words. Others are not
+     * held back.
+     */
+    public function test_pace(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $send = function (int $userid, string $kind = 'idea') {
+            $anchors = json_encode([['name' => 'loan.renew', 'text' => 'Renovar']]);
+            return proposals::save($userid, 'local_oksigeniamarandu', '', '', 'Una más', '', $kind, '', 0, $anchors);
+        };
+        for ($i = 0; $i < proposals::PER_HOUR; $i++) {
+            $send((int)$user->id, $i % 2 ? 'doubt' : 'idea');
+        }
+        try {
+            $send((int)$user->id);
+            $this->fail('One more in the same hour is refused');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('proposal:toomany', $e->errorcode);
+            $this->assertSame(get_string('proposal:toomany', 'local_oksigeniamarandu'), $e->getMessage());
+        }
+        $this->assertGreaterThan(0, $send((int)$other->id));
+        // An hour later, again; until the day is full.
+        proposals::check_pace((int)$user->id, time() + HOURSECS + 1);
+        $DB->set_field(proposals::TABLE, 'timecreated', time() - 2 * HOURSECS, ['userid' => $user->id]);
+        for ($i = 0; $i < proposals::PER_HOUR; $i++) {
+            $send((int)$user->id);
+        }
+        $DB->set_field(proposals::TABLE, 'timecreated', time() - 2 * HOURSECS, ['userid' => $user->id]);
+        for ($i = 0; $i < proposals::PER_DAY - 2 * proposals::PER_HOUR; $i++) {
+            $send((int)$user->id);
+        }
+        $this->expectException(\moodle_exception::class);
+        proposals::check_pace((int)$user->id, time() + HOURSECS + 1);
+    }
+
+    /**
+     * What is kept of a picture is only the picture, read whole and drawn again: what comes after it stays out, and a
+     * file that only begins like a JPEG is refused. So is a proposal for a tool that is not on the site.
+     */
+    public function test_picture_checked(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $real = base64_decode($this->jpeg());
+        $padded = $real . str_repeat("\0", 300000);
+        $id = proposals::save((int)$user->id, 'local_oksigeniamarandu', '', '', 'Con relleno', base64_encode($padded));
+        $kept = proposals::image_file($id)->get_content();
+        $this->assertLessThan(strlen($real) + 1000, strlen($kept));
+        $this->assertSame([40, 30, IMAGETYPE_JPEG], array_slice(getimagesizefromstring($kept), 0, 3));
+        foreach (
+            [
+                ['local_oksigeniamarandu', base64_encode("\xFF\xD8\xFF" . str_repeat('x', 5000))],
+                ['local_oksigeniamarandu', base64_encode(str_repeat('x', proposals::MAX_BYTES + 1))],
+                ['local_noexiste', ''],
+            ] as [$component, $image]
+        ) {
+            try {
+                proposals::save((int)$user->id, $component, '', '', 'Algo', $image);
+                $this->fail('Refused: ' . $component);
+            } catch (\invalid_parameter_exception $e) {
+                $this->assertStringContainsString('proposal', (string)$e->debuginfo);
+            }
+        }
+    }
 }

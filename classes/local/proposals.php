@@ -34,8 +34,20 @@ class proposals {
     /** @var string The area of the files of the pictures. */
     public const AREA = 'proposal';
 
-    /** @var int The most bytes of a picture. */
-    public const MAX_BYTES = 6 * 1024 * 1024;
+    /** @var int The most bytes of a picture (the page sends a JPEG of 2,200 px wide at most: some hundreds of KB). */
+    public const MAX_BYTES = 3 * 1024 * 1024;
+
+    /** @var int The longest side of a picture, in pixels. */
+    public const MAX_SIDE = 6000;
+
+    /** @var int The most pixels of a picture, so that reading it does not take the memory of the server. */
+    public const MAX_PIXELS = 16000000;
+
+    /** @var int The most proposals and doubts of a person in an hour. */
+    public const PER_HOUR = 10;
+
+    /** @var int The most proposals and doubts of a person in a day. */
+    public const PER_DAY = 30;
 
     /** @var int The most characters of what the person writes. */
     public const MAX_TEXT = 4000;
@@ -139,6 +151,7 @@ class proposals {
      * @param string $anchors What each mark rounds on the page, in JSON: name, text, css and tag of each piece.
      * @return int Its id.
      * @throws \invalid_parameter_exception If it says nothing, or the picture is not a picture.
+     * @throws \moodle_exception If the person has sent too many in a while (proposal:toomany).
      */
     public static function save(
         int $userid,
@@ -154,9 +167,10 @@ class proposals {
     ): int {
         global $DB;
         $component = clean_param($component, PARAM_COMPONENT);
-        if ($component === '') {
+        if ($component === '' || ($component !== 'core' && \core_component::get_component_directory($component) === null)) {
             throw new \invalid_parameter_exception('A proposal needs its tool');
         }
+        self::check_pace($userid);
         $body = trim(\core_text::substr(str_replace(["\r\n", "\r"], "\n", clean_param($body, PARAM_TEXT)), 0, self::MAX_TEXT));
         if ($body === '') {
             throw new \invalid_parameter_exception('A proposal says what to change');
@@ -224,7 +238,32 @@ class proposals {
     }
 
     /**
-     * The picture as it came: its bytes and its kind, checked.
+     * Whether a person may send one more: a few in an hour and in a day, counted in the table (proposals and doubts).
+     *
+     * @param int $userid
+     * @param int|null $now
+     * @throws \moodle_exception proposal:toomany, with words for the person.
+     */
+    public static function check_pace(int $userid, ?int $now = null): void {
+        global $DB;
+        $now = $now ?? time();
+        $since = $DB->get_fieldset_select(
+            self::TABLE,
+            'timecreated',
+            'userid = :userid AND timecreated > :day',
+            ['userid' => $userid, 'day' => $now - DAYSECS]
+        );
+        $hour = count(array_filter($since, function ($t) use ($now) {
+            return (int)$t > $now - HOURSECS;
+        }));
+        if (count($since) >= self::PER_DAY || $hour >= self::PER_HOUR) {
+            throw new \moodle_exception('proposal:toomany', self::COMPONENT);
+        }
+    }
+
+    /**
+     * The picture as it came, checked whole and drawn again, so that what is kept is only a picture: its bytes and its
+     * kind.
      *
      * @param string $image Base64, with or without its data: prefix; empty for none.
      * @return array The bytes and the extension; two empty strings for none.
@@ -235,17 +274,39 @@ class proposals {
         if ($image === '') {
             return ['', ''];
         }
+        $bad = 'The picture of a proposal is a JPEG or a PNG of 3 MB at most';
         $bytes = base64_decode($image, true);
         if ($bytes === false || strlen($bytes) > self::MAX_BYTES) {
-            throw new \invalid_parameter_exception('The picture of a proposal is a JPEG or a PNG of 6 MB at most');
+            throw new \invalid_parameter_exception($bad);
         }
-        if (strncmp($bytes, "\xFF\xD8\xFF", 3) === 0) {
-            return [$bytes, 'jpg'];
+        $info = @getimagesizefromstring($bytes);
+        $type = $info ? (int)$info[2] : 0;
+        if (
+            !in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) || $info[0] < 1 || $info[1] < 1 ||
+            max($info[0], $info[1]) > self::MAX_SIDE || $info[0] * $info[1] > self::MAX_PIXELS
+        ) {
+            throw new \invalid_parameter_exception($bad);
         }
-        if (strncmp($bytes, "\x89PNG\r\n\x1A\n", 8) === 0) {
-            return [$bytes, 'png'];
+        $extension = $type === IMAGETYPE_JPEG ? 'jpg' : 'png';
+        if (!function_exists('imagecreatefromstring')) {
+            return [$bytes, $extension];
         }
-        throw new \invalid_parameter_exception('The picture of a proposal is a JPEG or a PNG of 6 MB at most');
+        // Read whole and drawn again: whatever came after or inside the picture that is not the picture stays out.
+        $picture = @imagecreatefromstring($bytes);
+        if (!$picture) {
+            throw new \invalid_parameter_exception($bad);
+        }
+        ob_start();
+        if ($type === IMAGETYPE_JPEG) {
+            imagejpeg($picture, null, 88);
+        } else {
+            imagepng($picture, null, 6);
+        }
+        $clean = (string)ob_get_clean();
+        if ($clean === '') {
+            throw new \invalid_parameter_exception($bad);
+        }
+        return [$clean, $extension];
     }
 
     /**
@@ -1209,7 +1270,7 @@ class proposals {
             'backtopage', 'captured', 'sentwithidea', 'sentwithissue', 'browserin', 'dark', 'light', 'dunno', 'dunnodesc',
             'pinhere', 'pinheredesc', 'roundhint', 'roundpin', 'roundmove', 'exit', 'notwhat', 'notwhattext', 'rounded', 'nohelp',
             'helpok', 'helpno', 'whatdunno', 'goesdoubt', 'senddoubt', 'doubtsent', 'doubtsenttext', 'pinlead', 'pinplaceholder',
-            'pin', 'removenote', 'shownotes', 'hidenotes', 'notehere', 'gone', 'seeguide', 'seesteps', 'escexit'];
+            'pin', 'removenote', 'shownotes', 'hidenotes', 'notehere', 'gone', 'seeguide', 'seesteps', 'escexit', 'toomany'];
         foreach ($keys as $key) {
             $strings[$key] = get_string('proposal:js:' . $key, self::COMPONENT);
         }

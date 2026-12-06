@@ -53,6 +53,22 @@ class work {
     }
 
     /**
+     * The class of a line of «Your work», as the block of the site reads it: urgent (it cannot wait), attend (someone waits
+     * for an answer or a step) or review (to look at when there is a moment). A block before the classes (contract 4) only
+     * knows urgent and today: there, what is not urgent is of today.
+     *
+     * @param string $level urgent, attend or review.
+     * @return string
+     */
+    public static function level(string $level): string {
+        $board = '\\block_oksigeniatembiapo\\local\\board';
+        if ($level === 'urgent') {
+            return 'urgent';
+        }
+        return class_exists($board) && defined($board . '::CONTRACT') && constant($board . '::CONTRACT') >= 4 ? $level : 'today';
+    }
+
+    /**
      * The card of the mail of the tools, for whoever runs the site, only while something waits for them: a mailbox of a
      * tool that is not read (its answers or what comes back would wait unseen), or mails that do not go out.
      *
@@ -232,7 +248,7 @@ class work {
                 $at = $at ?? max($now, (int)$post->timeexpires);
                 $first = min($first ?? $at, $at);
                 // Urgent if it is urgent, or if it would go out now: only the review holds it back.
-                $levels[] = $post->urgent || ($fits && $at <= $now) ? 'urgent' : 'today';
+                $levels[] = $post->urgent || ($fits && $at <= $now) ? 'urgent' : 'attend';
                 $content = json_decode($post->content, true) ?: [];
                 $when = $at <= $now ? get_string('channel:review:now', self::COMPONENT) : self::when($at, $now);
                 $a = (object)[
@@ -244,16 +260,16 @@ class work {
             if ($due <= self::NAMED) {
                 array_push($alerts, ...$named);
             } else {
-                $level = in_array('urgent', $levels, true) ? 'urgent' : 'today';
+                $level = in_array('urgent', $levels, true) ? 'urgent' : 'attend';
                 $alerts[] = self::alert('work:reviewmany', $reviewurl, $level, $due, $first, $due);
             }
         }
         if ($review && $current && !$reviewers) {
             // The reviews themselves are counted in their lines.
-            $alerts[] = self::alert('work:noreviewers', new \moodle_url($page, null, 'mrd-review'), 'today', null, null, 0);
+            $alerts[] = self::alert('work:noreviewers', new \moodle_url($page, null, 'mrd-review'), 'review', null, null, 0);
         }
         if ($failed) {
-            $alerts[] = self::alert('work:failed', new \moodle_url($page, null, 'mrd-failed'), 'today', $failed, null, $failed);
+            $alerts[] = self::alert('work:failed', new \moodle_url($page, null, 'mrd-failed'), 'attend', $failed, null, $failed);
         }
         // What went out in Telegram and waits for the channel of WhatsApp, while it is in its moment: each with its page.
         $whatsapp = wachannel::enabled() ? wachannel::waiting($now) : [];
@@ -262,7 +278,7 @@ class work {
                 $alerts[] = self::alert(
                     'work:wachannel',
                     wachannel::url($one),
-                    'today',
+                    'attend',
                     wachannel::title($one),
                     (int)$one->timecreated
                 );
@@ -271,16 +287,17 @@ class work {
             $alerts[] = self::alert(
                 'work:wachannelmany',
                 new \moodle_url($page, null, 'mrd-published'),
-                'today',
+                'attend',
                 count($whatsapp),
                 (int)reset($whatsapp)->timecreated,
                 count($whatsapp)
             );
         }
-        // The most urgent first and, in each level, by deadline; what has none, after.
-        usort($alerts, function (array $a, array $b): int {
-            return [$a['level'] === 'urgent' ? 0 : 1, isset($a['due']) ? 0 : 1, $a['due'] ?? 0]
-                <=> [$b['level'] === 'urgent' ? 0 : 1, isset($b['due']) ? 0 : 1, $b['due'] ?? 0];
+        // The most pressing first and, in each class, by deadline; what has none, after.
+        $rank = ['urgent' => 0, 'attend' => 1, 'today' => 1, 'review' => 2];
+        usort($alerts, function (array $a, array $b) use ($rank): int {
+            return [$rank[$a['level']] ?? 1, isset($a['due']) ? 0 : 1, $a['due'] ?? 0]
+                <=> [$rank[$b['level']] ?? 1, isset($b['due']) ? 0 : 1, $b['due'] ?? 0];
         });
 
         $figures = [];
@@ -379,7 +396,7 @@ class work {
      *
      * @param string $string Its string.
      * @param \moodle_url $url Where it is done.
-     * @param string $level urgent or today.
+     * @param string $level urgent, attend or review.
      * @param mixed $a What the string takes.
      * @param int|null $due When it has to be done by, if it has a deadline.
      * @param int $count How many things wait in it, for the bubble of the door.
@@ -393,7 +410,7 @@ class work {
         ?int $due = null,
         int $count = 1
     ): array {
-        $alert = ['text' => get_string($string, self::COMPONENT, $a), 'url' => $url->out(false), 'level' => $level,
+        $alert = ['text' => get_string($string, self::COMPONENT, $a), 'url' => $url->out(false), 'level' => self::level($level),
             'count' => $count];
         return $due === null ? $alert : $alert + ['due' => $due];
     }

@@ -17,6 +17,7 @@
 namespace local_oksigeniamarandu\local\chat;
 
 use local_oksigeniamarandu\local\names;
+use local_oksigeniamarandu\local\work;
 
 /**
  * The card of the conversations in «Your work» (the dashboard of the block Tembiapo and of the app): what waits for
@@ -123,13 +124,14 @@ class workcard {
                 : get_string('chat:work:mineline', self::COMPONENT, count($mine));
             // Only one: the line opens it, not the list.
             $url = count($mine) === 1 ? ['c' => reset($mine)->cwid] : ['b' => 'mine'];
-            $alerts[] = ['text' => $text, 'url' => (new \moodle_url($page, $url))->out(false), 'level' => 'today',
+            $alerts[] = ['text' => $text, 'url' => (new \moodle_url($page, $url))->out(false), 'level' => work::level('attend'),
                 'count' => count($mine)];
         }
         if ($unassigned) {
             $url = count($unassigned) === 1 ? ['c' => reset($unassigned)->cwid] : ['b' => 'unassigned'];
             $alerts[] = ['text' => get_string('chat:work:unassignedline', self::COMPONENT, count($unassigned)),
-                'url' => (new \moodle_url($page, $url))->out(false), 'level' => 'today', 'count' => count($unassigned)];
+                'url' => (new \moodle_url($page, $url))->out(false), 'level' => work::level('attend'),
+                'count' => count($unassigned)];
         }
         $passed = $DB->get_records_select(
             mirror::TABLE,
@@ -148,7 +150,7 @@ class workcard {
             $alerts[] = ['text' => get_string('chat:work:passed', self::COMPONENT, (object)[
                 'by' => names::call($by ?: null),
                 'team' => $teams[(int)$row->teamid]['name'] ?? '',
-            ]), 'url' => (new \moodle_url($page, ['c' => $row->cwid]))->out(false), 'level' => 'today',
+            ]), 'url' => (new \moodle_url($page, ['c' => $row->cwid]))->out(false), 'level' => work::level('attend'),
                 'count' => isset($counted[(int)$row->cwid]) ? 0 : 1];
         }
 
@@ -217,10 +219,10 @@ class workcard {
      * @return array
      */
     protected static function alert(\moodle_url $page, int $since, int $now): array {
-        // Not something that waits, but that it is not known: it does not count.
+        // Not something that waits, but that it is not known: it does not count, and it is to look at.
         return ['text' => $since ? get_string('chat:work:uncheckedline', self::COMPONENT, self::moment($since, $now))
-            : get_string('chat:work:uncheckedlinenever', self::COMPONENT), 'url' => $page->out(false), 'level' => 'today',
-            'count' => 0];
+            : get_string('chat:work:uncheckedlinenever', self::COMPONENT), 'url' => $page->out(false),
+            'level' => work::level('review'), 'count' => 0];
     }
 
     /**

@@ -658,7 +658,7 @@ final class chat_test extends \advanced_testcase {
         $ana = $this->person('ana@example.com', 'Ana');
         $card = chat\workcard::for_user((int)$ana->id);
         $this->assertSame('local_oksigeniamarandu-chat', $card['key']);
-        $this->assertSame(['today'], array_unique(array_column($card['alerts'], 'level')));
+        $this->assertSame([work::level('attend')], array_unique(array_column($card['alerts'], 'level')));
         $this->assertCount(2, $card['actions']);
         // A line about a single conversation opens it, not the list.
         foreach ($card['alerts'] as $alert) {

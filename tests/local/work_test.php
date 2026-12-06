@@ -112,7 +112,7 @@ final class work_test extends \advanced_testcase {
         $DB->set_field(channel::TABLE, 'timereview', self::WEDNESDAY, []);
         [$card] = work::for_user($admin, self::WEDNESDAY);
         $this->assertSame('2 to review', $card['status']);
-        $this->assertSame(['urgent', 'today'], array_column($card['alerts'], 'level'));
+        $this->assertSame(['urgent', work::level('attend')], array_column($card['alerts'], 'level'));
         $this->assertSame([
             '“School trip” is waiting for your review on Telegram; it goes out as soon as you say yes.',
             '“Open day” is waiting for your review on Telegram; it goes out tomorrow at 11:00.',
@@ -233,5 +233,17 @@ final class work_test extends \advanced_testcase {
         }
         [$card] = work::for_user($admin, self::WEDNESDAY);
         $this->assertSame('225 in the channel (+12 this week); this week, 2 posts, 45 reactions', $card['status']);
+    }
+
+    /**
+     * Each line says its class to a block that knows them (urgent, attend, review); to one before them, what is not urgent
+     * is of today.
+     */
+    public function test_level(): void {
+        $board = '\\block_oksigeniatembiapo\\local\\board';
+        $classes = class_exists($board) && defined($board . '::CONTRACT') && constant($board . '::CONTRACT') >= 4;
+        $this->assertSame('urgent', work::level('urgent'));
+        $this->assertSame($classes ? 'attend' : 'today', work::level('attend'));
+        $this->assertSame($classes ? 'review' : 'today', work::level('review'));
     }
 }

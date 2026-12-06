@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.92.1 (2026-12-06)
+
+- «Your work» says the class of each line, as the dashboard block reads them since its contract 4: urgent (it cannot
+  wait), attend (a person waits for an answer or a step: the conversations that are yours, unassigned or passed to you,
+  a post that waits for its review, one that could not go out, what waits for the channel of WhatsApp) or review (to
+  look at when there is a moment: that nobody gets the reviews, or that it is not known whether anyone waits). With an
+  earlier block, what is not urgent is of today, as before.
+
 ## 0.92.0 (2026-12-06)
 
 - Suggestions and «I don't understand something», with a security review: a person sends at most 10 proposals and

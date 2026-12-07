@@ -93,12 +93,44 @@ final class templates_test extends \advanced_testcase {
      * A text that starts or ends with a value, or whose values skip a number, is one Meta refuses.
      */
     public function test_problem(): void {
-        $this->assertNull(templates::problem('Visita confirmada en {{1}}: los esperamos el {{2}}.'));
+        $this->assertNull(templates::problem('Visita confirmada en {{1}}: los esperamos el {{2}} por la tarde.'));
         $this->assertNull(templates::problem('Aviso de {{1}}: «{{2}}». Puedes leerlo en el enlace.'));
-        $this->assertSame('edge', templates::problem('{{1}}: hay un cambio en su visita. Ahora es el {{2}}.'));
+        // A value at the start of a line that is not the first is good: Meta took one so.
+        $this->assertNull(templates::problem("El día de {{1}}\n{{1}} ya ha salido. Su día está en su página."));
+        $this->assertSame('edge', templates::problem('{{1}}: hay un cambio en su visita. Ahora es el {{2}} por la tarde.'));
         $this->assertSame('edge', templates::problem('Hay un cambio en su visita: ahora es el {{2}} '));
-        $this->assertSame('numbers', templates::problem('Aviso de {{1}} para el {{3}}.'));
+        // Only punctuation after the last value or before the first: Meta takes it as the edge (7 December 2026).
+        $this->assertSame('edge', templates::problem("La agenda de {{1}}\nPuedes descargarla hasta el {{2}}."));
+        $this->assertSame('edge', templates::problem('Aviso de {{1}}: «{{2}}».'));
+        $this->assertSame('edge', templates::problem('¿{{1}} viene mañana a la visita?'));
+        $this->assertSame('numbers', templates::problem('Aviso de {{1}} para el {{3}} de la semana.'));
         $this->assertNull(templates::problem('Sin datos.'));
+    }
+
+    /**
+     * A text Meta would refuse is refused only while it still has to go to Meta: one Meta already took, unchanged,
+     * stays good.
+     */
+    public function test_refused(): void {
+        global $DB;
+        $this->resetAfterTest();
+        // The notice of the areas outside the platform: its text is the value alone.
+        $notice = notices::get('local_oksigeniamarandu', 'outside');
+        $text = notices::text($notice, 'template', 'en');
+        $this->assertSame('edge', templates::problem($text));
+        $this->assertSame('edge', templates::refused($notice, 'en'));
+
+        $id = $DB->insert_record(templates::TABLE, (object)['component' => $notice->component, 'notice' => $notice->notice,
+            'lang' => 'en', 'name' => 'mrd_local_oksigeniamarandu_outside', 'metaid' => '9001', 'status' => 'approved',
+            'category' => 'utility', 'body' => $text, 'timesubmitted' => time(), 'timemodified' => time()]);
+        $this->assertNull(templates::refused($notice, 'en'));
+        // Its text changed: the new one has to go, and Meta would refuse it.
+        $DB->set_field(templates::TABLE, 'body', 'An older text: {{1}}', ['id' => $id]);
+        $this->assertSame('edge', templates::refused($notice, 'en'));
+        // Never taken by Meta.
+        $DB->set_field(templates::TABLE, 'body', $text, ['id' => $id]);
+        $DB->set_field(templates::TABLE, 'metaid', '', ['id' => $id]);
+        $this->assertSame('edge', templates::refused($notice, 'en'));
     }
 
     /**

@@ -164,20 +164,38 @@ class templates {
 
     /**
      * What is wrong with the text of a template for Meta, if anything: Meta refuses one that starts or ends with a value
-     * (its error 2388299), and wants the values numbered from {{1}} with none missing.
+     * (its error 2388299), also when only punctuation follows it, as in «until {{2}}.» (Meta, 7 December 2026); and
+     * wants the values numbered from {{1}} with none missing.
      *
      * @param string $text The text.
      * @return string|null edge or numbers; null if it is good.
      */
     public static function problem(string $text): ?string {
-        $text = trim($text);
-        if (preg_match('/^\{\{\d+\}\}/', $text) || preg_match('/\{\{\d+\}\}$/', $text)) {
+        if (preg_match('/^[\s\p{P}]*\{\{\d+\}\}/u', $text) || preg_match('/\{\{\d+\}\}[\s\p{P}]*$/u', $text)) {
             return 'edge';
         }
         preg_match_all('/\{\{(\d+)\}\}/', $text, $matches);
         $numbers = array_values(array_unique(array_map('intval', $matches[1])));
         sort($numbers);
         return $numbers && $numbers !== range(1, count($numbers)) ? 'numbers' : null;
+    }
+
+    /**
+     * What Meta would refuse in the text of a notice that still has to go to it. One Meta already has, unchanged, is
+     * good whatever the rule says now: Meta took it.
+     *
+     * @param \stdClass $notice The notice.
+     * @param string $lang Moodle language.
+     * @return string|null edge or numbers; null if it is good.
+     */
+    public static function refused(\stdClass $notice, string $lang): ?string {
+        $problem = self::problem(notices::text($notice, 'template', $lang));
+        if ($problem === null) {
+            return null;
+        }
+        $template = self::get($notice, $lang);
+        $taken = $template && (string)$template->metaid !== '' && !self::changed($template, $notice, $lang);
+        return $taken ? null : $problem;
     }
 
     /**
@@ -254,7 +272,7 @@ class templates {
                 if ($counts['created'] + $counts['edited'] + $counts['failed'] >= $max) {
                     return $counts;
                 }
-                if (self::problem(notices::text($notice, 'template', $lang)) !== null) {
+                if (self::refused($notice, $lang) !== null) {
                     $counts['wrong']++;
                     continue;
                 }

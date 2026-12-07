@@ -296,7 +296,7 @@ if ($step === 'account') {
         foreach (notices::languages() as $lang) {
             $template = templates::get($notice, $lang);
             $status = $template ? $template->status : 'todo';
-            $problem = templates::problem(notices::text($notice, 'template', $lang));
+            $problem = templates::refused($notice, $lang);
             if ($problem !== null) {
                 $status = 'wrong';
             } else if (

@@ -151,8 +151,8 @@ class chat_team extends chat_base {
         $person = function (int $required = VALUE_REQUIRED): external_single_structure {
             return new external_single_structure([
                 'userid' => new external_value(PARAM_INT, 'The user'),
-                'name' => new external_value(PARAM_TEXT, 'Their name'),
-                'firstname' => new external_value(PARAM_TEXT, 'Their first name'),
+                'name' => new external_value(PARAM_RAW, 'Their name'),
+                'firstname' => new external_value(PARAM_RAW, 'Their first name'),
                 'agentid' => new external_value(PARAM_INT, 'The person of the account of conversations'),
                 'picture' => new external_value(PARAM_RAW, 'The picture of their profile, or empty'),
             ], 'A person of the team', $required);
@@ -161,7 +161,7 @@ class chat_team extends chat_base {
             'id' => new external_value(PARAM_INT, 'The conversation; 0 for one between two people that has nothing yet'),
             'kind' => new external_value(PARAM_ALPHA, 'dm or team'),
             'teamid' => new external_value(PARAM_INT, 'The department'),
-            'teamname' => new external_value(PARAM_TEXT, 'Its name'),
+            'teamname' => new external_value(PARAM_RAW, 'Its name'),
             'other' => $person(VALUE_OPTIONAL),
             'people' => new external_multiple_structure($person(), 'Who is in it'),
         ];
@@ -172,7 +172,7 @@ class chat_team extends chat_base {
                     'kind' => new external_value(PARAM_ALPHA, 'text, conv, joined or left'),
                     'at' => new external_value(PARAM_INT, 'When'),
                     'userid' => new external_value(PARAM_INT, 'Who'),
-                    'firstname' => new external_value(PARAM_TEXT, 'Their first name'),
+                    'firstname' => new external_value(PARAM_RAW, 'Their first name'),
                 ], 'The last message', VALUE_OPTIONAL),
                 'unread' => new external_value(PARAM_INT, 'Messages of others not read'),
                 'at' => new external_value(PARAM_INT, 'Its last move'),
@@ -183,7 +183,7 @@ class chat_team extends chat_base {
             ])),
             'teams' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'The department'),
-                'name' => new external_value(PARAM_TEXT, 'Its name'),
+                'name' => new external_value(PARAM_RAW, 'Its name'),
                 'count' => new external_value(PARAM_INT, 'How many people'),
             ])),
             'unread' => new external_value(PARAM_INT, 'All the messages not read'),
@@ -197,11 +197,11 @@ class chat_team extends chat_base {
                     'mine' => new external_value(PARAM_BOOL, 'Whether whoever looks wrote it'),
                     'conv' => new external_single_structure([
                         'cwid' => new external_value(PARAM_INT, 'The conversation with a family'),
-                        'name' => new external_value(PARAM_TEXT, 'Its contact'),
+                        'name' => new external_value(PARAM_RAW, 'Its contact'),
                         'phone' => new external_value(PARAM_RAW, 'Its number, only digits'),
                         'kind' => new external_value(PARAM_RAW, 'What the team marked the contact as, comma separated'),
                         'status' => new external_value(PARAM_ALPHA, 'open, pending, snoozed or resolved'),
-                        'teamname' => new external_value(PARAM_TEXT, 'Its department'),
+                        'teamname' => new external_value(PARAM_RAW, 'Its department'),
                     ], 'The card of a conversation with a family', VALUE_OPTIONAL),
                 ])),
                 'more' => new external_value(PARAM_BOOL, 'Whether there are older ones'),

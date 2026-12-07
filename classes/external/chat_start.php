@@ -41,13 +41,13 @@ class chat_start extends chat_base {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'phone' => new external_value(PARAM_RAW_TRIMMED, 'The number, with its country code'),
-            'contactname' => new external_value(PARAM_TEXT, 'Who it is, for a new contact', VALUE_DEFAULT, ''),
+            'contactname' => new external_value(PARAM_RAW, 'Who it is, for a new contact', VALUE_DEFAULT, ''),
             'team' => new external_value(PARAM_INT, 'The department, or 0', VALUE_DEFAULT, 0),
             'name' => new external_value(PARAM_RAW_TRIMMED, 'The approved message'),
             'language' => new external_value(PARAM_RAW_TRIMMED, 'Its language'),
             'params' => new external_multiple_structure(new external_single_structure([
                 'key' => new external_value(PARAM_ALPHANUMEXT, 'The gap, such as 1'),
-                'value' => new external_value(PARAM_TEXT, 'What goes in it'),
+                'value' => new external_value(PARAM_RAW, 'What goes in it'),
             ]), 'What goes in its gaps', VALUE_DEFAULT, []),
         ]);
     }
@@ -104,7 +104,7 @@ class chat_start extends chat_base {
         $conversation->required = VALUE_OPTIONAL;
         return new external_single_structure([
             'status' => new external_value(PARAM_ALPHA, 'started, exists (it had one open: this one) or busy (another has it)'),
-            'where' => new external_value(PARAM_TEXT, 'Where the open one is, when it is busy'),
+            'where' => new external_value(PARAM_RAW, 'Where the open one is, when it is busy'),
             'conversation' => $conversation,
         ]);
     }

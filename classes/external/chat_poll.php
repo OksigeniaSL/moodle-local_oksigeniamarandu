@@ -115,7 +115,10 @@ class chat_poll extends chat_base {
         }
         $list = [];
         foreach ($conversations as $row) {
-            $list[] = self::clean($viewer->export($row, $seen, $now));
+            $one = self::fit(self::clean($viewer->export($row, $seen, $now)));
+            if ($one !== null) {
+                $list[] = $one;
+            }
         }
         return [
             'notices' => $params['since'] > 0 ? self::notices($viewer->userid, $params['since']) : [],
@@ -228,7 +231,7 @@ class chat_poll extends chat_base {
                 'unassigned' => $tray,
                 'teams' => new external_multiple_structure(new external_single_structure([
                     'id' => new external_value(PARAM_INT, 'The department'),
-                    'name' => new external_value(PARAM_TEXT, 'Its name'),
+                    'name' => new external_value(PARAM_RAW, 'Its name'),
                     'mine' => new external_value(PARAM_BOOL, 'Whether whoever looks is in it'),
                     'internal' => new external_value(PARAM_BOOL, 'Whether it is not in the menu of the families'),
                     'reply' => new external_value(PARAM_INT, 'How many wait for an answer'),
@@ -238,7 +241,7 @@ class chat_poll extends chat_base {
             ]),
             'notices' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'The notice'),
-                'text' => new external_value(PARAM_TEXT, 'What it says'),
+                'text' => new external_value(PARAM_RAW, 'What it says'),
                 'conversation' => new external_value(PARAM_INT, 'The conversation it is about, or 0'),
                 'team' => new external_value(PARAM_INT, 'The conversation of the team it is about, or 0'),
                 'at' => new external_value(PARAM_INT, 'When'),
@@ -247,7 +250,7 @@ class chat_poll extends chat_base {
             'removed' => new external_multiple_structure(new external_value(PARAM_INT, 'A conversation no longer seen')),
             'messages' => new external_multiple_structure(self::message_structure()),
             'readby' => new external_multiple_structure(new external_single_structure([
-                'name' => new external_value(PARAM_TEXT, 'The first name'),
+                'name' => new external_value(PARAM_RAW, 'The first name'),
                 'at' => new external_value(PARAM_INT, 'When they read it'),
             ]), 'Who else of the team read the last message of the contact in the conversation open'),
             'board' => new external_single_structure([

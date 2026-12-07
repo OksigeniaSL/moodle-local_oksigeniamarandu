@@ -41,7 +41,7 @@ class chat_call extends chat_base {
         return new external_function_parameters([
             'conversation' => new external_value(PARAM_INT, 'The conversation'),
             'answered' => new external_value(PARAM_BOOL, 'Whether they answered'),
-            'text' => new external_value(PARAM_TEXT, 'What was said, if the person wants', VALUE_DEFAULT, ''),
+            'text' => new external_value(PARAM_RAW, 'What was said, if the person wants', VALUE_DEFAULT, ''),
         ]);
     }
 

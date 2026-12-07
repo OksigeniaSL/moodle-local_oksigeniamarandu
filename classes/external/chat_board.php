@@ -41,7 +41,7 @@ class chat_board extends chat_base {
             'action' => new external_value(PARAM_ALPHA, 'Empty to read; post, seen, remind, edit or remove', VALUE_DEFAULT, ''),
             'id' => new external_value(PARAM_INT, 'The notice', VALUE_DEFAULT, 0),
             'userid' => new external_value(PARAM_INT, 'Whom to tell again', VALUE_DEFAULT, 0),
-            'text' => new external_value(PARAM_TEXT, 'The text of a notice', VALUE_DEFAULT, ''),
+            'text' => new external_value(PARAM_RAW, 'The text of a notice', VALUE_DEFAULT, ''),
             'teams' => new external_multiple_structure(
                 new external_value(PARAM_INT, 'A department'),
                 'For these departments',
@@ -107,19 +107,19 @@ class chat_board extends chat_base {
     public static function execute_returns(): external_single_structure {
         $person = [
             'userid' => new external_value(PARAM_INT, 'The user'),
-            'name' => new external_value(PARAM_TEXT, 'Their name'),
-            'firstname' => new external_value(PARAM_TEXT, 'Their first name'),
+            'name' => new external_value(PARAM_RAW, 'Their name'),
+            'firstname' => new external_value(PARAM_RAW, 'Their first name'),
             'agentid' => new external_value(PARAM_INT, 'Their person in Chatwoot, for their critter; 0 if none'),
             'picture' => new external_value(PARAM_RAW, 'The picture of their profile, or empty'),
         ];
         return new external_single_structure([
             'items' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'The notice'),
-                'text' => new external_value(PARAM_TEXT, 'Its text'),
+                'text' => new external_value(PARAM_RAW, 'Its text'),
                 'author' => new external_single_structure($person),
                 'mine' => new external_value(PARAM_BOOL, 'Whether whoever looks put it'),
                 'all' => new external_value(PARAM_BOOL, 'Whether it is for the whole team'),
-                'teams' => new external_multiple_structure(new external_value(PARAM_TEXT, 'A department it is for')),
+                'teams' => new external_multiple_structure(new external_value(PARAM_RAW, 'A department it is for')),
                 'at' => new external_value(PARAM_INT, 'When it was put'),
                 'edited' => new external_value(PARAM_BOOL, 'Whether its text changed'),
                 'seen' => new external_value(PARAM_INT, 'When whoever looks saw it; 0 if not yet'),

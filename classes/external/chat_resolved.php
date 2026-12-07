@@ -53,7 +53,7 @@ class chat_resolved extends chat_base {
         return new external_function_parameters([
             'before' => new external_value(PARAM_INT, 'Only those resolved before this time; 0 for the newest', VALUE_DEFAULT, 0),
             'id' => new external_value(PARAM_INT, 'One conversation, whenever it was, if the person sees it', VALUE_DEFAULT, 0),
-            'query' => new external_value(PARAM_TEXT, 'Every conversation of whom this finds, whenever it was', VALUE_DEFAULT, ''),
+            'query' => new external_value(PARAM_RAW, 'Every conversation of whom this finds, whenever it was', VALUE_DEFAULT, ''),
             'all' => new external_value(PARAM_BOOL, 'Whenever it was, a page at a time: the history', VALUE_DEFAULT, false),
             'mine' => new external_value(PARAM_BOOL, 'In the history, only those the person had', VALUE_DEFAULT, false),
             'team' => new external_value(PARAM_INT, 'In the history, only those of a department', VALUE_DEFAULT, 0),
@@ -90,7 +90,11 @@ class chat_resolved extends chat_base {
         $now = time();
         if ($params['id']) {
             $row = $DB->get_record(mirror::TABLE, ['cwid' => $params['id']]);
-            $list = $row && $viewer->sees($row) ? [self::clean($viewer->export($row, $viewer->seen([(int)$row->cwid]), $now))] : [];
+            $one = null;
+            if ($row && $viewer->sees($row)) {
+                $one = self::fit(self::clean($viewer->export($row, $viewer->seen([(int)$row->cwid]), $now)));
+            }
+            $list = $one !== null ? [$one] : [];
             return ['conversations' => $list, 'more' => false, 'days' => self::DAYS, 'hits' => []];
         }
         [$where, $wparams] = $viewer->where();
@@ -270,7 +274,10 @@ class chat_resolved extends chat_base {
         $seen = $viewer->seen(array_map('intval', array_column($rows, 'cwid')));
         $list = [];
         foreach ($rows as $row) {
-            $list[] = self::clean($viewer->export($row, $seen, $now));
+            $one = self::fit(self::clean($viewer->export($row, $seen, $now)));
+            if ($one !== null) {
+                $list[] = $one;
+            }
         }
         return $list;
     }
@@ -287,7 +294,7 @@ class chat_resolved extends chat_base {
             'days' => new external_value(PARAM_INT, 'How many days back the resolved ones of the trays look'),
             'hits' => new external_multiple_structure(new external_single_structure([
                 'conversation' => new external_value(PARAM_INT, 'The conversation'),
-                'text' => new external_value(PARAM_TEXT, 'The sentence where the words are'),
+                'text' => new external_value(PARAM_RAW, 'The sentence where the words are'),
                 'at' => new external_value(PARAM_INT, 'When it was said'),
                 'note' => new external_value(PARAM_BOOL, 'Whether it was a note of the team'),
             ]), 'Where a search found the words in what was said', VALUE_DEFAULT, []),

@@ -47,7 +47,7 @@ class chat_contact extends chat_base {
         return new external_function_parameters([
             'conversation' => new external_value(PARAM_INT, 'The conversation, or 0 for a number'),
             'phone' => new external_value(PARAM_RAW_TRIMMED, 'A number, with no conversation', VALUE_DEFAULT, ''),
-            'name' => new external_value(PARAM_TEXT, 'Its name, if known', VALUE_DEFAULT, ''),
+            'name' => new external_value(PARAM_RAW, 'Its name, if known', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -214,7 +214,7 @@ class chat_contact extends chat_base {
     public static function execute_returns(): external_single_structure {
         $notes = [];
         foreach (array_keys(marks::NOTES) as $key) {
-            $notes[$key] = new external_value(PARAM_TEXT, 'A line of its marks', VALUE_DEFAULT, '');
+            $notes[$key] = new external_value(PARAM_RAW, 'A line of its marks', VALUE_DEFAULT, '');
         }
         return new external_single_structure([
             'kind' => new external_value(PARAM_ALPHA, 'Its face: family, applicant, both, staff, supplier, alumni, other, unknown'),
@@ -223,40 +223,40 @@ class chat_contact extends chat_base {
             'notes' => new external_single_structure($notes),
             'familyauto' => new external_value(PARAM_BOOL, 'Whether family comes from the records, without marking it'),
             'familyfile' => new external_value(PARAM_BOOL, 'Whether the family records have the number'),
-            'title' => new external_value(PARAM_TEXT, 'Who it is'),
+            'title' => new external_value(PARAM_RAW, 'Who it is'),
             'phone' => new external_value(PARAM_RAW, 'Their number, only digits'),
-            'line' => new external_value(PARAM_TEXT, 'Who it is, in a line'),
+            'line' => new external_value(PARAM_RAW, 'Who it is, in a line'),
             'children' => new external_multiple_structure(new external_single_structure([
-                'name' => new external_value(PARAM_TEXT, 'The name'),
-                'group' => new external_value(PARAM_TEXT, 'The group'),
-                'tutor' => new external_value(PARAM_TEXT, 'The tutor'),
+                'name' => new external_value(PARAM_RAW, 'The name'),
+                'group' => new external_value(PARAM_RAW, 'The group'),
+                'tutor' => new external_value(PARAM_RAW, 'The tutor'),
                 'stage' => new external_single_structure([
-                    'label' => new external_value(PARAM_TEXT, 'The stage'),
+                    'label' => new external_value(PARAM_RAW, 'The stage'),
                     'color' => new external_value(PARAM_RAW, 'Its colour'),
                     'dark' => new external_value(PARAM_RAW, 'Its colour on a dark page', VALUE_DEFAULT, ''),
                 ]),
                 'applying' => new external_value(PARAM_BOOL, 'Whether they ask for a place'),
             ])),
             'services' => new external_multiple_structure(new external_single_structure([
-                'label' => new external_value(PARAM_TEXT, 'The service'),
-                'detail' => new external_value(PARAM_TEXT, 'Its detail'),
+                'label' => new external_value(PARAM_RAW, 'The service'),
+                'detail' => new external_value(PARAM_RAW, 'Its detail'),
             ])),
             'contacts' => new external_multiple_structure(new external_single_structure([
-                'name' => new external_value(PARAM_TEXT, 'The name'),
-                'role' => new external_value(PARAM_TEXT, 'Who they are'),
+                'name' => new external_value(PARAM_RAW, 'The name'),
+                'role' => new external_value(PARAM_RAW, 'Who they are'),
                 'phone' => new external_value(PARAM_RAW, 'Their number'),
                 'conversation' => new external_value(PARAM_INT, 'Their conversation, or 0'),
                 'student' => new external_value(PARAM_BOOL, 'Whether it is a student of age, by the adults', VALUE_DEFAULT, false),
             ])),
             'rows' => new external_multiple_structure(new external_single_structure([
                 'icon' => new external_value(PARAM_ALPHANUMEXT, 'The icon'),
-                'title' => new external_value(PARAM_TEXT, 'The line'),
-                'detail' => new external_value(PARAM_TEXT, 'Its detail'),
+                'title' => new external_value(PARAM_RAW, 'The line'),
+                'detail' => new external_value(PARAM_RAW, 'Its detail'),
             ])),
-            'source' => new external_value(PARAM_TEXT, 'Where it comes from'),
+            'source' => new external_value(PARAM_RAW, 'Where it comes from'),
             'panel' => new external_single_structure([
                 'url' => new external_value(PARAM_URL, 'The page of the card of another plugin'),
-                'name' => new external_value(PARAM_TEXT, 'The name of the contact, for it'),
+                'name' => new external_value(PARAM_RAW, 'The name of the contact, for it'),
                 'email' => new external_value(PARAM_RAW, 'Their email, for it'),
                 'phone' => new external_value(PARAM_RAW, 'Their number with +, for it'),
             ], 'The card of another plugin, in a frame', VALUE_OPTIONAL),
@@ -268,21 +268,21 @@ class chat_contact extends chat_base {
             ])),
             'maybe' => new external_multiple_structure(new external_single_structure([
                 'conversation' => new external_value(PARAM_INT, 'The other conversation'),
-                'name' => new external_value(PARAM_TEXT, 'Its contact'),
-                'reason' => new external_value(PARAM_TEXT, 'Why they may be the same'),
+                'name' => new external_value(PARAM_RAW, 'Its contact'),
+                'reason' => new external_value(PARAM_RAW, 'Why they may be the same'),
             ])),
             'optout' => new external_single_structure([
                 'all' => new external_value(PARAM_INT, 'Since when it wants nothing from the centre; 0 if it does'),
                 'scopes' => new external_multiple_structure(new external_single_structure([
                     'scope' => new external_value(PARAM_COMPONENT, 'The plugin whose messages it does not want'),
-                    'name' => new external_value(PARAM_TEXT, 'Its name'),
+                    'name' => new external_value(PARAM_RAW, 'Its name'),
                     'since' => new external_value(PARAM_INT, 'Since when'),
                 ])),
                 'trail' => new external_multiple_structure(new external_single_structure([
                     'action' => new external_value(PARAM_ALPHA, 'optin, optout, permission, asked, askedback or moved'),
-                    'source' => new external_value(PARAM_TEXT, 'Where it was asked'),
+                    'source' => new external_value(PARAM_RAW, 'Where it was asked'),
                     'scope' => new external_value(PARAM_RAW, 'all, or a plugin'),
-                    'name' => new external_value(PARAM_TEXT, 'The name of the plugin, if any'),
+                    'name' => new external_value(PARAM_RAW, 'The name of the plugin, if any'),
                     'time' => new external_value(PARAM_INT, 'When'),
                 ])),
             ], 'What this number said no to, and the trail', VALUE_DEFAULT, ['all' => 0, 'scopes' => [], 'trail' => []]),
@@ -290,11 +290,11 @@ class chat_contact extends chat_base {
                 'conversation' => new external_value(PARAM_INT, 'The other conversation of the family'),
                 'status' => new external_value(PARAM_ALPHA, 'open, pending or snoozed'),
                 'teamid' => new external_value(PARAM_INT, 'Its department, or 0'),
-                'teamname' => new external_value(PARAM_TEXT, 'The name of its department, or empty'),
+                'teamname' => new external_value(PARAM_RAW, 'The name of its department, or empty'),
                 'agentid' => new external_value(PARAM_INT, 'Who has it, in Chatwoot'),
-                'name' => new external_value(PARAM_TEXT, 'Their name'),
-                'firstname' => new external_value(PARAM_TEXT, 'Their first name'),
-                'adult' => new external_value(PARAM_TEXT, 'With whom of the family'),
+                'name' => new external_value(PARAM_RAW, 'Their name'),
+                'firstname' => new external_value(PARAM_RAW, 'Their first name'),
+                'adult' => new external_value(PARAM_RAW, 'With whom of the family'),
                 'phone' => new external_value(PARAM_RAW, 'Their number, only digits'),
                 'preview' => new external_value(PARAM_RAW, 'Its last message, if whoever looks sees it'),
                 'at' => new external_value(PARAM_INT, 'When, if whoever looks sees it'),

@@ -88,8 +88,8 @@ abstract class chat_base extends external_api {
     protected static function conversation_structure(): external_single_structure {
         $person = new external_single_structure([
             'agentid' => new external_value(PARAM_INT, 'The person in Chatwoot'),
-            'name' => new external_value(PARAM_TEXT, 'Their name'),
-            'firstname' => new external_value(PARAM_TEXT, 'Their first name'),
+            'name' => new external_value(PARAM_RAW, 'Their name'),
+            'firstname' => new external_value(PARAM_RAW, 'Their first name'),
             'me' => new external_value(PARAM_BOOL, 'Whether it is whoever looks'),
         ], 'Who has it', VALUE_OPTIONAL);
         return new external_single_structure([
@@ -100,7 +100,7 @@ abstract class chat_base extends external_api {
             'assignee' => $person,
             'contact' => new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'The contact in Chatwoot'),
-                'name' => new external_value(PARAM_TEXT, 'Its name'),
+                'name' => new external_value(PARAM_RAW, 'Its name'),
                 'phone' => new external_value(PARAM_RAW, 'Its number, only digits'),
                 'kind' => new external_value(PARAM_ALPHA, 'Its face: family, staff, supplier, alumni, other, unknown…'),
                 'marks' => new external_multiple_structure(
@@ -109,13 +109,13 @@ abstract class chat_base extends external_api {
                     VALUE_DEFAULT,
                     []
                 ),
-                'note' => new external_value(PARAM_TEXT, 'The lines of its marks', VALUE_DEFAULT, ''),
-                'line' => new external_value(PARAM_TEXT, 'Who it is, in a line'),
+                'note' => new external_value(PARAM_RAW, 'The lines of its marks', VALUE_DEFAULT, ''),
+                'line' => new external_value(PARAM_RAW, 'Who it is, in a line'),
                 'rings' => new external_multiple_structure(new external_single_structure([
                     'color' => new external_value(PARAM_RAW, 'The colour'),
                     'dark' => new external_value(PARAM_RAW, 'The colour on a dark page', VALUE_DEFAULT, ''),
                     'dashed' => new external_value(PARAM_BOOL, 'Whether it is not inside yet'),
-                    'name' => new external_value(PARAM_TEXT, 'The child', VALUE_DEFAULT, ''),
+                    'name' => new external_value(PARAM_RAW, 'The child', VALUE_DEFAULT, ''),
                 ])),
             ]),
             'preview' => new external_single_structure([
@@ -131,26 +131,26 @@ abstract class chat_base extends external_api {
             'replyuntil' => new external_value(PARAM_INT, 'Until when one can write freely'),
             'unread' => new external_value(PARAM_BOOL, 'Whether whoever looks has not read its last message'),
             'passed' => new external_single_structure([
-                'by' => new external_value(PARAM_TEXT, 'Who passed it'),
+                'by' => new external_value(PARAM_RAW, 'Who passed it'),
                 'at' => new external_value(PARAM_INT, 'When'),
                 'toteam' => new external_value(PARAM_BOOL, 'Whether it went to the department and not to the person'),
             ], 'Whether someone passed it to whoever looks', VALUE_OPTIONAL),
             'remind' => new external_single_structure([
                 'at' => new external_value(PARAM_INT, 'When it comes back'),
-                'reason' => new external_value(PARAM_TEXT, 'What for'),
+                'reason' => new external_value(PARAM_RAW, 'What for'),
             ], 'The day whoever looks asked to have it back', VALUE_OPTIONAL),
             'scheduled' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'The message'),
                 'at' => new external_value(PARAM_INT, 'When it goes'),
                 'text' => new external_value(PARAM_RAW, 'What it says'),
-                'by' => new external_value(PARAM_TEXT, 'Who wrote it'),
+                'by' => new external_value(PARAM_RAW, 'Who wrote it'),
                 'mine' => new external_value(PARAM_BOOL, 'Whether it was whoever looks'),
                 'status' => new external_value(PARAM_ALPHA, 'waiting, sending or held'),
                 'reason' => new external_value(PARAM_ALPHA, 'Why it does not go by itself: wrote, window, late, access, refused ' .
                     'or unsure; empty if it goes'),
-                'why' => new external_value(PARAM_TEXT, 'What was said when it was refused'),
+                'why' => new external_value(PARAM_RAW, 'What was said when it was refused'),
                 'approved' => new external_value(PARAM_BOOL, 'Whether it is an approved message'),
-                'title' => new external_value(PARAM_TEXT, 'What the approved message is called'),
+                'title' => new external_value(PARAM_RAW, 'What the approved message is called'),
                 'body' => new external_value(PARAM_RAW, 'What was written, or the gaps of the approved message as JSON'),
                 'template' => new external_value(PARAM_RAW, 'The approved message'),
                 'language' => new external_value(PARAM_RAW, 'Its language'),
@@ -159,7 +159,7 @@ abstract class chat_base extends external_api {
             'rev' => new external_value(PARAM_INT, 'When its row changed: an answer with an older one is out of date'),
             'failedat' => new external_value(PARAM_INT, 'When the last message of the team did not arrive, or 0', VALUE_DEFAULT, 0),
             'failcode' => new external_value(PARAM_INT, 'The code of Meta for it, or 0', VALUE_DEFAULT, 0),
-            'failreason' => new external_value(PARAM_TEXT, 'Why it did not arrive, in plain words, or empty', VALUE_DEFAULT, ''),
+            'failreason' => new external_value(PARAM_RAW, 'Why it did not arrive, in plain words, or empty', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -196,19 +196,19 @@ abstract class chat_base extends external_api {
             'text' => new external_value(PARAM_RAW, 'Its text'),
             'at' => new external_value(PARAM_INT, 'When'),
             'author' => new external_single_structure([
-                'name' => new external_value(PARAM_TEXT, 'Who wrote it'),
+                'name' => new external_value(PARAM_RAW, 'Who wrote it'),
                 'me' => new external_value(PARAM_BOOL, 'Whether it was whoever looks'),
             ]),
-            'signature' => new external_value(PARAM_TEXT, 'The signature the family read on top'),
+            'signature' => new external_value(PARAM_RAW, 'The signature the family read on top'),
             'status' => new external_value(PARAM_ALPHA, 'sent, delivered, read, failed, progress or empty'),
-            'error' => new external_value(PARAM_TEXT, 'Why it did not arrive'),
-            'reason' => new external_value(PARAM_TEXT, 'Why it did not arrive, in plain words', VALUE_DEFAULT, ''),
+            'error' => new external_value(PARAM_RAW, 'Why it did not arrive'),
+            'reason' => new external_value(PARAM_RAW, 'Why it did not arrive, in plain words', VALUE_DEFAULT, ''),
             'call' => new external_value(PARAM_ALPHA, 'A call written down: answered or missed; empty if not', VALUE_DEFAULT, ''),
             'attachments' => new external_multiple_structure(new external_single_structure([
                 'type' => new external_value(PARAM_ALPHA, 'image, audio, video or file'),
                 'url' => new external_value(PARAM_RAW, 'Where it is'),
                 'thumb' => new external_value(PARAM_RAW, 'Its small picture'),
-                'name' => new external_value(PARAM_TEXT, 'Its name'),
+                'name' => new external_value(PARAM_RAW, 'Its name'),
                 'size' => new external_value(PARAM_INT, 'Its size in bytes'),
             ])),
             'template' => new external_value(PARAM_RAW, 'The approved message it was, if it was one'),
@@ -239,6 +239,23 @@ abstract class chat_base extends external_api {
             }
         }
         return $conversation;
+    }
+
+    /**
+     * A conversation for a list, if it fits its shape; if one of its values does not (a name Moodle would change), it is
+     * left out alone and said for whoever looks at the logs, so the list still loads for everyone.
+     *
+     * @param array $conversation A conversation for the page, cleaned.
+     * @return array|null
+     */
+    protected static function fit(array $conversation): ?array {
+        try {
+            return \core_external\external_api::clean_returnvalue(self::conversation_structure(), $conversation);
+        } catch (\moodle_exception $e) {
+            debugging('Marandu: conversation ' . ($conversation['id'] ?? 0) . ' left out of the list: ' .
+                ($e->debuginfo ?? $e->getMessage()), DEBUG_DEVELOPER);
+            return null;
+        }
     }
 
     /**

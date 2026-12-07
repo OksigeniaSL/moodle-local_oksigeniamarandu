@@ -115,8 +115,8 @@ class chat_extras extends chat_base {
                 'footer' => new external_value(PARAM_RAW, 'Its foot'),
                 'buttons' => new external_multiple_structure(new external_value(PARAM_RAW, 'A button')),
                 'start' => new external_value(PARAM_BOOL, 'Whether it is one to write first to someone who never wrote'),
-                'title' => new external_value(PARAM_TEXT, 'What the organisation calls it, or empty', VALUE_DEFAULT, ''),
-                'description' => new external_value(PARAM_TEXT, 'What it does, or empty', VALUE_DEFAULT, ''),
+                'title' => new external_value(PARAM_RAW, 'What the organisation calls it, or empty', VALUE_DEFAULT, ''),
+                'description' => new external_value(PARAM_RAW, 'What it does, or empty', VALUE_DEFAULT, ''),
                 'write' => new external_value(PARAM_RAW, 'The gap where whoever sends it writes the message, or empty if it ' .
                     'comes written', VALUE_DEFAULT, ''),
             ])),
@@ -124,14 +124,14 @@ class chat_extras extends chat_base {
             'people' => new external_multiple_structure(new external_single_structure([
                 'agentid' => new external_value(PARAM_INT, 'The person in Chatwoot'),
                 'userid' => new external_value(PARAM_INT, 'Their user, or 0'),
-                'name' => new external_value(PARAM_TEXT, 'Their name'),
-                'firstname' => new external_value(PARAM_TEXT, 'Their first name'),
+                'name' => new external_value(PARAM_RAW, 'Their name'),
+                'firstname' => new external_value(PARAM_RAW, 'Their first name'),
                 'teams' => new external_multiple_structure(new external_value(PARAM_INT, 'A department of theirs')),
                 'picture' => new external_value(PARAM_URL, 'The picture of their profile, or empty', VALUE_DEFAULT, ''),
             ])),
             'teams' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'The department'),
-                'name' => new external_value(PARAM_TEXT, 'Its name'),
+                'name' => new external_value(PARAM_RAW, 'Its name'),
                 'internal' => new external_value(PARAM_BOOL, 'Whether it is not in the menu of the families'),
                 'mine' => new external_value(PARAM_BOOL, 'Whether whoever asks is in it'),
             ])),

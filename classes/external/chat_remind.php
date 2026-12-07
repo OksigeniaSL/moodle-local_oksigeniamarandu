@@ -39,7 +39,7 @@ class chat_remind extends chat_base {
         return new external_function_parameters([
             'conversation' => new external_value(PARAM_INT, 'The conversation'),
             'day' => new external_value(PARAM_RAW, 'The day, Y-m-d; empty to take the reminder away', VALUE_DEFAULT, ''),
-            'reason' => new external_value(PARAM_TEXT, 'What for, in a line', VALUE_DEFAULT, ''),
+            'reason' => new external_value(PARAM_RAW, 'What for, in a line', VALUE_DEFAULT, ''),
         ]);
     }
 

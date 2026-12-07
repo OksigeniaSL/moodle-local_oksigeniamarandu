@@ -38,7 +38,7 @@ class chat_find extends chat_base {
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'query' => new external_value(PARAM_TEXT, 'A number, or a name of a family or of one of its children'),
+            'query' => new external_value(PARAM_RAW, 'A number, or a name of a family or of one of its children'),
         ]);
     }
 
@@ -62,21 +62,21 @@ class chat_find extends chat_base {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'candidates' => new external_multiple_structure(new external_single_structure([
-                'name' => new external_value(PARAM_TEXT, 'Who it is'),
+                'name' => new external_value(PARAM_RAW, 'Who it is'),
                 'phone' => new external_value(PARAM_RAW, 'Their number, only digits'),
-                'line' => new external_value(PARAM_TEXT, 'Whose family it is, in a line'),
+                'line' => new external_value(PARAM_RAW, 'Whose family it is, in a line'),
                 'rings' => new external_multiple_structure(new external_single_structure([
                     'color' => new external_value(PARAM_RAW, 'The colour'),
                     'dark' => new external_value(PARAM_RAW, 'The colour on a dark page', VALUE_DEFAULT, ''),
                     'dashed' => new external_value(PARAM_BOOL, 'Whether it is not inside yet'),
-                    'name' => new external_value(PARAM_TEXT, 'The child', VALUE_DEFAULT, ''),
+                    'name' => new external_value(PARAM_RAW, 'The child', VALUE_DEFAULT, ''),
                 ])),
                 'source' => new external_value(PARAM_ALPHA, 'number, family, admissions or contact'),
                 'verified' => new external_value(PARAM_BOOL, 'Whether the family vouched for the number'),
                 'student' => new external_value(PARAM_BOOL, 'Whether it is a student of age, by the adults', VALUE_DEFAULT, false),
                 'conversation' => new external_value(PARAM_INT, 'The last conversation of it that whoever asks sees, or 0'),
                 'open' => new external_value(PARAM_BOOL, 'Whether that conversation is open'),
-                'elsewhere' => new external_value(PARAM_TEXT, 'Where an open conversation of it is that whoever asks does not see'),
+                'elsewhere' => new external_value(PARAM_RAW, 'Where an open conversation of it is that whoever asks does not see'),
             ])),
             'needprefix' => new external_value(PARAM_BOOL, 'Whether the number needs its country code'),
             'prefix' => new external_value(PARAM_RAW, 'The country code of the organisation, only digits, or empty'),

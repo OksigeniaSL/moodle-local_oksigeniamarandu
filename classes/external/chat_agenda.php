@@ -67,17 +67,17 @@ class chat_agenda extends chat_base {
     public static function execute_returns(): external_single_structure {
         $contact = new external_single_structure([
             'contactid' => new external_value(PARAM_INT, 'The contact, in Chatwoot'),
-            'name' => new external_value(PARAM_TEXT, 'Its name'),
+            'name' => new external_value(PARAM_RAW, 'Its name'),
             'phone' => new external_value(PARAM_RAW, 'Its number, in digits'),
             'kind' => new external_value(PARAM_ALPHA, 'Its face: family, applicant, both, staff, supplier, alumni, other, unknown'),
             'marks' => new external_multiple_structure(new external_value(PARAM_ALPHA, 'A mark'), 'Its marks', VALUE_DEFAULT, []),
-            'note' => new external_value(PARAM_TEXT, 'The lines of its marks', VALUE_DEFAULT, ''),
-            'line' => new external_value(PARAM_TEXT, 'Who it is, in a line'),
+            'note' => new external_value(PARAM_RAW, 'The lines of its marks', VALUE_DEFAULT, ''),
+            'line' => new external_value(PARAM_RAW, 'Who it is, in a line'),
             'rings' => new external_multiple_structure(new external_single_structure([
                 'color' => new external_value(PARAM_RAW, 'The colour'),
                 'dark' => new external_value(PARAM_RAW, 'The colour on a dark page', VALUE_DEFAULT, ''),
                 'dashed' => new external_value(PARAM_BOOL, 'Whether it is not inside yet'),
-                'name' => new external_value(PARAM_TEXT, 'The child', VALUE_DEFAULT, ''),
+                'name' => new external_value(PARAM_RAW, 'The child', VALUE_DEFAULT, ''),
             ])),
             'conversation' => new external_value(PARAM_INT, 'Its latest conversation the person sees; 0 if none'),
             'lastactivity' => new external_value(PARAM_INT, 'When it last moved'),

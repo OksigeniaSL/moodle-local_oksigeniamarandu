@@ -103,16 +103,16 @@ class whatsapp_context extends external_api {
             'joined' => new external_multiple_structure(new external_single_structure([
                 'component' => new external_value(PARAM_COMPONENT, 'The plugin the number joined with'),
                 'area' => new external_value(PARAM_RAW, 'The kind of item of the plugin, if it has more than one'),
-                'label' => new external_value(PARAM_TEXT, 'What the number stands for, as the plugin says it'),
+                'label' => new external_value(PARAM_RAW, 'What the number stands for, as the plugin says it'),
             ]), 'The plugins the number joined with, the last first'),
             'takenby' => new external_value(PARAM_RAW, 'The plugin that answered the message or kept it; empty if none did'),
             'accounts' => new external_multiple_structure(
                 new external_single_structure([
                     'system' => new external_value(PARAM_ALPHANUMEXT, 'The management program, such as cifra'),
-                    'label' => new external_value(PARAM_TEXT, 'Its name, as people know it'),
-                    'username' => new external_value(PARAM_TEXT, 'The username there, hidden but its last five characters'),
+                    'label' => new external_value(PARAM_RAW, 'Its name, as people know it'),
+                    'username' => new external_value(PARAM_RAW, 'The username there, hidden but its last five characters'),
                     'derived' => new external_value(PARAM_BOOL, 'Whether the username follows from a rule of the centre'),
-                    'email' => new external_value(PARAM_TEXT, 'Where that program sends a new password, half hidden'),
+                    'email' => new external_value(PARAM_RAW, 'Where that program sends a new password, half hidden'),
                     'active' => new external_value(PARAM_ALPHA, 'Whether the account works there: yes, no or unknown'),
                 ]),
                 'The accounts in the programs of the centre of the one adult of the number, from the record of families',
@@ -122,12 +122,12 @@ class whatsapp_context extends external_api {
             'teams' => new external_multiple_structure(
                 new external_single_structure([
                     'id' => new external_value(PARAM_INT, 'The department, as Chatwoot numbers its teams'),
-                    'name' => new external_value(PARAM_TEXT, 'Its name, as the site shows it'),
+                    'name' => new external_value(PARAM_RAW, 'Its name, as the site shows it'),
                     'internal' => new external_value(PARAM_BOOL, 'Whether it is not in the menu of the families'),
                     'open' => new external_value(PARAM_BOOL, 'Whether it attends now, by its own hours and the calendar'),
                     'opensat' => new external_value(PARAM_INT, 'When it opens next; 0 if it is open now, or never opens'),
                     'opensattext' => new external_value(
-                        PARAM_TEXT,
+                        PARAM_RAW,
                         'When it opens next, short, in the language of the site («mañana a las 7:30»); empty if open'
                     ),
                 ]),
@@ -138,7 +138,7 @@ class whatsapp_context extends external_api {
             'lastnotice' => new external_single_structure([
                 'component' => new external_value(PARAM_COMPONENT, 'The plugin of the notice'),
                 'notice' => new external_value(PARAM_ALPHANUMEXT, 'The notice'),
-                'label' => new external_value(PARAM_TEXT, 'What the notice is about, as the plugin says it'),
+                'label' => new external_value(PARAM_RAW, 'What the notice is about, as the plugin says it'),
                 'timesent' => new external_value(PARAM_INT, 'When it left the site'),
             ], 'The last notice the site sent to the number in those days, if any', VALUE_OPTIONAL),
         ]);

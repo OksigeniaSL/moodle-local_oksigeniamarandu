@@ -38,7 +38,7 @@ class chat_draft extends chat_base {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'conversation' => new external_value(PARAM_INT, 'The conversation'),
-            'hint' => new external_value(PARAM_TEXT, 'What the person already wrote in the box', VALUE_DEFAULT, ''),
+            'hint' => new external_value(PARAM_RAW, 'What the person already wrote in the box', VALUE_DEFAULT, ''),
             'accept' => new external_value(PARAM_BOOL, 'Whether the person accepts the policy on AI now', VALUE_DEFAULT, false),
         ]);
     }
@@ -74,7 +74,7 @@ class chat_draft extends chat_base {
         return new external_single_structure([
             'status' => new external_value(PARAM_ALPHA, 'ok, unavailable, policy or failed'),
             'text' => new external_value(PARAM_RAW, 'The draft, plain text'),
-            'error' => new external_value(PARAM_TEXT, 'Why it failed, as the provider says'),
+            'error' => new external_value(PARAM_RAW, 'Why it failed, as the provider says'),
             'policy' => new external_value(PARAM_RAW, 'The policy of the site on AI, HTML, when it has to be accepted'),
         ]);
     }

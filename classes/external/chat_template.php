@@ -45,7 +45,7 @@ class chat_template extends chat_base {
             'language' => new external_value(PARAM_RAW_TRIMMED, 'Its language'),
             'params' => new external_multiple_structure(new external_single_structure([
                 'key' => new external_value(PARAM_ALPHANUMEXT, 'The gap, such as 1'),
-                'value' => new external_value(PARAM_TEXT, 'What goes in it'),
+                'value' => new external_value(PARAM_RAW, 'What goes in it'),
             ]), 'What goes in its gaps', VALUE_DEFAULT, []),
         ]);
     }

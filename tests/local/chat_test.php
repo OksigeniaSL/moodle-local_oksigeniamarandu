@@ -651,6 +651,34 @@ final class chat_test extends \advanced_testcase {
     }
 
     /**
+     * A name from outside goes as it is, whatever it has («Lorena <Mv>», as one wrote it in WhatsApp): the page writes it
+     * as text. A value that does not fit its shape leaves that conversation out, not the whole list.
+     */
+    public function test_names_from_outside(): void {
+        global $DB;
+        mirror::sync();
+        $ana = $this->person('ana@example.com', 'Ana');
+        $odd = 'Lorena <Mv> & «Ana» <b>';
+        $DB->set_field(mirror::TABLE, 'name', $odd, ['cwid' => 1]);
+        $this->setUser($ana);
+        $poll = external_api::clean_returnvalue(chat_poll::execute_returns(), chat_poll::execute(0, 1, 0));
+        $one = array_values(array_filter($poll['conversations'], function ($c) {
+            return $c['id'] === 1;
+        }))[0];
+        $this->assertSame($odd, $one['contact']['name']);
+        $this->assertCount(2, $poll['conversations']);
+        // Searching by that name is not refused either.
+        $found = external_api::clean_returnvalue(chat_resolved::execute_returns(), chat_resolved::execute(query: 'Lorena <Mv>'));
+        $this->assertArrayHasKey('conversations', $found);
+
+        // A status the shape does not take: that one is left out and said in the logs; the other one still loads.
+        $DB->set_field(mirror::TABLE, 'status', 'open-2', ['cwid' => 1]);
+        $poll = external_api::clean_returnvalue(chat_poll::execute_returns(), chat_poll::execute());
+        $this->assertDebuggingCalled();
+        $this->assertSame([3], array_column($poll['conversations'], 'id'));
+    }
+
+    /**
      * The card of «Your work» says what waits for the person and, as urgent, what has waited four hours of the team.
      */
     public function test_work_card(): void {

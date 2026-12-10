@@ -84,16 +84,10 @@ if ($link && $link->userid) {
     );
 }
 
-$initials = '';
-foreach (preg_split('/\s+/', core_text::strtoupper($sitename)) as $word) {
-    if (core_text::strlen($initials) < 2 && preg_match('/^\p{L}/u', $word)) {
-        $initials .= core_text::substr($word, 0, 1);
-    }
-}
 
 $context = [
     'sitename' => $sitename,
-    'initials' => $initials,
+    'crest' => \local_oksigeniamarandu\local\cards::crest($sitename),
     'invalid' => !$link || $number === '',
 ];
 if (!$context['invalid']) {

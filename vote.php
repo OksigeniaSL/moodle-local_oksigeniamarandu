@@ -53,19 +53,13 @@ $PAGE->set_url(new moodle_url('/local/oksigeniamarandu/vote.php'));
 $PAGE->set_pagelayout('embedded');
 $PAGE->blocks->show_only_fake_blocks(true);
 $sitename = cards::org();
-$initials = '';
-foreach (preg_split('/\s+/', core_text::strtoupper($sitename)) as $word) {
-    if (core_text::strlen($initials) < 2 && preg_match('/^\p{L}/u', $word)) {
-        $initials .= core_text::substr($word, 0, 1);
-    }
-}
 $PAGE->set_title(get_string('votes:ballot:title', $component));
 $PAGE->requires->js(new moodle_url('/local/oksigeniamarandu/js/vote.js'));
 
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_oksigeniamarandu/vote_ballot', [
     'sitename' => $sitename,
-    'initials' => $initials,
+    'crest' => cards::crest($sitename),
     'actionurl' => $PAGE->url->out(false),
     'confirm' => get_string('votes:ballot:confirm', $component, '%s'),
     'closes' => get_string('votes:ballot:closes', $component, '%s'),

@@ -23,7 +23,8 @@
     written; on a computer, the same as a QR code. Then, waiting for the message, and done.
 
     Context variables required for this template:
-    * sitename, initials - The site.
+    * sitename - The site.
+    * crest - Its logo (logourl) or, without one, the first letters of its name (initials).
     * invalid - The code does not exist, or the site has not set its number.
     * title, for, howto, leavenote, message - Texts of the page.
     * choose - Not joined yet: waurl, qr (SVG) and statusurl.
@@ -32,7 +33,7 @@
     Example context (json):
     {
         "sitename": "Colegio Ejemplo",
-        "initials": "CE",
+        "crest": {"initials": "CE", "logourl": "https://example.com/pluginfile.php/1/core_admin/logocompact/120x120/1/logo.png"},
         "invalid": false,
         "title": "Notices from Colegio Ejemplo on WhatsApp",
         "for": "For Ana Prueba",
@@ -47,7 +48,7 @@
     }
 }}
 <div class="local-oksigeniamarandu-alta">
-    <div class="mrd-centre"><span class="mrd-crest" aria-hidden="true">{{initials}}</span>{{sitename}}</div>
+    <div class="mrd-centre">{{#crest}}{{#logourl}}<img class="mrd-crest-logo" src="{{logourl}}" alt="">{{/logourl}}{{^logourl}}<span class="mrd-crest" aria-hidden="true">{{initials}}</span>{{/logourl}}{{/crest}}{{sitename}}</div>
 
     {{#invalid}}
     <section class="mrd-screen">

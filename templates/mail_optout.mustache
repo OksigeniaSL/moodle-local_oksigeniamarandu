@@ -23,7 +23,8 @@
     to come back. The same look as the page where a family joins the notices.
 
     Context variables required for this template:
-    * sitename, initials - The organization.
+    * sitename - The organization.
+    * crest - Its logo (logourl) or, without one, the first letters of its name (initials).
     * invalid - The link is not one of ours.
     * heading, text, keep, forwhom - Texts of the page.
     * done - It just left, or had left: the check above.
@@ -33,7 +34,7 @@
     Example context (json):
     {
         "sitename": "Colegio Ejemplo",
-        "initials": "CE",
+        "crest": {"initials": "CE", "logourl": "https://example.com/pluginfile.php/1/core_admin/logocompact/120x120/1/logo.png"},
         "invalid": false,
         "done": true,
         "heading": "Hecho",
@@ -47,7 +48,7 @@
     }
 }}
 <div class="local-oksigeniamarandu-alta">
-    <div class="mrd-centre"><span class="mrd-crest" aria-hidden="true">{{initials}}</span>{{sitename}}</div>
+    <div class="mrd-centre">{{#crest}}{{#logourl}}<img class="mrd-crest-logo" src="{{logourl}}" alt="">{{/logourl}}{{^logourl}}<span class="mrd-crest" aria-hidden="true">{{initials}}</span>{{/logourl}}{{/crest}}{{sitename}}</div>
 
     {{#invalid}}
     <section class="mrd-screen">

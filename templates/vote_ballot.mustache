@@ -24,7 +24,8 @@
     the notices. Once the vote closed, the same link shows its totals.
 
     Context variables required for this template:
-    * sitename, initials - The organization.
+    * sitename - The organization.
+    * crest - Its logo (logourl) or, without one, the first letters of its name (initials).
     * actionurl - Where the page asks.
     * confirm - The words of the button, with %s for the option.
     * closes - When it closes, with %s for the day.
@@ -32,14 +33,14 @@
     Example context (json):
     {
         "sitename": "Colegio Ejemplo",
-        "initials": "CE",
+        "crest": {"initials": "CE", "logourl": "https://example.com/pluginfile.php/1/core_admin/logocompact/120x120/1/logo.png"},
         "actionurl": "https://example.com/local/oksigeniamarandu/vote.php",
         "confirm": "Votar «%s»",
         "closes": "Se cierra el %s"
     }
 }}
 <div class="local-oksigeniamarandu-alta mrd-vote" data-mrd-vote data-action="{{actionurl}}" data-confirm="{{confirm}}" data-closes="{{closes}}" data-already="{{#str}} votes:ballot:already, local_oksigeniamarandu {{/str}}" data-sending="{{#str}} votes:ballot:sending, local_oksigeniamarandu {{/str}}" data-choose="{{#str}} votes:ballot:choose, local_oksigeniamarandu {{/str}}">
-    <div class="mrd-centre"><span class="mrd-crest" aria-hidden="true">{{initials}}</span>{{sitename}}</div>
+    <div class="mrd-centre">{{#crest}}{{#logourl}}<img class="mrd-crest-logo" src="{{logourl}}" alt="">{{/logourl}}{{^logourl}}<span class="mrd-crest" aria-hidden="true">{{initials}}</span>{{/logourl}}{{/crest}}{{sitename}}</div>
 
     <section class="mrd-screen" data-screen="loading" aria-live="polite">
         <div class="mrd-hero" aria-hidden="true"><span class="mrd-spin"></span></div>

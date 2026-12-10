@@ -181,6 +181,30 @@ class cards {
     }
 
     /**
+     * The crest of the organization at the top of the pages a person opens from the mobile without an account (joining,
+     * a ballot, leaving the mail): the logo of the site, the compact one first, as Moodle serves it on its login page;
+     * without a logo, the first letters of the name.
+     *
+     * @param string $name The name of the organization.
+     * @return array initials, and logourl when the site has a logo.
+     */
+    public static function crest(string $name): array {
+        global $OUTPUT;
+        $initials = '';
+        foreach (preg_split('/\s+/', \core_text::strtoupper($name)) as $word) {
+            if (\core_text::strlen($initials) < 2 && preg_match('/^\p{L}/u', $word)) {
+                $initials .= \core_text::substr($word, 0, 1);
+            }
+        }
+        $crest = ['initials' => $initials];
+        $url = $OUTPUT->get_compact_logo_url(120, 120) ?: $OUTPUT->get_logo_url(360, 120);
+        if ($url) {
+            $crest['logourl'] = $url->out(false);
+        }
+        return $crest;
+    }
+
+    /**
      * Whether the server can make cards: GD with its fonts.
      *
      * @return bool

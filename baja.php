@@ -47,14 +47,8 @@ $PAGE->set_pagelayout('embedded');
 $PAGE->blocks->show_only_fake_blocks(true);
 
 $sitename = cards::org();
-$initials = '';
-foreach (preg_split('/\s+/', core_text::strtoupper($sitename)) as $word) {
-    if (core_text::strlen($initials) < 2 && preg_match('/^\p{L}/u', $word)) {
-        $initials .= core_text::substr($word, 0, 1);
-    }
-}
 $PAGE->set_title(get_string('mail:optout:title', $component, $sitename));
-$context = ['sitename' => $sitename, 'initials' => $initials, 'invalid' => $data === null];
+$context = ['sitename' => $sitename, 'crest' => cards::crest($sitename), 'invalid' => $data === null];
 
 if ($data !== null) {
     $posted = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';

@@ -903,6 +903,22 @@
     font-weight: 800;
 }
 
+/* The logo of the site in its place, as it is: never cut or stretched. In dark, on a white plate, as most logos are
+   drawn for a white page. */
+.local-oksigeniamarandu-alta .mrd-crest-logo {
+    display: block;
+    width: auto;
+    max-width: 120px;
+    height: 32px;
+    object-fit: contain;
+}
+
+[data-bs-theme="dark"] .local-oksigeniamarandu-alta .mrd-crest-logo {
+    padding: 3px;
+    border-radius: 6px;
+    background: #fff;
+}
+
 .local-oksigeniamarandu-alta .mrd-screen {
     display: flex;
     flex-direction: column;

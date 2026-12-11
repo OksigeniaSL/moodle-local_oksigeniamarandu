@@ -79,6 +79,19 @@ class queue {
     /** Where the problem of the account of each channel is kept. */
     private const BLOCKED_SETTING = ['whatsapp' => 'sendblocked', 'telegram' => 'telegramblocked'];
 
+    /** @var int The send to many the notices queued now belong to, while bulk::release() queues it. */
+    private static $bulkid = 0;
+
+    /**
+     * Marks the notices queued from now on as part of a send to many, so that the queue never holds them again as a
+     * batch of its own; 0 ends it.
+     *
+     * @param int $bulkid The send.
+     */
+    public static function tag(int $bulkid): void {
+        self::$bulkid = $bulkid;
+    }
+
     /**
      * Queues a notice for one number.
      *
@@ -131,6 +144,7 @@ class queue {
             'status' => 'queued',
             'timequeued' => $now,
             'timeexpires' => $now + $validfor,
+            'bulkid' => self::$bulkid,
         ]);
     }
 
@@ -157,6 +171,9 @@ class queue {
         $urgent = notices::urgent();
         $spent = self::spent($now);
         $clients = ['whatsapp' => $api, 'telegram' => $telegram];
+        // A batch of notices by WhatsApp that costs more than the threshold waits for whoever approves the sends to many;
+        // a batch still growing goes once it stops, so that it is weighed whole.
+        $settling = $api ? bulk::hold_batches($now) : [];
         // The numbers written first to in the last 24 hours, read once the first template needs it.
         $today = null;
 
@@ -185,7 +202,9 @@ class queue {
 
         // The urgent first; what has to wait is looked at again a while later (later()), so that a long line of notices
         // that wait (the quiet hours, a template Meta has not approved) does not hold back what is behind it.
-        $select = "status = 'queued' AND (timeretry IS NULL OR timeretry <= :now)";
+        // What waits for its approval stays out of the line, so that it never holds back what is behind it.
+        $select = "status = 'queued' AND (timeretry IS NULL OR timeretry <= :now)
+            AND bulkid NOT IN (SELECT id FROM {" . bulk::TABLE . "} WHERE status = 'pending')";
         foreach ($DB->get_records_select(self::TABLE, $select, ['now' => $now], 'urgent DESC, id ASC', '*', 0, 200) as $row) {
             $key = $row->component . '/' . $row->notice;
             $notice = notices::get($row->component, $row->notice);
@@ -202,6 +221,10 @@ class queue {
             }
             if ($paused[$channel] || !$clients[$channel]) {
                 self::later($row, $now, self::LATER);
+                $counts['waiting']++;
+                continue;
+            }
+            if ($channel === 'whatsapp' && isset($settling[$key . '/' . (string)($row->area ?? '')])) {
                 $counts['waiting']++;
                 continue;
             }
@@ -1016,17 +1039,38 @@ class queue {
     }
 
     /**
+     * Takes out of the queue the notices a batch held for approval, when the batch does not go: each one ends skipped,
+     * and its plugin hears it as with any other.
+     *
+     * @param int $bulkid The batch.
+     * @param string $why rejected or withdrawn.
+     * @param int|null $now The time.
+     * @return int How many.
+     */
+    public static function drop_held(int $bulkid, string $why, ?int $now = null): int {
+        global $DB;
+        $now = $now ?? time();
+        $rows = $DB->get_records(self::TABLE, ['bulkid' => $bulkid, 'status' => 'queued'], 'id ASC');
+        foreach ($rows as $row) {
+            self::finish($row, $now, 'skipped', null, null, $why);
+        }
+        return count($rows);
+    }
+
+    /**
      * Writes once a month to whom the site said that the limit of spending has been reached.
      *
      * @param int $now The time.
      */
     private static function warn_cap(int $now): void {
         $month = userdate($now, '%Y-%m', \core_date::get_server_timezone());
-        $emails = limits::emails();
-        if (!$emails || get_config('local_oksigeniamarandu', 'capwarned') === $month) {
+        if (get_config('local_oksigeniamarandu', 'capwarned') === $month) {
             return;
         }
         set_config('capwarned', $month, 'local_oksigeniamarandu');
+        // Whoever watches what WhatsApp costs hears it where they hear the rest: the bell, Telegram and the mail.
+        spend::tell_stopped((float)get_config('local_oksigeniamarandu', 'capmonth'));
+        $emails = limits::emails();
         $site = format_string(get_site()->fullname, true, ['context' => \context_system::instance(), 'escape' => false]);
         $a = (object)['site' => $site, 'cap' => format_float((float)get_config('local_oksigeniamarandu', 'capmonth'), 2)];
         foreach ($emails as $email) {

@@ -209,6 +209,57 @@ final class bulk_test extends \advanced_testcase {
     }
 
     /**
+     * Without a budget of its own, the limit of the month of the notices is the budget: the bar, the words at 80 % and
+     * at 100 %, which say «limit»; when the queue stops at it, whoever watches hears it once, not again at 100 %.
+     */
+    public function test_the_limit_counts_as_budget(): void {
+        $api = new class ('1110000000', 'fake-token') extends cloud_api {
+            /** @var array The points Meta gives. */
+            public $points = [];
+
+            /**
+             * The points of the test.
+             *
+             * @param string $wabaid The account.
+             * @param int $start From.
+             * @param int $end To.
+             * @return array
+             */
+            public function pricing(string $wabaid, int $start, int $end): array {
+                return ['currency' => 'EUR', 'points' => $this->points];
+            }
+        };
+        $watcher = $this->getDataGenerator()->create_user();
+        spend::set_people([$watcher->id]);
+        set_config('capmonth', '10', 'local_oksigeniamarandu');
+        $month = spend::month();
+        $this->assertSame([true, 10.0, 10.0], [$month['capmode'], $month['budget'], $month['cap']]);
+        set_config('budgetmonth', '20', 'local_oksigeniamarandu');
+        $this->assertSame([false, 20.0], [spend::month()['capmode'], spend::month()['budget']]);
+        set_config('budgetmonth', '0', 'local_oksigeniamarandu');
+
+        $now = time();
+        $api->points = [['start' => $now - HOURSECS, 'pricing_category' => 'UTILITY', 'volume' => 500, 'cost' => 8.3]];
+        $sink = $this->redirectMessages();
+        spend::refresh($api, '999', $now);
+        $messages = $sink->get_messages();
+        $this->assertCount(1, $messages);
+        $a = (object)['share' => 80, 'cost' => format_float(8.3, 2) . ' EUR', 'budget' => format_float(10, 2) . ' EUR'];
+        $this->assertSame(get_string('spend:notify:nearcap', 'local_oksigeniamarandu', $a), $messages[0]->subject);
+
+        // The queue stops at the limit: once; the words at 100 % of the same limit do not say it again.
+        spend::tell_stopped(10.0);
+        spend::tell_stopped(10.0);
+        $this->assertSame(2, $sink->count());
+        $api->points[] = ['start' => $now - HOURSECS, 'pricing_category' => 'UTILITY', 'volume' => 100, 'cost' => 2.0];
+        spend::refresh($api, '999', $now);
+        $this->assertSame(2, $sink->count());
+        // A batch that would go over the limit waits for approval, as over a budget.
+        $this->assertSame('budget', bulk::why(0.5));
+        $sink->close();
+    }
+
+    /**
      * Only the people the site chose see the spend and approve; whoever administers chooses them; the threshold and
      * the budget are theirs.
      */

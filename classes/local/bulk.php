@@ -50,8 +50,120 @@ class bulk {
     /** For how long a message of a send may be answered: a «no» later is a message like any other. */
     public const ANSWER_DAYS = 7;
 
+    /** A batch of notices still growing is weighed once nothing joined it for this long, in seconds. */
+    public const SETTLE = MINSECS;
+
     /** @var string The component. */
     private const COMPONENT = 'local_oksigeniamarandu';
+
+    /**
+     * Holds for approval the batches of notices by WhatsApp that cost more than the threshold: notices a plugin queued one
+     * by one, such as «no canteen tomorrow» for every family, wait as a send to many would. A batch is the notices of one
+     * kind not sent yet; the urgent ones never wait, and Telegram is free. A batch that still grows is weighed once it
+     * stops, so that it is weighed whole.
+     *
+     * @param int $now The time.
+     * @return array The batches still growing, by «component/notice/area»: their WhatsApp notices wait a minute.
+     */
+    public static function hold_batches(int $now): array {
+        global $DB;
+        self::close_empty($now);
+        $rows = $DB->get_recordset_sql(
+            "SELECT q.id, q.component, q.notice, q.area, q.kind, q.timequeued, c.lastinbound
+               FROM {" . queue::TABLE . "} q
+               JOIN {" . consent::CONTACTS . "} c ON c.id = q.contactid
+              WHERE q.status = 'queued' AND q.bulkid = 0 AND q.urgent = 0
+                AND " . $DB->sql_like('c.phone', ':tg', true, true, true),
+            ['tg' => $DB->sql_like_escape(telegram::PREFIX) . '%']
+        );
+        $groups = [];
+        foreach ($rows as $row) {
+            $key = $row->component . '/' . $row->notice . '/' . (string)$row->area;
+            if (!isset($groups[$key])) {
+                $groups[$key] = ['component' => (string)$row->component, 'notice' => (string)$row->notice,
+                    'area' => (string)$row->area, 'ids' => [], 'paid' => 0, 'newest' => 0];
+            }
+            $groups[$key]['ids'][] = (int)$row->id;
+            $groups[$key]['newest'] = max($groups[$key]['newest'], (int)$row->timequeued);
+            // Inside the 24 hours after the person wrote, it goes as a plain text, free.
+            if ($row->kind === 'template' || (int)$row->lastinbound <= $now - queue::WINDOW) {
+                $groups[$key]['paid']++;
+            }
+        }
+        $rows->close();
+        $urgent = notices::urgent();
+        $threshold = self::threshold();
+        $price = prices::prices();
+        $settling = [];
+        foreach ($groups as $key => $group) {
+            $declared = notices::get($group['component'], $group['notice']);
+            if (!$declared || !$group['paid'] || in_array($group['component'] . '/' . $group['notice'], $urgent, true)) {
+                continue;
+            }
+            $category = self::category($declared);
+            $cost = round($group['paid'] * (float)($price[$category] ?? $price['marketing']), 2);
+            // Only a batch that already costs half the threshold waits to be weighed whole: the small ones go at once.
+            if (count($group['ids']) > 1 && $cost * 2 >= $threshold && $group['newest'] > $now - self::SETTLE) {
+                $settling[$key] = true;
+                continue;
+            }
+            // The threshold, not the budget: near the limit of the month, a notice alone does not wait for approval; the
+            // limit stops the notices, and whoever watches the spend hears it.
+            if ($cost <= $threshold) {
+                continue;
+            }
+            $bulk = (object)[
+                'component' => $group['component'],
+                'area' => $group['area'],
+                'notice' => $group['notice'],
+                'label' => \core_text::substr(notices::label($declared), 0, 255),
+                'userid' => 0,
+                'whatsapp' => $group['paid'],
+                'telegram' => 0,
+                'skipped' => 0,
+                'cost' => $cost,
+                'currency' => (string)$price['currency'],
+                'category' => $category,
+                'status' => 'pending',
+                'decidedby' => 0,
+                'reason' => '',
+                'onlyby' => '',
+                'sent' => 0,
+                'timecreated' => $now,
+                'timedecided' => 0,
+                'sample' => 0,
+                'auto' => 1,
+            ];
+            $bulk->id = $DB->insert_record(self::TABLE, $bulk);
+            foreach (array_chunk($group['ids'], 500) as $chunk) {
+                [$in, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED);
+                $DB->execute(
+                    "UPDATE {" . queue::TABLE . "} SET bulkid = :bulkid WHERE id $in AND status = 'queued' AND bulkid = 0",
+                    $params + ['bulkid' => $bulk->id]
+                );
+            }
+            self::ask_approvers($bulk);
+        }
+        return $settling;
+    }
+
+    /**
+     * Closes the batches held for approval that have nothing left to send: their notices went past their time.
+     *
+     * @param int $now The time.
+     */
+    private static function close_empty(int $now): void {
+        global $DB;
+        $empty = $DB->get_records_sql(
+            "SELECT b.id FROM {" . self::TABLE . "} b
+              WHERE b.status = 'pending' AND b.auto = 1
+                AND NOT EXISTS (SELECT 1 FROM {" . queue::TABLE . "} q WHERE q.bulkid = b.id AND q.status = 'queued')"
+        );
+        foreach ($empty as $bulk) {
+            $DB->update_record(self::TABLE, (object)['id' => $bulk->id, 'status' => 'cancelled', 'timedecided' => $now]);
+            \local_oksigeniamarandu\api::close_question('local_oksigeniamarandu', self::REF . $bulk->id, 'expired');
+        }
+    }
 
     /**
      * What a send would be: how many messages go by each channel, how many items are left out, and what it costs.
@@ -258,19 +370,31 @@ class bulk {
         if ($bulk->status !== 'pending') {
             return false;
         }
+        $auto = !empty($bulk->auto);
         $bulk->status = $approve ? 'queued' : 'rejected';
         $bulk->decidedby = $userid;
         $bulk->timedecided = time();
         $bulk->reason = $approve ? '' : \core_text::substr(trim(strip_tags($reason)), 0, 255);
-        $bulk->onlyby = $approve && in_array($only, ['whatsapp', 'telegram'], true) ? $only : '';
+        // A batch the queue held is all WhatsApp: it goes or not, there is no other channel to send it by.
+        $bulk->onlyby = $approve && !$auto && in_array($only, ['whatsapp', 'telegram'], true) ? $only : '';
+        if ($auto && $approve) {
+            $bulk->sent = $DB->count_records(queue::TABLE, ['bulkid' => $bulk->id, 'status' => 'queued']);
+        }
         $DB->update_record(self::TABLE, $bulk);
-        if ($approve) {
+        if ($auto) {
+            // Approved, its notices go on in the line as they were; rejected, they end, and their plugin hears it.
+            if (!$approve) {
+                queue::drop_held((int)$bulk->id, 'rejected');
+            }
+        } else if ($approve) {
             self::release($bulk);
         }
         // The question that went to the others by Telegram is answered.
         \local_oksigeniamarandu\api::close_question('local_oksigeniamarandu', self::REF . $bulk->id, 'answered');
-        self::tell_plugin($bulk);
-        self::tell_asker($bulk);
+        if (!$auto) {
+            self::tell_plugin($bulk);
+            self::tell_asker($bulk);
+        }
         return true;
     }
 
@@ -325,6 +449,9 @@ class bulk {
             }
             $DB->update_record(self::TABLE, (object)['id' => $id, 'status' => 'cancelled', 'decidedby' => 0,
                 'timedecided' => time(), 'reason' => \core_text::substr(trim(strip_tags($reason)), 0, 255)]);
+            if (!empty($bulk->auto)) {
+                queue::drop_held($id, 'withdrawn');
+            }
         } finally {
             $lock->release();
         }
@@ -577,6 +704,7 @@ class bulk {
             'sent' => (int)$bulk->sent,
             'preview' => self::preview($bulk),
             'why' => $bulk->status === 'pending' ? self::why((float)$bulk->cost) : '',
+            'auto' => (int)!empty($bulk->auto),
         ];
     }
 
@@ -622,8 +750,9 @@ class bulk {
         if ($cost > self::threshold()) {
             return 'threshold';
         }
-        $budget = (float)get_config(self::COMPONENT, 'budgetmonth');
-        return $budget > 0 && spend::month()['cost'] + $cost > $budget ? 'budget' : '';
+        // The budget of the month, or the limit of the notices when the site set no budget.
+        $month = spend::month();
+        return $month['budget'] > 0 && $month['cost'] + $cost > $month['budget'] ? 'budget' : '';
     }
 
     /**
@@ -645,7 +774,10 @@ class bulk {
     private static function preview(\stdClass $bulk): string {
         global $DB;
         $declared = notices::get((string)$bulk->component, (string)$bulk->notice);
-        $item = $DB->get_record(self::ITEMS, ['bulkid' => $bulk->id], 'params, lang', IGNORE_MULTIPLE);
+        // A batch the queue held has no items of its own: its notices are in the queue.
+        $item = !empty($bulk->auto)
+            ? $DB->get_record_select(queue::TABLE, 'bulkid = ?', [$bulk->id], 'params, lang', IGNORE_MULTIPLE)
+            : $DB->get_record(self::ITEMS, ['bulkid' => $bulk->id], 'params, lang', IGNORE_MULTIPLE);
         if (!$declared || !$item) {
             return '';
         }
@@ -784,6 +916,32 @@ class bulk {
         $declared = notices::get((string)$bulk->component, (string)$bulk->notice);
         $bywhatsapp = $declared && $bulk->onlyby !== 'telegram' && notices::allows($declared, 'whatsapp')
             && in_array($declared->key, notices::enabled('whatsapp'), true);
+        // What it queues is this send's: the queue never holds it again as a batch of its own.
+        queue::tag((int)$bulk->id);
+        try {
+            self::release_items($bulk, $installed, $fresh, $bywhatsapp, $itemids);
+        } finally {
+            queue::tag(0);
+        }
+        // Who it reaches: the queue leaves out, when it sends, whoever said no to the plugin.
+        $reach = $declared ? self::reach((string)$bulk->component, $declared, $itemids, (string)$bulk->area) : [];
+        $sent = $bulk->onlyby === 'telegram' ? (int)($reach['telegram'] ?? 0)
+            : (int)($reach['whatsapp'] ?? 0) + (int)($reach['whatsappfree'] ?? 0) + (int)($reach['telegram'] ?? 0);
+        $bulk->sent = $sent;
+        $DB->set_field(self::TABLE, 'sent', $sent, ['id' => $bulk->id]);
+    }
+
+    /**
+     * Queues each item of a send, as its plugin says it goes now.
+     *
+     * @param \stdClass $bulk The send.
+     * @param bool $installed Whether its plugin is on the site.
+     * @param bool $fresh Whether it goes at once, from request().
+     * @param bool $bywhatsapp Whether it goes by WhatsApp too.
+     * @param int[] $itemids Filled with the items queued.
+     */
+    private static function release_items(\stdClass $bulk, bool $installed, bool $fresh, bool $bywhatsapp, array &$itemids): void {
+        global $DB;
         foreach ($DB->get_records(self::ITEMS, ['bulkid' => $bulk->id], 'id ASC') as $item) {
             $url = trim((string)$item->url);
             $params = (array)json_decode((string)$item->params, true);
@@ -838,12 +996,6 @@ class bulk {
                 debugging('Marandu: an item of a send did not go: ' . $e->getMessage(), DEBUG_DEVELOPER);
             }
         }
-        // Who it reaches: the queue leaves out, when it sends, whoever said no to the plugin.
-        $reach = $declared ? self::reach((string)$bulk->component, $declared, $itemids, (string)$bulk->area) : [];
-        $sent = $bulk->onlyby === 'telegram' ? (int)($reach['telegram'] ?? 0)
-            : (int)($reach['whatsapp'] ?? 0) + (int)($reach['whatsappfree'] ?? 0) + (int)($reach['telegram'] ?? 0);
-        $bulk->sent = $sent;
-        $DB->set_field(self::TABLE, 'sent', $sent, ['id' => $bulk->id]);
     }
 
     /**
@@ -853,15 +1005,18 @@ class bulk {
      * @param \stdClass $bulk The send.
      */
     private static function ask_approvers(\stdClass $bulk): void {
-        $asker = \core_user::get_user((int)$bulk->userid);
+        $asker = $bulk->userid ? \core_user::get_user((int)$bulk->userid) : null;
+        $auto = !empty($bulk->auto);
         $a = (object)[
             'by' => names::call($asker ?: null),
             'label' => (string)$bulk->label,
             'count' => (int)$bulk->whatsapp,
             'cost' => format_float((float)$bulk->cost, 2) . ' ' . $bulk->currency,
+            'plugin' => notices::group((string)$bulk->component)->title,
         ];
         $url = new \moodle_url('/local/oksigeniamarandu/chat.php', ['b' => 'inicio']);
-        $subject = get_string('bulk:notify', self::COMPONENT, $a);
+        // A batch the queue held: nobody asked for it, its plugin queued the notices one by one.
+        $subject = get_string($auto ? 'bulk:auto:notify' : 'bulk:notify', self::COMPONENT, $a);
         foreach (self::approvers() as $approver) {
             $user = \core_user::get_user((int)$approver->id);
             if (!$user || $user->deleted || $user->suspended) {
@@ -887,7 +1042,7 @@ class bulk {
                 \local_oksigeniamarandu\api::ask(
                     self::COMPONENT,
                     'bulk',
-                    [get_string('bulk:line', self::COMPONENT, $a)],
+                    [get_string($auto ? 'bulk:auto:line' : 'bulk:line', self::COMPONENT, $a)],
                     self::REF . $bulk->id,
                     0,
                     (int)$user->id,

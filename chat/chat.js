@@ -3863,8 +3863,10 @@
             var d = gsData(), m = d.month;
             if (b.why === 'budget') {
                 // The same figure as the bar: spent already, or spent with this send.
-                return m.cost >= m.budget ? s('gswhybudget', m.name) :
-                    s('gswhyover', { month: m.name, total: gsMoney(m.cost + b.cost, m.currency), budget: gsMoney(m.budget, m.currency) });
+                // Without a budget of its own, the limit of the notices is the budget: the words say so.
+                var cap = m.capmode ? 'cap' : '';
+                return m.cost >= m.budget ? s('gswhybudget' + cap, m.name) :
+                    s('gswhyover' + cap, { month: m.name, total: gsMoney(m.cost + b.cost, m.currency), budget: gsMoney(m.budget, m.currency) });
             }
             // The whole sum: what has gone this month, and where this send leaves it.
             var spent = m.cost + gsCommitted().sum, a = { spent: gsMoney(spent, m.currency), total: gsMoney(spent + b.cost, m.currency),
@@ -3877,9 +3879,12 @@
             var short = quote.length > 120 && !open ? quote.slice(0, 117).replace(/\s+\S*$/, '') + '…' : quote;
             var cat = GS_CAT[b.category] || 'mkt', asker = gsAsker(b);
             // Who receives it and who does not, one channel per row: what it costs and what each one costs.
-            var h = '<div class="gs-hoja gs-envio">' +
+            // A batch of notices the queue held by itself: nobody asked for it, its plugin queued them one by one.
+            var who = b.auto ? '<p class="gs-quien">' + gsFace(0, b.plugin) + '<span>' + esc(s('gsautoby', b.plugin)) + ', ' +
+                esc(gsAgo(b.asked * 1000)) + '</span></p>' :
                 '<p class="gs-quien">' + gsFace(b.askerid, b.askedby) + '<span>' + esc(s('gsasked')) + ' <b>' + esc(b.askedby) + '</b>' +
-                (b.plugin ? ', ' + esc(b.plugin) : '') + ', ' + esc(gsAgo(b.asked * 1000)) + '</span></p>' +
+                (b.plugin ? ', ' + esc(b.plugin) : '') + ', ' + esc(gsAgo(b.asked * 1000)) + '</span></p>';
+            var h = '<div class="gs-hoja gs-envio">' + who +
                 '<h4>' + esc(b.label) + '</h4>' +
                 (quote ? '<p class="gs-cita">«' + esc(short) + '»' + (quote.length > 120 ? ' <button type="button" class="mrd-enlace" data-a="gsver" data-v="' +
                     b.id + '">' + esc(s(open ? 'gsless' : 'gsseemsg')) + '</button>' : '') + '</p>' : '') +
@@ -3899,7 +3904,8 @@
             if (rejecting) {
                 // Why, in one touch or in words: whoever asked reads it and can change it and ask again.
                 var r = st.gsReject;
-                return h + '<div class="gs-rechazo"><b>' + esc(s('gsrejectwhy')) + '</b><small>' + esc(s('gsrejecttell', asker)) + '</small>' +
+                return h + '<div class="gs-rechazo"><b>' + esc(s('gsrejectwhy')) + '</b><small>' + esc(b.auto ? s('gsrejecttellauto') : s('gsrejecttell', asker)) +
+                    '</small>' +
                     '<div class="gs-motivos">' + [1, 2, 3].map(function (i) {
                         var on = r.motive === s('gsmotive' + i);
                         return '<button type="button" class="mrd-chip' + (on ? ' mrd-on' : '') + '" data-a="gsmotivo" data-v="' + i + '" aria-pressed="' + on + '">' +
@@ -3908,7 +3914,8 @@
                     '<textarea class="gs-motivo" rows="2" maxlength="200" aria-label="' + esc(s('gsrejectwhy')) + '" placeholder="' + esc(s('gsrejectph')) + '">' +
                     esc(r.reason || '') + '</textarea>' +
                     '<div class="gs-acciones"><button type="button" class="mrd-btn gs-rechazar-b" data-a="gsrejectok" data-v="' + b.id + '">' + ico('gs-x') +
-                    esc(s('gsrejectandtell', asker)) + '</button><button type="button" class="mrd-enlace" data-a="gsrejectno">' + esc(s('gsrejectback')) +
+                    esc(b.auto ? s('gsrejectandtellauto') : s('gsrejectandtell', asker)) + '</button><button type="button" class="mrd-enlace" data-a="gsrejectno">' +
+                    esc(s('gsrejectback')) +
                     '</button></div></div></div>';
             }
             return h + '<div class="gs-acciones"><button type="button" class="mrd-btn mrd-primario" data-a="gsapprove" data-v="' + b.id + '">' + ico('check') +
@@ -3972,7 +3979,7 @@
                     esc(gsMoney(com.sum, cur)) + '</b></p>';
             }
             if (budget) {
-                h += '<p class="gs-corto-l gs-corto-l80"><i></i>' + esc(s('gsat80', gsMoney(0.8 * budget, cur))) + '</p>';
+                h += '<p class="gs-corto-l gs-corto-l80"><i></i>' + esc(s(gsData().month.capmode ? 'gsat80cap' : 'gsat80', gsMoney(0.8 * budget, cur))) + '</p>';
             }
             return h + '<button type="button" class="mrd-enlace" data-a="gsfull">' + esc(s('gsseemonth')) + '</button></div>';
         }
@@ -4080,7 +4087,7 @@
             var h = '<section class="gs-bloque" id="mrd-gs-mes" tabindex="-1"><h3>' + ico('gs-euro') + esc(s('gsmonth', m.name)) + '<small>' +
                 esc(m.time ? s('gsfrommeta') : s('gsnotyet')) + '</small></h3><div class="gs-hoja">';
             h += '<div class="gs-cifras"><span class="gs-total">' + esc(gsMoney(spent, cur)) + '</span><span class="gs-de">' +
-                esc(m.budget ? s('gsofbudget', { budget: gsMoney(m.budget, cur), share: m.share }) :
+                esc(m.budget ? s(m.capmode ? 'gsofcap' : 'gsofbudget', { budget: gsMoney(m.budget, cur), share: m.share }) :
                 (spent ? s('gsnobudgetline') : s('gsservicefree', (cat.service || {}).count || 0))) + '</span></div>';
             if (spent || m.budget) {
                 h += '<div class="gs-barra" role="img" aria-label="' + esc(m.budget ? s('gsbarshare', m.share) : s('gsbarspent')) + '">' +
@@ -4093,12 +4100,16 @@
                         '</div>';
                 }
             }
+            // With the limit of the notices as the budget, it is raised where the limit is: on its page, by whoever administers.
+            var raise = m.capmode ? (d.canchoose ? '<a class="mrd-btn mrd-chico" href="' + esc(cfg.wwwroot + '/local/oksigeniamarandu/limits.php') + '">' +
+                esc(s('gsraisecap')) + '</a>' : '') :
+                (d.canapprove ? '<button type="button" class="mrd-btn mrd-chico" data-a="gsraise">' + esc(s('gsraise')) + '</button>' : '');
             if (m.budget && m.share >= 100) {
-                h += '<p class="gs-aviso">' + ico('candado') + '<span><b>' + esc(s('gsoverb', m.name)) + '</b> ' + esc(s('gsover', m.name)) + '</span>' +
-                    (d.canapprove ? '<button type="button" class="mrd-btn mrd-chico" data-a="gsraise">' + esc(s('gsraise')) + '</button>' : '') + '</p>';
+                h += '<p class="gs-aviso">' + ico('candado') + '<span><b>' + esc(s(m.capmode ? 'gsovercapb' : 'gsoverb', m.name)) + '</b> ' +
+                    esc(s(m.capmode ? 'gsovercap' : 'gsover', m.name)) + '</span>' + raise + '</p>';
             } else if (m.budget && m.share >= 80) {
-                h += '<p class="gs-aviso">' + ico('alerta') + '<span><b>' + esc(s('gsnearb', { share: m.share, month: m.name })) + '</b> ' + esc(s('gsnear')) +
-                    '</span></p>';
+                h += '<p class="gs-aviso">' + ico('alerta') + '<span><b>' + esc(s(m.capmode ? 'gsnearcapb' : 'gsnearb', { share: m.share, month: m.name })) + '</b> ' +
+                    esc(s(m.capmode ? 'gsnearcap' : 'gsnear')) + '</span></p>';
             }
             if (spent) {
                 h += gsDays(m);
@@ -4114,7 +4125,7 @@
             }).join('') + '</div>';
             h += '<p class="gs-nota">' + esc(s('gsnote')) + '</p>';
             h += '<div class="gs-ajustes">' + gsStep('threshold', d.threshold, s('gsthresholdhelp')) +
-                gsStep('budget', m.budget, m.budget ? s('gsbudgethelp') : s('gsbudgetnone')) + '</div>';
+                gsStep('budget', m.budget, m.capmode ? s('gsbudgetcap') : (m.budget ? s('gsbudgethelp') : s('gsbudgetnone'))) + '</div>';
             return h + gsPeople() + '</div></section>';
         }
         function gsStepValue(kind, dir) {
@@ -8687,12 +8698,16 @@
                     t.disabled = true;
                     // What was written says more than the touch; one of the two, as whoever asked will read it.
                     var reason = st.gsReject ? (st.gsReject.reason || '').trim() || st.gsReject.motive || '' : '';
+                    var held = (gsData().pending || []).some(function (b) {
+                        return b.id === +v && b.auto;
+                    });
                     st.gsReject = null;
                     st.gsJust[+v] = true;
                     loadSpend({ action: 'reject', id: +v, reason: reason }).then(function (r) {
                         if (r) {
-                            toast(s('gsrejecteddone'));
+                            toast(s(held ? 'gsrejecteddoneauto' : 'gsrejecteddone'));
                         }
+                        return r;
                     });
                     break;
                 case 'gsfull':

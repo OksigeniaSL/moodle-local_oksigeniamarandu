@@ -35,7 +35,9 @@ class spend {
     private const COMPONENT = 'local_oksigeniamarandu';
 
     /**
-     * The month as it was last read: cost, count, currency, by category, by day, budget and when it was read.
+     * The month as it was last read: cost, count, currency, by category, by day, budget and when it was read. Without a
+     * budget of its own, the limit of the month of the notices counts as the budget (capmode): the bar, the words at
+     * 80 % and at 100 %, and the sends that would go over it, against it.
      *
      * @return array
      */
@@ -46,7 +48,11 @@ class spend {
             $kept = ['month' => $month, 'cost' => 0.0, 'count' => 0, 'currency' => '', 'categories' => [], 'days' => [],
                 'time' => 0];
         }
-        $kept['budget'] = (float)get_config(self::COMPONENT, 'budgetmonth');
+        $budget = (float)get_config(self::COMPONENT, 'budgetmonth');
+        $cap = (float)get_config(self::COMPONENT, 'capmonth');
+        $kept['budget'] = $budget > 0 ? $budget : $cap;
+        $kept['capmode'] = $budget <= 0 && $cap > 0;
+        $kept['cap'] = $cap;
         $kept['share'] = $kept['budget'] > 0 ? (int)floor(round(100 * $kept['cost'] / $kept['budget'], 6)) : 0;
         return $kept;
     }
@@ -129,28 +135,62 @@ class spend {
             $told['done'][] = $share;
             $a = (object)['share' => $share, 'cost' => format_float($month['cost'], 2) . ' ' . $month['currency'],
                 'budget' => format_float($month['budget'], 2) . ' ' . $month['currency']];
-            $subject = get_string($share >= 100 ? 'spend:notify:over' : 'spend:notify:near', self::COMPONENT, $a);
-            $url = new \moodle_url('/local/oksigeniamarandu/chat.php', ['b' => 'inicio']);
-            foreach (self::people() as $user) {
-                $message = new \core\message\message();
-                $message->component = self::COMPONENT;
-                $message->name = 'spend';
-                $message->userfrom = \core_user::get_noreply_user();
-                $message->userto = $user;
-                $message->subject = $subject;
-                $message->fullmessage = $subject;
-                $message->fullmessageformat = FORMAT_PLAIN;
-                $message->fullmessagehtml = '';
-                $message->smallmessage = $subject;
-                $message->notification = 1;
-                $message->customdata = \local_oksigeniamarandu\local\message_icon::customdata();
-                $message->contexturl = $url->out(false);
-                $message->contexturlname = get_string('notice:action:spend', self::COMPONENT);
-                \local_oksigeniamarandu\api::mail_notice($message);
-                message_send($message);
-            }
+            $subject = get_string(
+                ($share >= 100 ? 'spend:notify:over' : 'spend:notify:near') . ($month['capmode'] ? 'cap' : ''),
+                self::COMPONENT,
+                $a
+            );
+            self::tell($subject);
         }
         set_config('spendalerted', json_encode($told), self::COMPONENT);
+    }
+
+    /**
+     * Tells whoever watches the spend that the notices by WhatsApp stopped at the limit of the month, once: if the
+     * words at 100 % of that same limit already said it, not again.
+     *
+     * @param float $cap The limit of the month.
+     */
+    public static function tell_stopped(float $cap): void {
+        $month = self::month();
+        $told = json_decode((string)get_config(self::COMPONENT, 'spendalerted'), true);
+        $told = is_array($told) && ($told['month'] ?? '') === $month['month'] ? $told : ['month' => $month['month'], 'done' => []];
+        if ($month['capmode']) {
+            if (in_array(100, $told['done'], true)) {
+                return;
+            }
+            $told['done'][] = 100;
+            set_config('spendalerted', json_encode($told), self::COMPONENT);
+        }
+        $currency = $month['currency'] ?: (string)\local_oksigeniamarandu\local\chat\templates::prices()['currency'];
+        self::tell(get_string('spend:notify:stopped', self::COMPONENT, format_float($cap, 2) . ' ' . $currency));
+    }
+
+    /**
+     * Writes to whoever watches the spend, in the bell, by Telegram and by mail.
+     *
+     * @param string $subject What it says.
+     */
+    private static function tell(string $subject): void {
+        $url = new \moodle_url('/local/oksigeniamarandu/chat.php', ['b' => 'inicio']);
+        foreach (self::people() as $user) {
+            $message = new \core\message\message();
+            $message->component = self::COMPONENT;
+            $message->name = 'spend';
+            $message->userfrom = \core_user::get_noreply_user();
+            $message->userto = $user;
+            $message->subject = $subject;
+            $message->fullmessage = $subject;
+            $message->fullmessageformat = FORMAT_PLAIN;
+            $message->fullmessagehtml = '';
+            $message->smallmessage = $subject;
+            $message->notification = 1;
+            $message->customdata = \local_oksigeniamarandu\local\message_icon::customdata();
+            $message->contexturl = $url->out(false);
+            $message->contexturlname = get_string('notice:action:spend', self::COMPONENT);
+            \local_oksigeniamarandu\api::mail_notice($message);
+            message_send($message);
+        }
     }
 
     /**

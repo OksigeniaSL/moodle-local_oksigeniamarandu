@@ -562,6 +562,67 @@ final class queue_test extends \advanced_testcase {
     }
 
     /**
+     * A batch of notices by WhatsApp that costs more than the threshold waits for approval, weighed once it stops growing:
+     * approved, it goes; rejected, it ends without going. Telegram never waits, and what waits holds nothing back.
+     */
+    public function test_batch_waits_for_approval(): void {
+        global $DB;
+        set_config('bulkthreshold', '0.02', 'local_oksigeniamarandu');
+        $this->approve();
+        $this->family('34600000001');
+        $this->family('34600000002', 43);
+        // The site is in Spanish, a pack the tests do not have: the person, in English.
+        $boss = $this->getDataGenerator()->create_user(['lang' => 'en']);
+        $role = $this->getDataGenerator()->create_role();
+        assign_capability('local/oksigeniamarandu:bulkapprove', CAP_ALLOW, $role, \context_system::instance());
+        role_assign($role, $boss->id, \context_system::instance());
+        $sink = $this->redirectMessages();
+        $api = $this->fake_api();
+
+        // Two utility notices cost more than 0.02: in the same minute they wait to be weighed whole, then for approval.
+        $this->notify(42);
+        $this->notify(43);
+        queue::process($api, self::WEDNESDAY);
+        $this->assertSame([], $api->sent);
+        queue::process($api, self::WEDNESDAY + 2 * MINSECS);
+        $this->assertSame([], $api->sent);
+        $held = $DB->get_record(bulk::TABLE, ['auto' => 1, 'status' => 'pending'], '*', MUST_EXIST);
+        $this->assertSame([2, 0], [(int)$held->whatsapp, (int)$held->userid]);
+        $this->assertSame(2, $DB->count_records(queue::TABLE, ['bulkid' => $held->id, 'status' => 'queued']));
+        $this->assertSame(1, $sink->count());
+        $this->assertSame(1, bulk::export($held)['auto']);
+
+        // Approved, it goes as it was.
+        $this->assertTrue(bulk::decide((int)$held->id, true, (int)$boss->id));
+        queue::process($api, self::WEDNESDAY + 3 * MINSECS);
+        $this->assertCount(2, $api->sent);
+        $this->assertSame(2, (int)$DB->get_field(bulk::TABLE, 'sent', ['id' => $held->id]));
+
+        // Rejected, its notices end without going.
+        $this->notify(42);
+        $this->notify(43);
+        queue::process($api, self::WEDNESDAY + 5 * MINSECS);
+        $again = $DB->get_record(bulk::TABLE, ['auto' => 1, 'status' => 'pending'], '*', MUST_EXIST);
+        $this->assertTrue(bulk::decide((int)$again->id, false, (int)$boss->id, 'Cuesta demasiado'));
+        queue::process($api, self::WEDNESDAY + 6 * MINSECS);
+        $this->assertCount(2, $api->sent);
+        $this->assertSame(['rejected'], array_values(array_unique($DB->get_fieldset_select(
+            queue::TABLE,
+            'error',
+            'bulkid = ?',
+            [$again->id]
+        ))));
+
+        // Under the threshold, a batch goes at once, without waiting a minute.
+        set_config('bulkthreshold', '10', 'local_oksigeniamarandu');
+        $this->notify(42);
+        $this->notify(43);
+        queue::process($api, self::WEDNESDAY + 7 * MINSECS);
+        $this->assertCount(4, $api->sent);
+        $sink->close();
+    }
+
+    /**
      * A refusal of Meta closes the notice as failed, with the reason.
      */
     public function test_failure(): void {

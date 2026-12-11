@@ -166,6 +166,7 @@
         <FIELD NAME="timeread" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="When WhatsApp said it was read, if the person lets it say so"/>
         <FIELD NAME="timeclicked" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="timeclosed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When a question stopped taking answers: answered elsewhere, or past its time"/>
+        <FIELD NAME="bulkid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The send to many it belongs to: one a plugin asked for, or a batch of notices held for approval"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -173,6 +174,7 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="status" UNIQUE="false" FIELDS="status"/>
+        <INDEX NAME="bulkid" UNIQUE="false" FIELDS="bulkid"/>
         <INDEX NAME="wamid" UNIQUE="false" FIELDS="wamid"/>
         <INDEX NAME="token" UNIQUE="true" FIELDS="token"/>
         <INDEX NAME="timesent" UNIQUE="false" FIELDS="timesent"/>
@@ -507,6 +509,7 @@
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timedecided" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="sample" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="A sample of one item, to see it before the rest: it goes at once, also in the quiet hours"/>
+        <FIELD NAME="auto" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="A batch of notices the queue held by itself, as it cost more than the threshold"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

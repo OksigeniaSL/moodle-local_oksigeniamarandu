@@ -135,6 +135,8 @@ class chat_spend extends chat_base {
                 'count' => (int)$month['count'],
                 'currency' => (string)($month['currency'] ?: \local_oksigeniamarandu\local\chat\templates::prices()['currency']),
                 'budget' => (float)$month['budget'],
+                'capmode' => !empty($month['capmode']),
+                'cap' => (float)$month['cap'],
                 'share' => (int)$month['share'],
                 'time' => (int)$month['time'],
                 'today' => (int)userdate($now, '%d', 99, false, false),
@@ -184,6 +186,7 @@ class chat_spend extends chat_base {
             'sent' => new external_value(PARAM_INT, 'Numbers and chats it went to'),
             'preview' => new external_value(PARAM_RAW, 'Its text, as the first person reads it'),
             'why' => new external_value(PARAM_ALPHA, 'Why it waits: threshold, budget or empty'),
+            'auto' => new external_value(PARAM_INT, '1 for a batch of notices the queue held by itself; nobody asked for it'),
         ]);
         return new external_single_structure([
             'month' => new external_single_structure([
@@ -191,7 +194,9 @@ class chat_spend extends chat_base {
                 'cost' => new external_value(PARAM_FLOAT, 'What it cost so far'),
                 'count' => new external_value(PARAM_INT, 'Messages, the free ones too'),
                 'currency' => new external_value(PARAM_RAW, 'The currency'),
-                'budget' => new external_value(PARAM_FLOAT, 'The budget; 0 for none'),
+                'budget' => new external_value(PARAM_FLOAT, 'The budget, or the limit of the notices without one; 0 for none'),
+                'capmode' => new external_value(PARAM_BOOL, 'Whether the budget is the limit of the notices, as the site set none'),
+                'cap' => new external_value(PARAM_FLOAT, 'The limit of the month of the notices by WhatsApp; 0 for none'),
                 'share' => new external_value(PARAM_INT, 'The share of the budget spent'),
                 'time' => new external_value(PARAM_INT, 'When Meta was read; 0 if never'),
                 'today' => new external_value(PARAM_INT, 'The day of today'),

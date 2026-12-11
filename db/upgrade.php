@@ -878,6 +878,26 @@ function xmldb_local_oksigeniamarandu_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026123200, 'local', 'oksigeniamarandu');
     }
 
+    if ($oldversion < 2026123700) {
+        // A batch of notices by WhatsApp that costs more than the threshold waits for approval, as a send to many: each
+        // row of the queue knows its send, and a send knows whether the queue held it by itself.
+        $table = new xmldb_table('local_oksigeniamarandu_queue');
+        $field = new xmldb_field('bulkid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timeclosed');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $index = new xmldb_index('bulkid', XMLDB_INDEX_NOTUNIQUE, ['bulkid']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+        $table = new xmldb_table('local_oksigeniamarandu_bulk');
+        $field = new xmldb_field('auto', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'sample');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026123700, 'local', 'oksigeniamarandu');
+    }
+
     // Every setting with its value, also those a new version brings: Moodle does not stop the update on them.
     \local_oksigeniamarandu\local\sitesettings::settle();
 

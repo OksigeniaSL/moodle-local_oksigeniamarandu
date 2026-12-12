@@ -192,7 +192,8 @@ function local_oksigeniamarandu_marandu_joined(int $itemid, string $channel, int
 function local_oksigeniamarandu_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
     global $USER;
     $areas = [\local_oksigeniamarandu\local\cards::AREA, \local_oksigeniamarandu\local\classwork::AREA,
-        \local_oksigeniamarandu\local\proposals::AREA, \local_oksigeniamarandu\local\mail\sent::AREA];
+        \local_oksigeniamarandu\local\proposals::AREA, \local_oksigeniamarandu\local\mail\sent::AREA,
+        \local_oksigeniamarandu\local\weekly::AREA];
     if ($context->contextlevel != CONTEXT_SYSTEM || !in_array($filearea, $areas, true) || count($args) < 2) {
         return false;
     }

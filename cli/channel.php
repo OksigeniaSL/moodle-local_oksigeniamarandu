@@ -16,7 +16,7 @@
 
 /**
  * The channel of Telegram of the organization from the command line: what goes in it by itself, «The week» (one message a
- * week with the agenda and what the tools post for it) and the agenda a person writes for a week.
+ * week with the agenda and what the tools post for it), the agenda a person writes for a week and the drawing on top.
  *
  * @package    local_oksigeniamarandu
  * @copyright  2026 Oksigenia SL <dev@oksigenia.cc>
@@ -41,6 +41,9 @@ use local_oksigeniamarandu\local\weekly;
     'weekly-parts' => null,
     'weekly-hour' => null,
     'agenda-file' => null,
+    'weekly-image' => null,
+    'week-image' => null,
+    'image-ai' => false,
     'week' => null,
     'status' => false,
 ], ['h' => 'help']);
@@ -50,7 +53,8 @@ if ($unrecognised) {
 }
 
 $nothing = $options['kinds'] === null && $options['weekly'] === null && $options['weekly-title'] === null
-    && $options['weekly-parts'] === null && $options['weekly-hour'] === null && $options['agenda-file'] === null;
+    && $options['weekly-parts'] === null && $options['weekly-hour'] === null && $options['agenda-file'] === null
+    && $options['weekly-image'] === null && $options['week-image'] === null;
 if ($options['help'] || ($nothing && !$options['status'])) {
     echo "The channel of Telegram of the organization in Oksigenia Marandu.
 
@@ -67,12 +71,20 @@ Options:
                        empty file goes back to the events of the calendar. A line of three dashes ends the agenda and
                        the line after it is the footer of the message, after the menu (such as the article of the
                        month); with «--- whatsapp», only in the text of the channel of WhatsApp.
---week=YYYY-MM-DD      Any day of the week of --agenda-file; the week of the next «The week» if not said.
+--weekly-image=PATH    The drawing on top of every «The week», a PNG or a JPEG, from PATH (- reads it from the
+                       standard input); none takes it away.
+--week-image=PATH      The drawing of one week only, which goes instead of the one of every week (one for the
+                       holidays); none takes it away, and that week has the one of every week again.
+--image-ai             The drawing was made or edited with artificial intelligence: whoever publishes it in the
+                       channel of WhatsApp is told to give it the label WhatsApp asks for.
+--week=YYYY-MM-DD      Any day of the week of --agenda-file and --week-image; the week of the next «The week» if not
+                       said.
 --status               Shows the kinds and their rule, and the next «The week» as it would go.
 -h, --help             This help.
 
-Example:
+Examples:
 \$ sudo -u www-data php local/oksigeniamarandu/cli/channel.php --agenda-file=- --status < agenda.txt
+\$ sudo -u www-data php local/oksigeniamarandu/cli/channel.php --weekly-image=- --status < drawing.png
 ";
     exit(0);
 }
@@ -82,6 +94,33 @@ $list = function (string $value): array {
 };
 $text = function ($value): string {
     return $value === true ? '' : trim((string)$value);
+};
+// The Monday of the week said with --week, or of the next «The week».
+$monday = function () use ($options, $text): string {
+    if ($options['week'] !== null) {
+        $day = DateTime::createFromFormat('!Y-m-d', $text($options['week']), core_date::get_server_timezone_object());
+        if (!$day) {
+            cli_error('Not a day (YYYY-MM-DD): ' . $options['week']);
+        }
+        return calendar::monday($day->getTimestamp() + 12 * HOURSECS);
+    }
+    $next = calendar::next_week(time());
+    if (!$next) {
+        cli_error('None of the next weeks has class: say the week with --week');
+    }
+    return $next->monday;
+};
+// A drawing: its bytes, or null for none.
+$drawing = function (string $option) use ($options, $text): ?string {
+    $path = $text($options[$option]);
+    if ($path === 'none') {
+        return null;
+    }
+    $bytes = $path === '' ? false : @file_get_contents($path === '-' ? 'php://stdin' : $path);
+    if ($bytes === false || $bytes === '') {
+        cli_error('Cannot read the drawing from ' . $path);
+    }
+    return $bytes;
 };
 
 try {
@@ -143,23 +182,20 @@ try {
         if ($agenda === false) {
             cli_error('Cannot read the agenda from ' . $options['agenda-file']);
         }
-        if ($options['week'] !== null) {
-            $day = DateTime::createFromFormat('!Y-m-d', $text($options['week']), core_date::get_server_timezone_object());
-            if (!$day) {
-                cli_error('Not a day (YYYY-MM-DD): ' . $options['week']);
-            }
-            $monday = calendar::monday($day->getTimestamp() + 12 * HOURSECS);
-        } else {
-            $next = calendar::next_week(time());
-            if (!$next) {
-                cli_error('None of the next weeks has class: say the week with --week');
-            }
-            $monday = $next->monday;
-        }
-        $lines = weekly::set_agenda($monday, $agenda);
-        mtrace('Agenda of the week of ' . $monday . ': ' . ($lines ? count($lines) . ' lines' : 'the calendar'));
-        $footer = weekly::footer($monday);
+        $week = $monday();
+        $lines = weekly::set_agenda($week, $agenda);
+        mtrace('Agenda of the week of ' . $week . ': ' . ($lines ? count($lines) . ' lines' : 'the calendar'));
+        $footer = weekly::footer($week);
         mtrace('Footer: ' . ($footer === null ? 'none' : $footer['text'] . ($footer['whatsapp'] ? ' (only WhatsApp)' : '')));
+    }
+    if ($options['weekly-image'] !== null) {
+        $name = weekly::set_image($drawing('weekly-image'), '', !empty($options['image-ai']));
+        mtrace('Drawing of every week: ' . ($name ?? 'none'));
+    }
+    if ($options['week-image'] !== null) {
+        $week = $monday();
+        $name = weekly::set_image($drawing('week-image'), $week, !empty($options['image-ai']));
+        mtrace('Drawing of the week of ' . $week . ': ' . ($name ?? 'none, the one of every week'));
     }
     if (!$nothing) {
         $counts = weekly::prepare();
@@ -178,6 +214,9 @@ try {
         } else {
             mtrace('Next: week of ' . $next->monday . ', first day with class ' . $next->first . ', goes '
                 . userdate($next->at, '%A %d %B %Y, %H:%M') . '; agenda ' . ($next->agenda ? 'written' : 'of the calendar') . '.');
+            $image = weekly::image($next->monday);
+            mtrace('Drawing: ' . ($image === null ? 'none' : $image['name'] . ($image['own'] ? ', of this week' : ', of every week')
+                . ($image['ai'] ? ', made with AI' : '') . ', on top: ' . $image['url']));
             mtrace($next->content === null ? 'Nothing to say.' : watext::post(channel::clean($next->content)));
         }
     }

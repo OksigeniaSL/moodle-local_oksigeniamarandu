@@ -90,12 +90,14 @@ sudo -u www-data php local/oksigeniamarandu/cli/mail.php --test=you@example.com 
 A channel of Telegram for information only can go with one message a week, «The week»: on the eve of the first day with
 class (Sunday, or the last day of a long weekend, at 18:00), the agenda of the week and what the plugins post for it, such
 as the menu, which then do not go by themselves. The agenda is the one written for that week or, without it, the events of
-the calendar. What each kind of post does (`--kinds`) and the rest, in `cli/channel.php --help`:
+the calendar. A drawing can go on top of it, in the same message: the one of every week, or one for a single week, which goes
+instead of it that week. What each kind of post does (`--kinds`) and the rest, in `cli/channel.php --help`:
 
 ```
 sudo -u www-data php local/oksigeniamarandu/cli/channel.php --weekly=1 --weekly-parts=local_example/week_menu \
   --weekly-title="The week at Example School" --kinds=local_oksigeniamarandu/sky_iss=off --status
 sudo -u www-data php local/oksigeniamarandu/cli/channel.php --agenda-file=- --status < agenda.txt
+sudo -u www-data php local/oksigeniamarandu/cli/channel.php --weekly-image=- --status < drawing.png
 ```
 
 ## Development

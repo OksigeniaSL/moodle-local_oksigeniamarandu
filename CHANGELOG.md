@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.95.0 (2026-12-12)
+
+- «The week» of the channel can have a drawing on top: the one of every week (`cli/channel.php --weekly-image`), or one
+  for a single week, which goes instead of it that week (`--week-image`, with `--week`), such as one for the holidays.
+  On Telegram it goes in the same message, above the title, as the long text of the week does not fit under a photo
+  (`imagetop` in a post and in a rich message). On WhatsApp, the post to publish by hand comes with the drawing and the
+  text after it. `--image-ai` labels a drawing made with artificial intelligence. The drawings of the weeks that are over
+  go when another one is set, and `--status` says which drawing the next one has.
+
 ## 0.93.0 (2026-12-06)
 
 - A notice to some adults of the family records: `api::notify_adults()`, for children with no account (a nursery's

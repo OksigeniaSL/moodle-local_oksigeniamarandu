@@ -291,6 +291,86 @@ final class weekly_test extends \advanced_testcase {
     }
 
     /**
+     * The drawing on top: the one of every week, or the one of a week, which goes instead; in Telegram, above the title.
+     * One that Telegram would not take changes nothing, and the drawings of the weeks that are over go.
+     */
+    public function test_drawing(): void {
+        global $DB;
+        $now = $this->time_of('2026-10-31 09:00');
+        $this->menu($now);
+        $this->assertNull(weekly::image('2026-11-02'));
+        $every = $this->png(800, 400, 1);
+        $name = weekly::set_image($every, '', false, $now);
+        $this->assertMatchesRegularExpression('/^drawing-[0-9a-f]{8}\.png$/', $name);
+        weekly::prepare($now);
+        $content = json_decode($DB->get_field(channel::TABLE, 'content', ['kind' => weekly::KIND]), true);
+        $this->assertStringEndsWith('/local_oksigeniamarandu/weekly/0/' . $name, $content['image']);
+        $this->assertTrue($content['imagetop']);
+        $this->assertArrayNotHasKey('ai', $content);
+        $this->assertSame($every, rich::image($content['image']));
+
+        // In Telegram, the photo first, then the title.
+        $blocks = rich::blocks(channel::clean($content), 'attach://image', null, '');
+        $this->assertSame('photo', $blocks[0]['type']);
+        $this->assertSame(['type' => 'heading', 'text' => 'La semana en la Escuela Ejemplo', 'size' => 2], $blocks[1]);
+        // Without an image, it says nothing of where the image goes.
+        $this->assertArrayNotHasKey('imagetop', rich::clean(['title' => 'Sin dibujo', 'imagetop' => true]));
+
+        // The one of the week goes instead, with its label of AI; taken away, the one of every week again.
+        $own = $this->png(600, 600, 2);
+        $ownname = weekly::set_image($own, '2026-11-02', true, $now);
+        $this->assertNotSame($name, $ownname);
+        $image = weekly::image('2026-11-02');
+        $this->assertSame([$ownname, true, true], [$image['name'], $image['own'], $image['ai']]);
+        weekly::prepare($now);
+        $content = json_decode($DB->get_field(channel::TABLE, 'content', ['kind' => weekly::KIND]), true);
+        $this->assertStringContainsString('/weekly/20261102/' . $ownname, $content['image']);
+        $this->assertTrue($content['ai']);
+        weekly::set_image(null, '2026-11-02', false, $now);
+        $image = weekly::image('2026-11-02');
+        $this->assertSame([$name, false, false], [$image['name'], $image['own'], $image['ai']]);
+
+        // Not an image that Telegram takes: nothing changes.
+        foreach (['not a drawing', $this->png(2000, 40, 3)] as $bytes) {
+            try {
+                weekly::set_image($bytes, '', false, $now);
+                $this->fail('A drawing Telegram would not take was kept');
+            } catch (\invalid_parameter_exception $e) {
+                $this->assertSame($name, weekly::image('2026-11-02')['name']);
+            }
+        }
+
+        // The drawing of a week that is over goes when another one is set.
+        weekly::set_image($own, '2026-11-02', false, $now);
+        weekly::set_image($own, '2026-11-16', false, $this->time_of('2026-11-20 09:00'));
+        $this->assertFalse(weekly::image('2026-11-02')['own']);
+        $this->assertTrue(weekly::image('2026-11-16')['own']);
+
+        // Without any, none.
+        weekly::set_image(null, '', false, $now);
+        weekly::set_image(null, '2026-11-16', false, $now);
+        $this->assertNull(weekly::image('2026-11-16'));
+    }
+
+    /**
+     * A PNG of one colour.
+     *
+     * @param int $width Its width.
+     * @param int $height Its height.
+     * @param int $shade Which colour, so that two are not the same.
+     * @return string
+     */
+    private function png(int $width, int $height, int $shade): string {
+        $image = imagecreatetruecolor($width, $height);
+        imagefill($image, 0, 0, imagecolorallocate($image, 40 * $shade, 120, 200));
+        ob_start();
+        imagepng($image);
+        $bytes = (string)ob_get_clean();
+        imagedestroy($image);
+        return $bytes;
+    }
+
+    /**
      * A week without class has no «The week»: the next one goes on the eve of the next week with class, and the menu of
      * the week without class expires with it.
      */

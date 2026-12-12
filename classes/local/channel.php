@@ -311,7 +311,8 @@ class channel {
      *
      * @param string $component The plugin.
      * @param string $kind The kind of post, as declared.
-     * @param array $content Any of title, image (a URL of this site with a PNG or a JPEG), animation (a URL of this site
+     * @param array $content Any of title, image (a URL of this site with a PNG or a JPEG), imagetop (true: the image goes
+     *                       above the title), animation (a URL of this site
      *                       with an MP4, which goes instead of the card), card (a card Marandu makes from its templates,
      *                       as cards::clean() takes it, which goes as its image and its animation), lines, text, url (a
      *                       web address, for its button), label (of the button), utm (false for a link that must go
@@ -463,13 +464,16 @@ class channel {
      */
     public static function clean(array $content): array {
         global $CFG;
-        $parts = ['title', 'image', 'animation', 'card', 'lines', 'text', 'sections', 'footer', 'wafooter', 'url', 'label', 'utm',
-            'ai'];
+        $parts = ['title', 'image', 'imagetop', 'animation', 'card', 'lines', 'text', 'sections', 'footer', 'wafooter', 'url',
+            'label', 'utm', 'ai'];
         $unknown = array_diff(array_keys($content), $parts);
         if ($unknown) {
             throw new \coding_exception('A post has no ' . implode(', ', $unknown));
         }
-        $clean = rich::clean(array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections', 'footer'])));
+        $clean = rich::clean(array_intersect_key(
+            $content,
+            array_flip(['title', 'image', 'imagetop', 'lines', 'text', 'sections', 'footer'])
+        ));
         if (empty($clean['title']) && empty($clean['text'])) {
             throw new \coding_exception('A post needs a title or a text');
         }
@@ -1267,7 +1271,7 @@ class channel {
      * @return array
      */
     private static function rich(array $content): array {
-        return array_intersect_key($content, array_flip(['title', 'image', 'lines', 'text', 'sections', 'footer']));
+        return array_intersect_key($content, array_flip(['title', 'image', 'imagetop', 'lines', 'text', 'sections', 'footer']));
     }
 
     /**

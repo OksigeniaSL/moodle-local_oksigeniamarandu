@@ -20,7 +20,8 @@ namespace local_oksigeniamarandu\local;
  * «The week» of the channel: one message a week, for a site that wants its channel for information and nothing else. It
  * goes on the eve of the first day with class of the week, at its hour (18:00, so on Sunday, or on the last day of a long
  * weekend), with the agenda of the week first and then what the plugins post for it, such as the menu, each with its
- * heading. The agenda is the one a person writes for that week, if there is one, or the events of the calendar.
+ * heading. The agenda is the one a person writes for that week, if there is one, or the events of the calendar. A
+ * drawing can go on top of it: the one of every week, or the one of a week, which goes instead (one for the holidays).
  *
  * The posts the site says go in it (its parts) do not go out by themselves: they wait as «part» and, once «The week» is
  * out, they are «merged». A part of a week without «The week» (a holiday) expires with its week. Urgent posts always go out
@@ -51,6 +52,12 @@ class weekly {
 
     /** The line that ends the agenda and starts its footer; with «whatsapp» after it, a footer only for WhatsApp. */
     private const SEPARATOR = '/^\s*-{3,}\s*(whatsapp)?\s*$/iu';
+
+    /** The file area of its drawing: item 0, the one of every week; the Monday of a week as a number (Ymd), its own. */
+    public const AREA = 'weekly';
+
+    /** The largest drawing it takes, as Telegram takes a photo. */
+    private const IMAGE_BYTES = 10485760;
 
     /**
      * Whether the channel goes with «The week».
@@ -216,6 +223,84 @@ class weekly {
     }
 
     /**
+     * Sets the drawing that goes on top of «The week»: the one of every week, or the one of a week, which goes instead of
+     * it that week. A PNG or a JPEG, as Telegram takes a photo. The drawings of the weeks that are over go.
+     *
+     * @param string|null $bytes The drawing; null to take it away (a week without its own has the one of every week).
+     * @param string $monday The Monday of its week, Y-m-d; empty for every week.
+     * @param bool $ai Whether it was made or edited with artificial intelligence: WhatsApp asks to label it in a channel.
+     * @param int|null $now The time, for the tests.
+     * @return string|null The name it keeps it with; null if it took it away.
+     * @throws \invalid_parameter_exception If it is not a PNG or a JPEG that Telegram takes as a photo.
+     */
+    public static function set_image(?string $bytes, string $monday = '', bool $ai = false, ?int $now = null): ?string {
+        $name = null;
+        if ($bytes !== null) {
+            $type = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+            $size = @getimagesizefromstring($bytes);
+            // Telegram: 10 MB, width and height together up to 10000 and one up to 20 times the other.
+            if (
+                !in_array($type, ['image/png', 'image/jpeg'], true) || strlen($bytes) > self::IMAGE_BYTES || !$size
+                || $size[0] + $size[1] > 10000 || max($size[0], $size[1]) > 20 * max(1, min($size[0], $size[1]))
+            ) {
+                throw new \invalid_parameter_exception('The drawing has to be a PNG or a JPEG of 10 MB at most');
+            }
+            // A new name for each drawing, so that no page keeps showing the one before.
+            $name = 'drawing-' . substr(sha1($bytes), 0, 8) . ($type === 'image/png' ? '.png' : '.jpg');
+        }
+        $context = \context_system::instance();
+        $fs = get_file_storage();
+        $item = self::image_item($monday);
+        $flags = self::image_flags();
+        $fs->delete_area_files($context->id, self::COMPONENT, self::AREA, $item);
+        unset($flags[$item]);
+        $since = self::image_item(calendar::monday(($now ?? time()) - WEEKSECS));
+        foreach ($fs->get_area_files($context->id, self::COMPONENT, self::AREA, false, 'itemid', false) as $file) {
+            if ($file->get_itemid() && $file->get_itemid() < $since) {
+                unset($flags[$file->get_itemid()]);
+                $file->delete();
+            }
+        }
+        if ($name !== null) {
+            $fs->create_file_from_string(['contextid' => $context->id, 'component' => self::COMPONENT,
+                'filearea' => self::AREA, 'itemid' => $item, 'filepath' => '/', 'filename' => $name], $bytes);
+            if ($ai) {
+                $flags[$item] = 1;
+            }
+        }
+        set_config('channelweeklyimageai', json_encode($flags), self::COMPONENT);
+        return $name;
+    }
+
+    /**
+     * The drawing of a week: its own, or else the one of every week.
+     *
+     * @param string $monday The Monday of the week, Y-m-d.
+     * @return array|null With url (of this site), name, own (true if it is the one of that week) and ai; null without one.
+     */
+    public static function image(string $monday): ?array {
+        $context = \context_system::instance();
+        $fs = get_file_storage();
+        foreach (array_unique([self::image_item($monday), 0]) as $item) {
+            $files = $fs->get_area_files($context->id, self::COMPONENT, self::AREA, $item, 'id', false);
+            if ($files) {
+                $file = reset($files);
+                $url = \moodle_url::make_pluginfile_url(
+                    $context->id,
+                    self::COMPONENT,
+                    self::AREA,
+                    $item,
+                    '/',
+                    $file->get_filename()
+                );
+                return ['url' => $url->out(false), 'name' => $file->get_filename(), 'own' => $item !== 0,
+                    'ai' => !empty(self::image_flags()[$item])];
+            }
+        }
+        return null;
+    }
+
+    /**
      * Prepares the next «The week», from three days before it goes, with what there is: it follows the changes of its
      * parts and of its agenda until it goes. Before that, it takes in the parts that still wait to go by themselves, and
      * lets the parts of the weeks that are over expire.
@@ -316,8 +401,9 @@ class weekly {
     }
 
     /**
-     * Its content: the title, the agenda and each part of its week, with the button of the first part that has one, and
-     * the footer of the week, if it has one (wafooter if it goes only in the text of the channel of WhatsApp).
+     * Its content: the title, the agenda and each part of its week, with the button of the first part that has one, the
+     * footer of the week, if it has one (wafooter if it goes only in the text of the channel of WhatsApp), and its drawing
+     * on top, if it has one.
      *
      * @param \stdClass $next The week, as calendar::next_week() gives it.
      * @return array|null Null if it has nothing to say.
@@ -351,12 +437,15 @@ class weekly {
         }
         $footer = self::footer($next->monday);
         $footer = $footer === null ? [] : [($footer['whatsapp'] ? 'wafooter' : 'footer') => $footer['text']];
+        // Its drawing, on top of everything.
+        $image = self::image($next->monday);
+        $image = $image === null ? [] : array_filter(['image' => $image['url'], 'imagetop' => true, 'ai' => $image['ai']]);
         return ['title' => self::title(), 'sections' => array_slice($sections, 0, self::MAX_SECTIONS)] + array_filter(
             $button,
             function ($value) {
                 return $value !== '';
             }
-        ) + $footer;
+        ) + $footer + $image;
     }
 
     /**
@@ -439,6 +528,26 @@ class weekly {
     private static function agendas(): array {
         $agendas = json_decode((string)get_config(self::COMPONENT, 'channelweeklyagenda'), true);
         return is_array($agendas) ? $agendas : [];
+    }
+
+    /**
+     * The item of the drawing of a week in its file area.
+     *
+     * @param string $monday The Monday of the week, Y-m-d; empty for every week.
+     * @return int
+     */
+    private static function image_item(string $monday): int {
+        return $monday === '' ? 0 : (int)str_replace('-', '', $monday);
+    }
+
+    /**
+     * Which drawings were made with artificial intelligence, by their item.
+     *
+     * @return array
+     */
+    private static function image_flags(): array {
+        $flags = json_decode((string)get_config(self::COMPONENT, 'channelweeklyimageai'), true);
+        return is_array($flags) ? $flags : [];
     }
 
     /**

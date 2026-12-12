@@ -63,10 +63,11 @@ class rich {
      *                    uploads, so that it works on a site Telegram cannot reach); lines (texts of a list); text (a text,
      *                    or several, each line a paragraph); sections (each with its title, lines and text, after the
      *                    rest, such as the agenda and the menu of a week); footer (a last line, after the sections,
-     *                    such as the article of the month); style of the button (primary, danger or
-     *                    success). For WhatsApp, caption (a text with the marks of WhatsApp, up to 4096 characters: the
-     *                    message to forward, under the image) and video (a URL of this site with an MP4, which goes
-     *                    instead of the image there).
+     *                    such as the article of the month); imagetop (true: the image goes above the title, as a
+     *                    drawing on top of the message); style of the button (primary, danger or success). For
+     *                    WhatsApp, caption (a text with the marks of WhatsApp, up to 4096 characters: the message to
+     *                    forward, under the image) and video (a URL of this site with an MP4, which goes instead of the
+     *                    image there).
      * @return array The clean parts; empty if nothing is left to show.
      * @throws \coding_exception With a part it does not know, an image or a video of another site or a style it does not know.
      */
@@ -74,7 +75,7 @@ class rich {
         global $CFG;
         $unknown = array_diff(
             array_keys($rich),
-            ['title', 'image', 'lines', 'text', 'sections', 'footer', 'style', 'caption', 'video']
+            ['title', 'image', 'imagetop', 'lines', 'text', 'sections', 'footer', 'style', 'caption', 'video']
         );
         if ($unknown) {
             throw new \coding_exception('A rich message has no ' . implode(', ', $unknown));
@@ -110,11 +111,15 @@ class rich {
         if ($clean && $style !== null) {
             $clean['style'] = $style;
         }
+        if ($image !== '' && !empty($rich['imagetop'])) {
+            $clean['imagetop'] = true;
+        }
         return $clean;
     }
 
     /**
-     * The blocks of a card, in the order they are read: title, image, list, text, sections, footer and button.
+     * The blocks of a card, in the order they are read: title, image, list, text, sections, footer and button; with
+     * imagetop, the image before the title.
      *
      * @param array $rich The clean parts.
      * @param string|null $media The photo as Telegram takes it (a file_id or attach://name); null without one.
@@ -124,11 +129,16 @@ class rich {
      */
     public static function blocks(array $rich, ?string $media, ?string $url, string $label): array {
         $blocks = [];
+        $photo = $media === null ? [] : [['type' => 'photo', 'photo' => ['type' => 'photo', 'media' => $media]]];
+        $top = $photo && !empty($rich['imagetop']);
+        if ($top) {
+            $blocks = $photo;
+        }
         if (!empty($rich['title'])) {
             $blocks[] = ['type' => 'heading', 'text' => $rich['title'], 'size' => 2];
         }
-        if ($media !== null) {
-            $blocks[] = ['type' => 'photo', 'photo' => ['type' => 'photo', 'media' => $media]];
+        if (!$top) {
+            $blocks = array_merge($blocks, $photo);
         }
         if (!empty($rich['lines'])) {
             $blocks[] = ['type' => 'list', 'items' => array_map(function ($line) {
@@ -221,8 +231,8 @@ class rich {
     }
 
     /**
-     * A card Marandu made for a post, read from its files rather than from its address (a server does not always reach
-     * itself).
+     * A card Marandu made for a post, or a drawing of «The week», read from its files rather than from its address (a
+     * server does not always reach itself).
      *
      * @param string $url A URL of this site.
      * @return string|null Its bytes; null if it is not a card of Marandu.
@@ -230,7 +240,8 @@ class rich {
     private static function card_file(string $url): ?string {
         global $CFG;
         $rest = rawurldecode(substr($url, strlen($CFG->wwwroot)));
-        $pattern = '~^/pluginfile\.php(?:/|\?file=/)(\d+)/local_oksigeniamarandu/(card|classwork|proposal)/(\d+)/([^/?#&]+)~';
+        $areas = 'card|classwork|proposal|weekly';
+        $pattern = '~^/pluginfile\.php(?:/|\?file=/)(\d+)/local_oksigeniamarandu/(' . $areas . ')/(\d+)/([^/?#&]+)~';
         if (!preg_match($pattern, $rest, $parts)) {
             return null;
         }
